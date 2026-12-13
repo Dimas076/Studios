@@ -200,9 +200,8 @@ jobs:
           fi
 
           if [ "$SIGNING_MODE" = "ci-generated" ]; then
-            NOTES="$NOTES
+            NOTES="${NOTES}
 
----
 **Catatan Build CI:**
 - File APK: \`$APK_NAME\` (arm64-v8a, minSdk 26, 16KB page-aligned).
 - Ditandatangani dengan kunci CI sementara karena secrets keystore belum dikonfigurasi di repositori."
