@@ -62,12 +62,19 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: CI adjustments to gradle.properties
+      - name: CI adjustments to gradle.properties and settings
         run: |
           sed -i '/javax.net.ssl.trustStore/d' gradle.properties
+          sed -i '/systemProp.http.agent/d' gradle.properties
           sed -i '/org.gradle.jvmargs/d' gradle.properties
           echo "org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g -XX:+UseG1GC -Dfile.encoding=UTF-8 -Djava.net.preferIPv4Stack=true" >> gradle.properties
           echo "kotlin.daemon.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g" >> gradle.properties
+          python3 -c '
+          p = "settings.gradle.kts"
+          s = open(p).read()
+          s = s.replace("mavenCentral()", "maven(\"https://maven-central.storage-download.googleapis.com/maven2\")\n        mavenCentral()")
+          open(p, "w").write(s)
+          '
 
       - name: Prepare signing & local properties
         env:
