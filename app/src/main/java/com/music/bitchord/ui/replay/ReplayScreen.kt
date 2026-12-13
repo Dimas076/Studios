@@ -270,12 +270,26 @@ private fun Heading(state: ReplayState, onPeriodChange: (ReplayPeriod) -> Unit, 
     val textColor = if (dark) Color.White else Color.Black
     Column(Modifier.padding(horizontal = PAGE_GUTTER + 4.dp)) {
         Spacer(Modifier.height(48.dp))
-        Text(
-            text = stringResource(R.string.replay),
-            style = MaterialTheme.typography.displayLarge,
-            fontWeight = FontWeight.W800,
-            color = textColor,
-        )
+        val activeBrand = com.music.bitchord.ui.SpotifyModState.brandStyle.value
+        val replayBrandTitle = when (activeBrand) {
+            com.music.bitchord.ui.BrandStyle.SPOTIFY -> "Spotify Wrapped"
+            com.music.bitchord.ui.BrandStyle.SOUNDCLOUD -> "SoundCloud Playback"
+            com.music.bitchord.ui.BrandStyle.APPLE_MUSIC -> "Apple Music Replay"
+        }
+        androidx.compose.foundation.layout.Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
+        ) {
+            com.music.bitchord.ui.BrandLogoMark(style = activeBrand, size = 36.dp)
+            Text(
+                text = replayBrandTitle,
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.W800,
+                color = textColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         Text(
             text = state.summary?.localizedLabel(context) ?: state.period.localizedChip(context),
             style = MaterialTheme.typography.titleMedium,

@@ -1451,6 +1451,7 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onCreate() {
         super.onCreate()
+        com.music.bitchord.playback.mochy.AudioFxService.init(this)
         PlaybackHyperIslandBridge.activeService = this
 
         if (com.music.bitchord.data.innertube.Innertube.cookie == null) {
@@ -7639,7 +7640,13 @@ class PlaybackService : MediaLibraryService() {
                 )
                 .setAudioProcessorChain(
                     DefaultAudioSink.DefaultAudioProcessorChain(
-                        emptyArray<AudioProcessor>(),
+                        arrayOf<AudioProcessor>(
+                            com.music.bitchord.playback.mochy.MochyParametricEqProcessor(com.music.bitchord.playback.mochy.AudioFxService),
+                            com.music.bitchord.playback.mochy.EightDAudioProcessor(com.music.bitchord.playback.mochy.AudioFxService),
+                            com.music.bitchord.playback.mochy.MochySpatialAudioProcessor(com.music.bitchord.playback.mochy.AudioFxService),
+                            com.music.bitchord.playback.mochy.ReverbAudioProcessor(com.music.bitchord.playback.mochy.AudioFxService),
+                            com.music.bitchord.playback.mochy.LoudnessAudioProcessor(com.music.bitchord.playback.mochy.AudioFxService),
+                        ),
                         SilenceSkippingAudioProcessor(
                             MIN_SILENCE_US,
                             SilenceSkippingAudioProcessor.DEFAULT_SILENCE_RETENTION_RATIO,
@@ -7686,7 +7693,9 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun applySettings(player: ExoPlayer) {
         player.skipSilenceEnabled = AppSettings.skipSilence.value
-        player.setPlaybackSpeed(AppSettings.playbackSpeed.value)
+        val effSpeed = com.auvalys.music.feature.sound.AuvalysSoundStyleStore.effectiveSpeed(AppSettings.playbackSpeed.value)
+        val effPitch = com.auvalys.music.feature.sound.AuvalysSoundStyleStore.effectivePitch()
+        player.setPlaybackParameters(androidx.media3.common.PlaybackParameters(effSpeed, effPitch))
         // Restore persisted shuffle and repeat states on startup. Assign both
         // values: Android can destroy and recreate the service while retaining
         // this process, so QueueShuffle's process-wide object may still hold
@@ -8109,9 +8118,17 @@ class PlaybackService : MediaLibraryService() {
             // raw value over it would drop the incoming track back to its own
             // tempo halfway through a blend. The controller re-reads the setting
             // when it restores the rate, so the change still lands.
-            AppSettings.playbackSpeed.collect { speed ->
+            combine(
+                AppSettings.playbackSpeed,
+                com.auvalys.music.feature.sound.AuvalysSoundStyleStore.style,
+                com.auvalys.music.feature.sound.AuvalysSoundStyleStore.pitchSemitones,
+            ) { speed, _, _ ->
+                val effSpeed = com.auvalys.music.feature.sound.AuvalysSoundStyleStore.effectiveSpeed(speed)
+                val effPitch = com.auvalys.music.feature.sound.AuvalysSoundStyleStore.effectivePitch()
+                effSpeed to effPitch
+            }.collect { (effSpeed, effPitch) ->
                 if (crossfade?.isTransitioning() == true) return@collect
-                crossfade?.applyPlaybackSpeed(speed) ?: eachPlayer { it.setPlaybackSpeed(speed) }
+                eachPlayer { it.setPlaybackParameters(androidx.media3.common.PlaybackParameters(effSpeed, effPitch)) }
             }
         }
         scope.launch {
@@ -9180,6 +9197,46 @@ class PlaybackService : MediaLibraryService() {
          */
         private fun locked(): Boolean = ListenTogether.state.value.controlsLocked
 
+        private val fadeHandler = android.os.Handler(android.os.Looper.getMainLooper())
+        private var fadeRunnable: Runnable? = null
+
+        private fun cancelVolumeFade(restoreFull: Boolean = false) {
+            fadeRunnable?.let { fadeHandler.removeCallbacks(it) }
+            fadeRunnable = null
+            if (restoreFull && !crossfade.isTransitioning()) {
+                runCatching { wrappedPlayer.volume = 1f }
+            }
+        }
+
+        private fun rampVolume(from: Float, to: Float, durationMs: Long, onEnd: () -> Unit = {}) {
+            cancelVolumeFade(restoreFull = false)
+            val steps = 16
+            val stepMs = (durationMs / steps).coerceAtLeast(12L)
+            var step = 0
+            val r = object : Runnable {
+                override fun run() {
+                    step++
+                    val t = (step.toFloat() / steps.toFloat()).coerceIn(0f, 1f)
+                    val eased = t * t * (3f - 2f * t)
+                    val vol = (from + (to - from) * eased).coerceIn(0f, 1f)
+                    if (!crossfade.isTransitioning()) {
+                        runCatching { wrappedPlayer.volume = vol }
+                    }
+                    if (step < steps) {
+                        fadeHandler.postDelayed(this, stepMs)
+                    } else {
+                        fadeRunnable = null
+                        onEnd()
+                    }
+                }
+            }
+            fadeRunnable = r
+            if (!crossfade.isTransitioning()) {
+                runCatching { wrappedPlayer.volume = from.coerceIn(0f, 1f) }
+            }
+            fadeHandler.postDelayed(r, stepMs)
+        }
+
         override fun play() {
             // Locked, this plays only here — the party carries on untouched and
             // this device rejoins it wherever it has got to. See
@@ -9195,7 +9252,15 @@ class PlaybackService : MediaLibraryService() {
                 cast.play()
                 return
             }
-            super.play()
+            val wasPlaying = wrappedPlayer.playWhenReady && fadeRunnable == null
+            cancelVolumeFade(restoreFull = false)
+            if (!wasPlaying && !crossfade.isTransitioning()) {
+                val startVol = if (wrappedPlayer.playWhenReady) wrappedPlayer.volume.coerceIn(0.02f, 0.95f) else 0.02f
+                super.play()
+                rampVolume(from = startVol, to = 1f, durationMs = 340L)
+            } else {
+                super.play()
+            }
         }
 
         override fun pause() {
@@ -9205,7 +9270,16 @@ class PlaybackService : MediaLibraryService() {
                 cast.pause()
                 return
             }
-            super.pause()
+            if (wrappedPlayer.playWhenReady && !crossfade.isTransitioning()) {
+                val startVol = wrappedPlayer.volume.coerceIn(0.05f, 1f)
+                rampVolume(from = startVol, to = 0f, durationMs = 300L) {
+                    super.pause()
+                    runCatching { wrappedPlayer.volume = 1f }
+                }
+            } else {
+                cancelVolumeFade(restoreFull = true)
+                super.pause()
+            }
         }
 
         // Not blocked when locked: stopping is this device going quiet, which
@@ -9464,6 +9538,10 @@ class PlaybackService : MediaLibraryService() {
         override fun seekToNextMediaItem() {
             if (locked()) return
             onUserIntent()
+            cancelVolumeFade(restoreFull = true)
+            if (!cast.active && !crossfade.isTransitioning() && crossfade.triggerManualNextCrossfade()) {
+                return
+            }
             crossfade.onSkipRequested()
             wrappedPlayer.seekToNextMediaItem()
         }
@@ -9471,6 +9549,10 @@ class PlaybackService : MediaLibraryService() {
         override fun seekToNext() {
             if (locked()) return
             onUserIntent()
+            cancelVolumeFade(restoreFull = true)
+            if (!cast.active && !crossfade.isTransitioning() && crossfade.triggerManualNextCrossfade()) {
+                return
+            }
             crossfade.onSkipRequested()
             wrappedPlayer.seekToNext()
         }

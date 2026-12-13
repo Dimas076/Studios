@@ -139,6 +139,8 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -518,13 +520,11 @@ fun SettingsScreen(
                         transformOrigin = TransformOrigin(0f, 0.5f)
                     },
             ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_spotify_mark),
-                    contentDescription = "Spotify",
-                    tint = Color.White,
-                    modifier = Modifier
-                        .padding(start = 20.dp, top = 8.dp, bottom = 6.dp)
-                        .size(32.dp),
+                val activeHeaderBrand by com.music.bitchord.ui.SpotifyModState.brandStyle.collectAsStateWithLifecycle()
+                com.music.bitchord.ui.BrandLogoMark(
+                    style = activeHeaderBrand,
+                    size = 32.dp,
+                    modifier = Modifier.padding(start = 20.dp, top = 8.dp, bottom = 6.dp),
                 )
                 SettingsPageTitle(stringResource(R.string.settings))
             }
@@ -554,11 +554,30 @@ fun SettingsScreen(
                         icon = SfIcons.Person,
                         iconContent = avatarUrl?.let { url ->
                             {
+                                var setAvBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
                                 AsyncImage(
                                     model = url,
                                     contentDescription = null,
                                     contentScale = ContentScale.Crop,
-                                    modifier = Modifier.size(ICON_SIZE).clip(CircleShape),
+                                    modifier = Modifier
+                                        .size(ICON_SIZE)
+                                        .onGloballyPositioned { setAvBounds = it.boundsInRoot() }
+                                        .clip(CircleShape)
+                                        .clickable {
+                                            setAvBounds?.let { r ->
+                                                com.music.bitchord.ui.SpotifyModState.launchSharedImageTransition(
+                                                    imageUrl = url,
+                                                    left = r.left,
+                                                    top = r.top,
+                                                    width = r.width,
+                                                    height = r.height,
+                                                    isCircle = true,
+                                                    title = account?.name ?: "Account",
+                                                    subtitle = account?.email ?: "",
+                                                    mode = "LIGHTBOX",
+                                                )
+                                            }
+                                        },
                                 )
                             }
                         },
@@ -716,34 +735,15 @@ fun SettingsScreen(
                                 )
                                 RowDivider()
                                 SettingsRow(
-                                    icon = SfIcons.Wifi,
-                                    title = stringResource(R.string.on_wifi),
+                                    icon = SfIcons.GraphicEq,
+                                    title = "Audio Lab Quality & FX",
+                                    subtitle = "Wi-Fi, Mobile Data, Dolby Atmos & Spatial",
                                     value = wifiQuality.localizedLabel(),
-                                    onClick = { onOpenChoice(SettingsChoiceKind.AUDIO_QUALITY_WIFI) },
+                                    onClick = {
+                                        com.music.bitchord.ui.SpotifyModState.audioLabStartPage.value = 3
+                                        com.music.bitchord.ui.SpotifyModState.showAudioLabModal.value = true
+                                    },
                                 )
-                                RowDivider()
-                                SettingsRow(
-                                    icon = SfIcons.SignalCellularAlt,
-                                    title = stringResource(R.string.on_mobile_data),
-                                    value = cellularQuality.localizedLabel(),
-                                    onClick = { onOpenChoice(SettingsChoiceKind.AUDIO_QUALITY_CELLULAR) },
-                                )
-                                RowDivider()
-                                BypassedByBitPerfect(bitPerfectReady) {
-                                    SettingsRow(
-                                        iconPainter = painterResource(R.drawable.ic_dolby_atmos),
-                                        title = stringResource(R.string.dolby_atmos),
-                                        enabled = dolbyAtmosSupported,
-                                        trailing = {
-                                            IosSwitch(
-                                                checked = dolbyAtmos && dolbyAtmosSupported,
-                                                onCheckedChange = AppSettings::setDolbyAtmos,
-                                                enabled = dolbyAtmosSupported,
-                                            )
-                                        },
-                                        onClick = { AppSettings.setDolbyAtmos(!dolbyAtmos) },
-                                    )
-                                }
                             }
                         }
                     },
@@ -822,6 +822,9 @@ fun SettingsScreen(
             }
         }
 
+        if (shows(SettingsCategory.PLAYBACK)) {
+            MochyAudioLabSection()
+        }
         if (shows(SettingsCategory.PLAYBACK)) SearchableSettingsGroup(
             search,
             header = stringResource(R.string.playback),
@@ -954,70 +957,7 @@ fun SettingsScreen(
                     )
                 }
             }
-            // Automix decides its own length from each pair of tracks —
-            // tempo, key, structure — so it replaces the manual slider rather
-            // than needing it set to anything first.
-            if (!smartFade) {
-                val crossfadeTitle = stringResource(R.string.crossfade)
-                row(crossfadeTitle, "fade", "gapless") {
-                    BypassedByBitPerfect(bitPerfectReady) {
-                        SliderRow(
-                            icon = SfIcons.Waves,
-                            title = crossfadeTitle,
-                            subtitle = stringResource(R.string.crossfade_subtitle),
-                            value = if (crossfade == 0) stringResource(R.string.off) else "${crossfade}s",
-                            sliderValue = crossfade.toFloat(),
-                            onSliderValue = { AppSettings.setCrossfadeSeconds(it.roundToInt()) },
-                            valueRange = 0f..12f,
-                            steps = 11,
-                        )
-                    }
-                }
-            }
-            val automixTitle = stringResource(R.string.automix)
-            val artTransitionTitle = stringResource(R.string.automix_art_transition)
-            val miniArtTransitionTitle = stringResource(R.string.automix_mini_art_transition)
-            row(
-                automixTitle, "crossfade", "smart fade", "mix",
-                artTransitionTitle.takeIf { smartFade }, miniArtTransitionTitle.takeIf { smartFade },
-            ) {
-                BypassedByBitPerfect(bitPerfectReady) {
-                    SettingsRow(
-                        icon = SfIcons.AutoAwesome,
-                        title = automixTitle,
-                        subtitle = stringResource(
-                            if (smartFade) R.string.automix_enabled_subtitle else R.string.automix_disabled_subtitle,
-                        ),
-                        trailing = {
-                            IosSwitch(
-                                checked = smartFade,
-                                onCheckedChange = AppSettings::setSmartFadeEnabled,
-                            )
-                        },
-                        onClick = { AppSettings.setSmartFadeEnabled(!smartFade) },
-                    )
-                    if (smartFade) {
-                        val artwork by AppSettings.autoMixArtwork.collectAsStateWithLifecycle()
-                        SettingsSubRow(
-                            title = artTransitionTitle,
-                            subtitle = stringResource(R.string.automix_art_transition_subtitle),
-                            checked = artwork.artTransition,
-                            onCheckedChange = AppSettings::setAutoMixArtTransition,
-                            enabled = !bitPerfectReady,
-                            subtitleEndPadding = 12.dp,
-                        )
-                        SettingsSubRow(
-                            title = miniArtTransitionTitle,
-                            subtitle = stringResource(R.string.automix_mini_art_transition_subtitle),
-                            checked = artwork.miniPlayerTransition,
-                            onCheckedChange = AppSettings::setAutoMixMiniPlayerTransition,
-                            enabled = !bitPerfectReady,
-                            titleMaxLines = 2,
-                            subtitleEndPadding = 12.dp,
-                        )
-                    }
-                }
-            }
+            // Crossfade & Automix are now unified inside Mochy Audio Lab -> Transition.
             // The weights Automix analyses with live outside the APK (see
             // AutomixModels): switching Automix on fetches them by itself,
             // and this row lets them be fetched ahead of time, retried after
@@ -1131,50 +1071,7 @@ fun SettingsScreen(
                     onClick = { AppSettings.setSleepTimerFadeOut(!sleepTimerFadeOut) },
                 )
             }
-            val spatialAudioTitle = stringResource(R.string.spatial_audio)
-            row(spatialAudioTitle, "surround", "3d") {
-                BypassedByBitPerfect(bitPerfectReady) {
-                    SettingsRow(
-                        icon = SfIcons.SurroundSound,
-                        title = spatialAudioTitle,
-                        // Widening a JOC stream would fight the object-based mix
-                        // Dolby has already spatialized, so the service holds this
-                        // off for the duration of an Atmos track — see
-                        // `PlaybackService.applySpatialAudioEnabled`. Said on the
-                        // row because the switch stays where the listener left it,
-                        // and a switch reading "on" over an effect that is not
-                        // running is the same silent lie the equaliser screen used
-                        // to tell.
-                        subtitle = if (playingDolbyAtmos) {
-                            stringResource(R.string.spatial_audio_atmos_subtitle)
-                        } else {
-                            stringResource(R.string.spatial_audio_subtitle)
-                        },
-                        trailing = {
-                            IosSwitch(
-                                checked = spatialAudio,
-                                onCheckedChange = AppSettings::setSpatialAudio,
-                            )
-                        },
-                        onClick = { AppSettings.setSpatialAudio(!spatialAudio) },
-                    )
-                }
-            }
-            // The system panel is not listed here as well. A device with a
-            // Dolby or Dirac panel has something BitChord cannot reproduce and
-            // keeps its row — but one level in, at the foot of the equaliser
-            // screen, rather than as a second equaliser entry alongside ours.
-            val equalizerTitle = stringResource(R.string.equalizer)
-            row(equalizerTitle, "eq", "bass", "treble") {
-                BypassedByBitPerfect(bitPerfectReady) {
-                    SettingsRow(
-                        icon = SfIcons.Tune,
-                        title = equalizerTitle,
-                        subtitle = stringResource(R.string.equalizer_subtitle),
-                        onClick = onEqualizer,
-                    )
-                }
-            }
+            // Spatial Audio & Equalizer are now unified inside Mochy Audio Lab.
         }
 
         if (shows(SettingsCategory.CONTENT_PREFERENCES)) SearchableSettingsGroup(search, header = stringResource(R.string.content_preferences)) {
@@ -1267,7 +1164,28 @@ fun SettingsScreen(
             }
         }
 
+        if (shows(SettingsCategory.APPEARANCE)) {
+            com.music.bitchord.ui.BrandStyleSelectorCard(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            )
+        }
         if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(search, header = stringResource(R.string.appearance)) {
+            val uiStyleV2On by com.music.bitchord.ui.SpotifyModState.uiStyleV2.collectAsStateWithLifecycle()
+            val uiStyleCtx = LocalContext.current
+            row("UI Style V2 (Mochy)", "v2", "mochy", "hero", "listening together", "cards", "style") {
+                SettingsRow(
+                    icon = Icons.Rounded.AutoAwesome,
+                    title = "UI Style V2 (Mochy)",
+                    subtitle = "Modern animated style for Listening Together & Hero Cards",
+                    trailing = {
+                        IosSwitch(
+                            checked = uiStyleV2On,
+                            onCheckedChange = { com.music.bitchord.ui.BrandStyleEngine.setUiStyleV2(uiStyleCtx, it) },
+                        )
+                    },
+                    onClick = { com.music.bitchord.ui.BrandStyleEngine.setUiStyleV2(uiStyleCtx, !uiStyleV2On) },
+                )
+            }
             val themeTitle = stringResource(R.string.theme)
             row(themeTitle, "dark mode", "light mode") {
                 SettingsRow(icon = Icons.Rounded.Brightness4, title = themeTitle)
@@ -3551,22 +3469,22 @@ private fun SettingsCategoryList(
         )
         MochyRecommendedRow(
             icon = SfIcons.Appearance,
-            title = "Custom UI Scale & Navigation Bar",
-            crumb = "Settings › Mod Studio",
+            title = "Display & Motion",
+            crumb = "Mod Studio",
             onClick = { SpotifyModOverlays.openStudio(0) },
         )
         MochyCardDivider()
         MochyRecommendedRow(
             icon = SfIcons.Tune,
-            title = "Player, Lyrics & Live Chords",
-            crumb = "Settings › Mod Studio",
+            title = "Lyrics & Chords",
+            crumb = "Mod Studio",
             onClick = { SpotifyModOverlays.openStudio(1) },
         )
         MochyCardDivider()
         MochyRecommendedRow(
             icon = SfIcons.Performance,
-            title = "Motion, Hyper Island & Floating Lyrics",
-            crumb = "Settings › Mod Studio",
+            title = "Hyper Island & Overlay",
+            crumb = "Mod Studio",
             onClick = { SpotifyModOverlays.openStudio(2) },
         )
     }
@@ -3595,11 +3513,6 @@ private fun SettingsCategoryList(
             title = stringResource(R.string.account_integrations),
             icon = SfIcons.Person,
             onClick = onAccountScrobbling,
-        )
-        MochyCategoryBubble(
-            title = stringResource(R.string.listen_together),
-            icon = SfIcons.Groups,
-            onClick = onListenTogether,
         )
         Column(modifier = Modifier.fillMaxWidth()) {
             MochyCategoryBubble(

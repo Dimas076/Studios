@@ -79,6 +79,7 @@ android {
     // default pattern, which setting this replaces.
     androidResources {
         ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~:!*.onnx"
+        noCompress += "aumn"
     }
 
     defaultConfig {
@@ -320,6 +321,7 @@ dependencies {
     // The scheduled check behind "Keep playlists updated"; see PlaylistSync.
     implementation("androidx.work:work-runtime-ktx:2.10.1")
     implementation("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.datastore:datastore-preferences:1.1.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 
@@ -439,7 +441,8 @@ dependencies {
     // ABI than the published AAR, which carries every operator plus the WebGPU,
     // NNAPI and XNNPACK providers. Its Java API and JNI library are the official
     // ones. Rebuilt by native/onnxruntime/build.sh; rerun it when a model changes.
-    implementation(files("libs/onnxruntime-android-1.28.0-automix.aar"))
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.31.1")
+    implementation("io.github.jaredmdobson:concentus:1.0.2")
 
     // ---- Casting: Google Cast sender + the route discovery it sits on ----
     // The framework and the router only. media3-cast is left out on purpose:

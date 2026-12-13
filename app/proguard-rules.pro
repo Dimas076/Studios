@@ -94,3 +94,8 @@
 -dontwarn org.conscrypt.**
 -dontwarn com.android.org.conscrypt.**
 -dontwarn io.github.muntashirakon.adb.**
+
+# ---- Auvalys Chords, Poster & Live Engine ----
+-keep class com.auvalys.** { *; }
+-keep class io.github.jaredmdobson.concentus.** { *; }
+-dontwarn io.github.jaredmdobson.concentus.**

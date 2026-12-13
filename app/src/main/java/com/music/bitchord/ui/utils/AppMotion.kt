@@ -8,8 +8,8 @@ import android.provider.Settings
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -27,10 +27,12 @@ import androidx.compose.ui.graphics.TransformOrigin
 import com.music.bitchord.ui.SpotifyModState
 
 /**
- * Ported from Mochy-Music's AppMotion.kt + iOS App-Open Container Transform:
- * - Global MotionDurationScale controlled by SpotifyModState
- * - Tap-origin tracker so opening cards/items in Home, Explore, Library & Settings
- *   morphs smoothly out of the exact tapped element (and shrinks back to it on close).
+ * Lightweight single-layer UI morphing engine aligned with latest Mochy-Music
+ * (`MochyMotion.kt` + `ContainerTransform.kt`):
+ * - Push: grows smoothly out of the exact tapped origin in ONE GPU layer with
+ *   Mochy's soft critically-damped spring (zero double-layer offset jitter, zero lookahead lag).
+ * - Pop: uses Mochy's fixed ease-out curve (`CubicBezierEasing(0.4f, 0f, 0.1f, 1f)`)
+ *   so returning to Home/Explore/Library/Settings never jumps or stutters.
  */
 object AppMotion {
     private var systemScale by mutableFloatStateOf(1f)
@@ -46,13 +48,17 @@ object AppMotion {
     @Volatile
     private var predictiveCommitted: Boolean = false
 
+    // Mochy-Music ContainerTransform.kt exact close easing (prevents spring jump on back)
+    private val MochyCloseEasing = CubicBezierEasing(0.4f, 0f, 0.1f, 1f)
+    private val MochyOpenEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+
     fun markPredictiveCommit() {
         predictiveCommitted = true
     }
 
     fun recordTap(normX: Float, normY: Float) {
-        lastTapX = normX.coerceIn(0.08f, 0.92f)
-        lastTapY = normY.coerceIn(0.08f, 0.92f)
+        lastTapX = normX.coerceIn(0.10f, 0.90f)
+        lastTapY = normY.coerceIn(0.10f, 0.90f)
     }
 
     fun currentTapOrigin(): TransformOrigin = TransformOrigin(lastTapX, lastTapY)
@@ -108,43 +114,44 @@ object AppMotion {
             return EnterTransition.None togetherWith ExitTransition.None
         }
         val speed = SpotifyModState.animationSpeed.value.coerceIn(0.5f, 2.0f)
-        val enterMs = (280 / speed).toInt().coerceAtLeast(90)
-        val exitMs = (220 / speed).toInt().coerceAtLeast(70)
+        val enterMs = (260 / speed).toInt().coerceAtLeast(90)
+        val exitMs = (210 / speed).toInt().coerceAtLeast(70)
 
-        // iOS App-Open Container Transform for pushing/popping pages (Home, Explore, Library, Settings subpages)
+        // Single-layer Mochy Container Morph: one unified layer expanding from / returning to tap origin
         if (isPush) {
             val origin = pushOrigin()
-            // skydoves/TransformationLayout-inspired Container Transform:
-            // emerges from tapped card origin with gentle vertical lift & spring settle
+            val fadeMs = (240 / speed).toInt().coerceAtLeast(100)
+            val bgMs = (280 / speed).toInt().coerceAtLeast(110)
             return (scaleIn(
-                initialScale = 0.72f,
+                initialScale = 0.91f,
                 transformOrigin = origin,
-                animationSpec = spring(dampingRatio = 0.85f, stiffness = 330f),
-            ) + fadeIn(tween((enterMs * 0.82f).toInt().coerceAtLeast(85), easing = FastOutSlowInEasing))) togetherWith
+                animationSpec = spring(dampingRatio = 0.88f, stiffness = 300f),
+            ) + fadeIn(tween(fadeMs, easing = MochyOpenEasing))) togetherWith
                 (scaleOut(
-                    targetScale = 0.94f,
-                    animationSpec = tween((exitMs * 1.1f).toInt().coerceAtLeast(90), easing = FastOutSlowInEasing),
-                ) + fadeOut(tween(exitMs, easing = FastOutSlowInEasing)))
+                    targetScale = 0.96f,
+                    animationSpec = tween(bgMs, easing = MochyOpenEasing),
+                ) + fadeOut(tween(bgMs, easing = MochyOpenEasing)))
         }
         if (isPop) {
             val origin = popOrigin()
+            val closeMs = (320 / speed).toInt().coerceAtLeast(130)
             if (predictiveCommitted) {
                 predictiveCommitted = false
                 return (scaleIn(
-                    initialScale = 0.94f,
-                    animationSpec = spring(dampingRatio = 0.86f, stiffness = 360f),
-                ) + fadeIn(tween(200, easing = FastOutSlowInEasing))) togetherWith
+                    initialScale = 0.96f,
+                    animationSpec = tween(220, easing = MochyCloseEasing),
+                ) + fadeIn(tween(200, easing = MochyCloseEasing))) togetherWith
                     fadeOut(tween(1))
             }
             return (scaleIn(
-                initialScale = 0.94f,
-                animationSpec = spring(dampingRatio = 0.86f, stiffness = 340f),
-            ) + fadeIn(tween(enterMs, easing = FastOutSlowInEasing))) togetherWith
+                initialScale = 0.96f,
+                animationSpec = tween(closeMs, easing = MochyCloseEasing),
+            ) + fadeIn(tween(closeMs, easing = MochyCloseEasing))) togetherWith
                 (scaleOut(
-                    targetScale = 0.74f,
+                    targetScale = 0.91f,
                     transformOrigin = origin,
-                    animationSpec = tween((exitMs * 1.05f).toInt().coerceAtLeast(90), easing = FastOutSlowInEasing),
-                ) + fadeOut(tween((exitMs * 0.85f).toInt().coerceAtLeast(70), easing = FastOutSlowInEasing)))
+                    animationSpec = tween(closeMs, easing = MochyCloseEasing),
+                ) + fadeOut(tween((closeMs * 0.82f).toInt(), easing = MochyCloseEasing)))
         }
 
         return when (SpotifyModState.transitionStyle.value) {
@@ -155,25 +162,19 @@ object AppMotion {
                     (slideOutHorizontally(tween(exitMs, easing = FastOutSlowInEasing)) { -dir * it / 5 } +
                         fadeOut(tween(exitMs)))
             }
-            "SCALE_FADE" -> {
+            "SCALE" -> {
                 (scaleIn(
                     initialScale = 0.94f,
-                    animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
+                    animationSpec = spring(dampingRatio = 0.88f, stiffness = 320f),
                 ) + fadeIn(tween(enterMs))) togetherWith
-                    (scaleOut(targetScale = 0.96f, animationSpec = tween(exitMs)) + fadeOut(tween(exitMs)))
-            }
-            "FADE" -> {
-                fadeIn(tween(enterMs)) togetherWith fadeOut(tween(exitMs))
+                    (scaleOut(
+                        targetScale = 0.96f,
+                        animationSpec = tween(exitMs, easing = MochyCloseEasing),
+                    ) + fadeOut(tween(exitMs)))
             }
             else -> {
-                val initScale = if (forward) 0.92f else 1.04f
-                val exitScale = if (forward) 1.03f else 0.94f
-                (scaleIn(
-                    initialScale = initScale,
-                    animationSpec = spring(dampingRatio = 0.80f, stiffness = 350f),
-                ) + fadeIn(tween(enterMs, easing = FastOutSlowInEasing))) togetherWith
-                    (scaleOut(targetScale = exitScale, animationSpec = tween(exitMs, easing = FastOutSlowInEasing)) +
-                        fadeOut(tween(exitMs)))
+                fadeIn(tween(enterMs, easing = FastOutSlowInEasing)) togetherWith
+                    fadeOut(tween(exitMs, easing = FastOutSlowInEasing))
             }
         }
     }

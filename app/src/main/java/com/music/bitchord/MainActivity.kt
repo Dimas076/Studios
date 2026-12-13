@@ -22,6 +22,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import com.music.bitchord.ui.components.LocalAnimatedVisibilityScope
+import com.music.bitchord.ui.components.LocalSharedTransitionScope
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.painterResource
@@ -34,6 +38,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.MutableTransitionState
@@ -125,9 +130,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
@@ -295,6 +302,7 @@ import com.music.bitchord.ui.components.BottomTab
 import com.music.bitchord.ui.components.FLOATING_BAR_MAX_WIDTH
 import com.music.bitchord.ui.components.FloatingBottomBar
 import com.music.bitchord.ui.components.GlassNavBar
+import com.music.bitchord.ui.components.zenithPlayerMorph
 import com.music.bitchord.ui.components.floatingtabbar.rememberFloatingTabBarScrollConnection
 import com.music.bitchord.ui.components.FrostedTopBar
 import com.music.bitchord.ui.components.LastfmLoginAlert
@@ -450,6 +458,7 @@ class MainActivity : AppCompatActivity() {
     companion object { @Volatile private var splashDoneOnce = false }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.music.bitchord.ui.BrandStyleEngine.init(this)
         enableEdgeToEdge()
         // Before the composition, so a cold launch from a widget's artwork has
         // the request already standing by the time BitChordApp first reads it.
@@ -528,9 +537,15 @@ class MainActivity : AppCompatActivity() {
                 // A measured constraint cannot be stale — it is the very width
                 // the split is about to be laid out in.
                 val iosAnimations by SparkStreakStore.iosAnimations.collectAsStateWithLifecycle()
-                var appReady by remember { mutableStateOf(splashDoneOnce) }
-                var revealed by remember { mutableStateOf(splashDoneOnce) }
-                var showSplash by remember { mutableStateOf(!splashDoneOnce) }
+                val firstInstallOnboarding = remember { !AppSettings.onboardingComplete.value }
+                LaunchedEffect(firstInstallOnboarding) {
+                    if (firstInstallOnboarding) {
+                        com.music.bitchord.ui.SpotifyModState.splashLanded.value = true
+                    }
+                }
+                var appReady by remember { mutableStateOf(splashDoneOnce || firstInstallOnboarding) }
+                var revealed by remember { mutableStateOf(splashDoneOnce || firstInstallOnboarding) }
+                var showSplash by remember { mutableStateOf(!splashDoneOnce && !firstInstallOnboarding) }
                 val revealProgress by animateFloatAsState(
                     targetValue = if (revealed) 1f else 0f,
                     animationSpec = spring(dampingRatio = 0.66f, stiffness = 200f),
@@ -539,12 +554,40 @@ class MainActivity : AppCompatActivity() {
                 BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
                     val rootWidth = maxWidth
                     val rootHeight = maxHeight
+                    val blurBridgeTrigger by com.music.bitchord.ui.SpotifyModState.onboardingBlurBridgeTrigger.collectAsStateWithLifecycle()
+                    val onboardingBridgeBlur = remember { Animatable(0f) }
+                    val bridgeBlurCache = remember { HashMap<Int, androidx.compose.ui.graphics.RenderEffect>(32) }
+                    LaunchedEffect(blurBridgeTrigger) {
+                        if (blurBridgeTrigger > 0L) {
+                            onboardingBridgeBlur.snapTo(0f)
+                            // Phase 1 (2.0s): increasingly blur over the last 2s of video into peak blur (GPU-tuned 28px)
+                            onboardingBridgeBlur.animateTo(
+                                targetValue = 28f,
+                                animationSpec = tween(durationMillis = 2000, easing = FastOutSlowInEasing),
+                            )
+                            // Phase 2 (2.5s): gently unblur on Home screen (total 4.5s seamless blur bridge)
+                            onboardingBridgeBlur.animateTo(
+                                targetValue = 0f,
+                                animationSpec = tween(durationMillis = 2500, easing = FastOutSlowInEasing),
+                            )
+                        }
+                    }
                     if (appReady) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .graphicsLayer {
-                                    // BitChordApp sits at exact 1:1 root coordinates so Mochy LaunchIntro lands pixel-accurately on Home top-left Spotify logo
+                                    // BitChordApp sits at exact 1:1 root coordinates; unified 4.5s blur bridge spans video -> Home
+                                    val q = onboardingBridgeBlur.value.toInt()
+                                    if (q >= 1 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                        renderEffect = bridgeBlurCache.getOrPut(q) {
+                                            android.graphics.RenderEffect
+                                                .createBlurEffect(q.toFloat(), q.toFloat(), android.graphics.Shader.TileMode.CLAMP)
+                                                .asComposeRenderEffect()
+                                        }
+                                    } else {
+                                        renderEffect = null
+                                    }
                                 },
                         ) {
                             BitChordApp(
@@ -770,6 +813,12 @@ private fun BitChordApp(
             PlayerDeepLink.handled()
         }
     }
+    val heroNowPlayingTrigger by com.music.bitchord.ui.SpotifyModState.openNowPlayingTrigger.collectAsStateWithLifecycle()
+    LaunchedEffect(heroNowPlayingTrigger) {
+        if (heroNowPlayingTrigger > 0L) {
+            if (reducePlayerMotion) showNowPlaying = true else playerSheetMotion.open()
+        }
+    }
     /**
      * What the in-app browser is open for, or null while it is closed —
      * signing in, or picking a channel in YouTube Music's own Accounts list.
@@ -953,10 +1002,11 @@ private fun BitChordApp(
     // Every other surface follows the theme; Replay's page and stories remain
     // dark artwork either way. So is the welcome, drawn over all of it.
     val onboardingComplete by AppSettings.onboardingComplete.collectAsStateWithLifecycle()
-    // Held through the slide away as well, so the glyphs don't turn dark over
-    // the mesh while it is still on its way off the screen.
-    val onboardingShown = remember { MutableTransitionState(!onboardingComplete) }
-    onboardingShown.targetState = !onboardingComplete
+    val testVideoOnboarding by com.music.bitchord.ui.SpotifyModState.testVideoOnboardingTrigger.collectAsStateWithLifecycle()
+    val shouldShowOnboarding = !onboardingComplete || testVideoOnboarding
+    // First frame of a fresh install starts directly on Video Onboarding (no splash logo).
+    val onboardingShown = remember { MutableTransitionState(shouldShowOnboarding) }
+    onboardingShown.targetState = shouldShowOnboarding
     val onboardingVisible = onboardingShown.currentState || onboardingShown.targetState
 
     // ---- Navigation ----
@@ -990,6 +1040,10 @@ private fun BitChordApp(
     SystemBarIcons(
         dark = !darkTheme && !showNowPlaying && route != AppRoute.Replay && replayStory == null && !onboardingVisible,
     )
+    LaunchedEffect(selectedTab, showNowPlaying, detail, route, onboardingVisible) {
+        com.music.bitchord.ui.SpotifyModState.isOnMainTab.value =
+            !onboardingVisible && !showNowPlaying && detail == null && route == null && selectedTab == TAB_HOME
+    }
 
     val homeState by viewModel.home.collectAsStateWithLifecycle()
     val hideRecents by AppSettings.hideRecents.collectAsStateWithLifecycle()
@@ -1082,6 +1136,12 @@ private fun BitChordApp(
     val googleAccounts by viewModel.googleAccounts.collectAsStateWithLifecycle()
     val activeAccountId by viewModel.activeAccountId.collectAsStateWithLifecycle()
     val activeProfileId by viewModel.activeProfileId.collectAsStateWithLifecycle()
+    LaunchedEffect(googleAccounts, activeAccountId, activeProfileId) {
+        val activeAcc = googleAccounts.firstOrNull { it.accountId == activeAccountId } ?: googleAccounts.firstOrNull()
+        val activeProf = activeAcc?.profiles?.firstOrNull { it.profileId == activeProfileId } ?: activeAcc?.profiles?.firstOrNull()
+        com.auvalys.music.feature.live.AuvalysLiveClient.syncedGoogleEmail = activeAcc?.email?.takeIf { it.isNotBlank() }
+        com.auvalys.music.feature.live.AuvalysLiveClient.syncedGoogleAvatar = activeProf?.avatar?.takeIf { it.isNotBlank() }
+    }
     val historyState by viewModel.history.collectAsStateWithLifecycle()
     val lyrics by viewModel.lyrics.collectAsStateWithLifecycle()
     val lyricsSource by viewModel.lyricsSource.collectAsStateWithLifecycle()
@@ -3225,7 +3285,7 @@ private fun BitChordApp(
                                 if (!pos.isNaN() && size.height > 0f) {
                                     (1f - (pos / size.height)).coerceIn(0f, 1f)
                                 } else {
-                                    1f
+                                    0f
                                 }
                             } else {
                                 0f
@@ -3245,7 +3305,7 @@ private fun BitChordApp(
                                 shape = androidx.compose.foundation.shape.RoundedCornerShape(cornerDp.dp)
                             }
                         }
-                        .hazeSource(hazeState)
+                        .then(if (!glassActive && !reduceDynamicBlur) Modifier.hazeSource(hazeState) else Modifier)
                         .then(
                             if (glassActive) {
                                 Modifier
@@ -3270,6 +3330,9 @@ private fun BitChordApp(
                         ),
                     label = "content",
                 ) { destination ->
+                    CompositionLocalProvider(
+                        LocalAnimatedVisibilityScope provides this@AnimatedContent,
+                    ) {
                     // Every branch below reads `destination` rather than the
                     // stack that produced it. The two are the same thing only
                     // for the page being entered: the one on its way out is
@@ -3456,10 +3519,11 @@ private fun BitChordApp(
                                 onEditServer = { editingPartyServer = true },
                             )
                         } else if (pageRoute == AppRoute.Equalizer) {
-                            EqualizerScreen(
-                                contentPadding = listPadding,
-                                onOpenPresets = { navigator.push(AppRoute.EqualizerPresets) },
-                            )
+                            LaunchedEffect(Unit) {
+                                com.music.bitchord.ui.SpotifyModState.audioLabStartPage.value = 2
+                                com.music.bitchord.ui.SpotifyModState.showAudioLabModal.value = true
+                                navigator.pop()
+                            }
                         } else if (pageRoute == AppRoute.EqualizerPresets) {
                             EqualizerPresetPage(
                                 onChosen = { navigator.pop() },
@@ -3489,7 +3553,7 @@ private fun BitChordApp(
                                 },
                                 onSignOut = { viewModel.signOut() },
                                 onAccountScrobbling = { navigator.push(AppRoute.AccountScrobbling) },
-                                onEqualizer = { navigator.push(AppRoute.Equalizer) },
+                                onEqualizer = { com.music.bitchord.ui.SpotifyModState.audioLabStartPage.value = 2; com.music.bitchord.ui.SpotifyModState.showAudioLabModal.value = true },
                                 onOpenReplay = {
                                     replayLandingPage = ReplayStoryPage.INTRO
                                     navigator.push(AppRoute.Replay)
@@ -3630,7 +3694,7 @@ private fun BitChordApp(
                                 }?.takeIf { it >= 0 } ?: index
                                 playFrom(
                                     queue,
-                                    queueIndex.coerceIn(queue.indices),
+                                    if (queue.isEmpty()) 0 else queueIndex.coerceIn(queue.indices),
                                     source,
                                     boundedContext = useBounded,
                                     continuationToken = latestPage?.continuation ?: page.continuation,
@@ -4067,6 +4131,9 @@ private fun BitChordApp(
                                 onRefresh = { viewModel.refresh(MainViewModel.Feed.MIXES) },
                                 pullState = mixesPull,
                                 contentPadding = listPadding,
+                                topContent = {
+                                    com.auvalys.music.feature.live.AuvalysRadioListenTogetherSection()
+                                },
                             )
                             else -> LibraryScreen(
                                 signedIn = signedIn,
@@ -4121,6 +4188,7 @@ private fun BitChordApp(
                             pageStates.SaveableStateProvider(key, pageContent)
                         }
                     }
+                    }
                 }
 
                 // The top-bar footprint is transparent on every page so the
@@ -4159,10 +4227,8 @@ private fun BitChordApp(
                 val headerListState = artistListState ?: homeListState.takeIf { homeHeadingVisible }
                 val fadeStart = if (artistListState != null) TOP_FADE_START else 0f
                 val fadeRamp = if (artistListState != null) TOP_FADE_RAMP else 1f
-                val isSettingsSub = route is AppRoute.SettingsSection
-                val topFadeAlpha by remember(headerListState, fadeStart, fadeRamp, isSettingsSub) {
+                val topFadeAlpha by remember(headerListState, fadeStart, fadeRamp) {
                     derivedStateOf {
-                        if (isSettingsSub) return@derivedStateOf 0f
                         val list = headerListState ?: return@derivedStateOf 1f
                         if (list.firstVisibleItemIndex > 0) return@derivedStateOf 1f
                         val header = list.layoutInfo.visibleItemsInfo
@@ -4172,23 +4238,13 @@ private fun BitChordApp(
                             (header * fadeRamp)).coerceIn(0f, 1f)
                     }
                 }
-                if (reduceDynamicBlur || !glassActive || !progressiveBlur) {
-                    BottomFadeScrim(
-                        pageColor = chromePageColor,
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .rotate(180f)
-                            .graphicsLayer { alpha = topFadeAlpha },
-                    )
-                } else {
-                    TopFadeBlur(
-                        hazeState = hazeState,
-                        pageColor = chromePageColor,
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .graphicsLayer { alpha = topFadeAlpha },
-                    )
-                }
+                TopFadeBlur(
+                    hazeState = hazeState,
+                    pageColor = chromePageColor,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .graphicsLayer { alpha = topFadeAlpha },
+                )
 
                 if (route != AppRoute.Replay) FrostedTopBar(
                     title = when (route) {
@@ -4249,39 +4305,8 @@ private fun BitChordApp(
                         else -> null
                     },
                     modifier = Modifier.align(Alignment.TopCenter),
-                    // Only on the Search tab itself, not on anything pushed over it.
-                    accessory = if (
-                        selectedTab == TAB_SEARCH && route == null && detail == null && selectedMoodGenre == null
-                    ) {
-                        {
-                            // The search field lives up here in the bar, beside the
-                            // account photo, so it answers the nav bar's Search tap
-                            // itself: focus and keyboard, the way the page used to.
-                            val keyboard = LocalSoftwareKeyboardController.current
-                            LaunchedEffect(searchFocusRequested) {
-                                if (searchFocusRequested) {
-                                    searchFieldFocus.requestFocus()
-                                    keyboard?.show()
-                                    searchFocusRequested = false
-                                }
-                            }
-                            SearchField(
-                                query = query,
-                                onQueryChange = viewModel::onQueryChange,
-                                onSubmit = viewModel::submitSearch,
-                                focusRequester = searchFieldFocus,
-                                placeholder = org.jetbrains.compose.resources.stringResource(
-                                    if (searchSource == SearchSource.LIBRARY) {
-                                        SharedRes.string.search_library_hint
-                                    } else if (searchSource == SearchSource.ADDONS) {
-                                        SharedRes.string.search_addons_hint
-                                    } else {
-                                        SharedRes.string.search_hint
-                                    },
-                                ),
-                            )
-                        }
-                    } else null,
+                    // Search bar moved to bottom Liquid Glass AurisSearchBar!
+                    accessory = null,
                     actions = {
                         // This is intentionally scoped to Listen together: the
                         // round-trip time is meaningful while coordinating a
@@ -4543,7 +4568,7 @@ private fun BitChordApp(
                     }
                 }
                 if (!(showNowPlaying && player.song != null)) {
-                    com.music.bitchord.ui.components.MacOsVolumeHudOverlay(Modifier.align(Alignment.TopCenter))
+                    com.music.bitchord.ui.components.MacOsVolumeHudOverlay(Modifier.align(Alignment.TopCenter).zIndex(999f))
                 }
 
 
@@ -4597,7 +4622,21 @@ private fun BitChordApp(
                 }
 
                 val miniArtwork = rememberMiniAutoMixArtwork(player.song, player.queue, player.queueIndex)
-                if (route != AppRoute.Replay && glassActive) Column(
+                val isAurisSearchOpen = selectedTab == TAB_SEARCH && route == null && detail == null && selectedMoodGenre == null
+                AurisSearchBarHost(
+                    visible = isAurisSearchOpen && !showNowPlaying,
+                    query = query,
+                    viewModel = viewModel,
+                    searchSource = searchSource,
+                    onSearchSourceChange = onSearchSourceChange,
+                    focusRequester = searchFieldFocus,
+                    focusRequested = searchFocusRequested,
+                    onFocusConsumed = { searchFocusRequested = false },
+                    onExit = { viewModel.onQueryChange(""); selectedTab = TAB_HOME },
+                    glassActive = glassActive,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+                if (route != AppRoute.Replay && !isAurisSearchOpen && glassActive) Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .widthIn(max = FLOATING_BAR_MAX_WIDTH)
@@ -4611,7 +4650,7 @@ private fun BitChordApp(
                     // and the pair folds together on scroll. See [GlassNavBar].
                     GlassNavBar(
                         tabs = tabs,
-                        selectedIndex = selectedTab.coerceIn(0, tabs.lastIndex),
+                        selectedIndex = if (tabs.isEmpty()) 0 else selectedTab.coerceIn(0, tabs.lastIndex),
                         onTabSelected = onTabSelected,
                         scrollConnection = navBarScroll,
                         song = player.song,
@@ -4636,7 +4675,7 @@ private fun BitChordApp(
                         onActiveTabTap = onActiveTabTap,
                         autoMixArtwork = miniArtwork,
                     )
-                } else if (route != AppRoute.Replay) Column(
+                } else if (route != AppRoute.Replay && !isAurisSearchOpen) Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         // Capped and centred rather than run to the page's edges
@@ -4679,7 +4718,7 @@ private fun BitChordApp(
                     }
                     FloatingBottomBar(
                         tabs = tabs,
-                        selectedIndex = selectedTab.coerceIn(0, tabs.lastIndex),
+                        selectedIndex = if (tabs.isEmpty()) 0 else selectedTab.coerceIn(0, tabs.lastIndex),
                         hazeState = hazeState,
                         onTabSelected = onTabSelected,
                         onActiveTabTap = onActiveTabTap,
@@ -4886,7 +4925,22 @@ private fun BitChordApp(
             }
             SongActionsMenu(
                 song = song,
-                onOpenPoster = { songActions = null; posterSong = song },
+                onOpenPoster = {
+                    songActions = null
+                    com.music.bitchord.ui.screens.SpotifyModOverlays.openPoster(
+                        com.music.bitchord.ui.components.PosterRequest(
+                            title = song.title,
+                            subtitle = song.artist,
+                            artworkUrl = song.thumbnailUrl,
+                        ),
+                    )
+                },
+                onOpenEqualizer = {
+                    songActions = null
+                    com.music.bitchord.ui.SpotifyModState.audioLabStartPage.value = 2
+                    com.music.bitchord.ui.SpotifyModState.showAudioLabModal.value = true
+                },
+                onDismissMenu = { songActions = null },
                 fromQueue = fromQueue,
                 signedIn = signedIn,
                 likeStatus = likeStatusOf(song),
@@ -5224,10 +5278,14 @@ private fun BitChordApp(
                         .guardSheetFromContentTouches(nowPlayingSheetState)
                         // The sheet fills the window, so its height is the
                         // whole of its travel: hidden sits that far down.
+                        .onGloballyPositioned { coords ->
+                            playerDock.measureWindow(coords)
+                        }
                         .onSizeChanged {
                             playerDock.sheetTravel = it.height.toFloat()
                             playerSheetMotion.laidOut = true
-                        },
+                        }
+                        .zenithPlayerMorph(activeDock),
                 ) {
                     // The still the ⋯ menu below blurs under its panel — taken
                     // by the tap that opens it (see onOpenMenu), not the player
@@ -5254,7 +5312,7 @@ private fun BitChordApp(
                                 .snapshotBackdropSource(playerBackdrop)
                             else -> Modifier.snapshotBackdropSource(playerBackdrop)
                         }.then(
-                            if (reduceDynamicBlur) Modifier else Modifier.hazeSource(playerMenuHaze),
+                            if (reduceDynamicBlur || !playerMenuUp) Modifier else Modifier.hazeSource(playerMenuHaze),
                         ),
                     ) {
                         CompositionLocalProvider(LocalPlayerDock provides activeDock) {
@@ -5292,7 +5350,7 @@ private fun BitChordApp(
                     }
                     CompositionLocalProvider(LocalAppBackdrop provides livePlayerBackdrop) {
                         com.music.bitchord.ui.components.MacOsVolumeHudOverlay(
-                            modifier = Modifier.align(Alignment.TopCenter),
+                            modifier = Modifier.align(Alignment.TopCenter).zIndex(999f),
                         )
                     }
                 }
@@ -5853,19 +5911,25 @@ private fun BitChordApp(
         // like a dismissed sheet onto the app it was standing in front of.
         AnimatedVisibility(
             visibleState = onboardingShown,
-            enter = EnterTransition.None,
-            exit = slideOutVertically(
-                tween<IntOffset>(durationMillis = 560, easing = OnboardingDismissEasing),
-            ) { it },
+            enter = fadeIn(tween(260)),
+            exit = fadeOut(tween(durationMillis = 680, easing = FastOutSlowInEasing)),
         ) {
             OnboardingScreen(
                 signedIn = signedIn,
                 initialName = remember {
                     ListenTogether.nickname().ifBlank { account?.name.orEmpty() }
                 },
+                accountName = account?.name.orEmpty(),
                 onNameChosen = ListenTogether::setNickname,
                 onSignIn = { webSession = WebSessionMode.SIGN_IN },
-                onFinish = AppSettings::setOnboardingComplete,
+                isTestMode = testVideoOnboarding,
+                onFinish = {
+                    if (testVideoOnboarding) {
+                        com.music.bitchord.ui.SpotifyModState.testVideoOnboardingTrigger.value = false
+                    } else {
+                        AppSettings.setOnboardingComplete()
+                    }
+                },
             )
         }
 
@@ -5947,7 +6011,7 @@ private fun BitChordApp(
                                 confirmingProfile = false
                                 if (accepted) {
                                     webSession = null
-                                    if (mode == WebSessionMode.SIGN_IN) {
+                                    if (mode == WebSessionMode.SIGN_IN && !onboardingShown.currentState) {
                                         navigator.clear()
                                         selectedTab = TAB_LIBRARY
                                     }
@@ -5959,6 +6023,33 @@ private fun BitChordApp(
                     )
                 }
             }
+        }
+
+        // ---- One-time First-Install <= 4GB RAM Liquid Glass Notice (shown ONCE after entering Home) ----
+        val showLowRamGlassNotice by AppSettings.showLowRamGlassNotice.collectAsStateWithLifecycle()
+        if (showLowRamGlassNotice && onboardingComplete) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { AppSettings.dismissLowRamGlassNotice() },
+                containerColor = Color(0xFF141418),
+                titleContentColor = Color.White,
+                textContentColor = Color(0xFFD0D0D6),
+                title = {
+                    Text(
+                        text = "Performance Mode Enabled",
+                        fontWeight = FontWeight.Bold,
+                    )
+                },
+                text = {
+                    Text(
+                        text = "Your device has 4 GB RAM or less, so Liquid Glass has been automatically disabled to keep Studios smooth and responsive. You can re-enable it anytime in Settings → Appearance.",
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = { AppSettings.dismissLowRamGlassNotice() }) {
+                        Text("Got it", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                },
+            )
         }
 
         // ---- Update available (once per launch; held until the welcome is done) ----
@@ -6425,86 +6516,22 @@ private fun BitChordApp(
             )
         }
 
-        if (confirmJioSaavn) {
-            ConfirmationAlert(
-                hazeState = hazeState,
-                title = stringResource(R.string.enable_jiosaavn),
-                description = stringResource(R.string.jiosaavn_mismatch_warning),
-                confirmLabel = stringResource(R.string.enable_anyway),
-                onConfirm = {
-                    SourceRegistry.configs.value
-                        .firstOrNull { it.kind == SourceKind.JIOSAAVN }
-                        ?.let { SourceRegistry.setEnabled(it.id, true) }
-                    confirmJioSaavn = false
-                },
-                onDismiss = { confirmJioSaavn = false },
-            )
-        }
-
-        confirmBitPerfect?.let { mode ->
-            ConfirmationAlert(
-                hazeState = hazeState,
-                title = stringResource(R.string.bit_perfect_confirm_title),
-                description = stringResource(R.string.bit_perfect_confirm_message),
-                confirmLabel = stringResource(R.string.enable),
-                onConfirm = {
-                    AppSettings.setBitPerfectMode(mode)
-                    confirmBitPerfect = null
-                },
-                onDismiss = { confirmBitPerfect = null },
-            )
-        }
-
-        // Google Drive backup's questions; see DriveBackupAlertsHost.
-        DriveBackupAlertsHost(
-            alerts = driveAlerts,
+        BitChordTailDialogsHost(
             hazeState = hazeState,
-            // Back to the backup page, where the bar shows the restore running.
+            confirmJioSaavn = confirmJioSaavn,
+            onDismissJioSaavn = { confirmJioSaavn = false },
+            confirmBitPerfect = confirmBitPerfect,
+            onDismissBitPerfect = { confirmBitPerfect = null },
+            driveAlerts = driveAlerts,
             onRestoreStarted = { if (navigator.visibleRoute() == AppRoute.DriveDevices) navigator.pop() },
+            confirmFixedVolume = confirmFixedVolume,
+            onDismissFixedVolume = { confirmFixedVolume = false },
+            blockedAddonSong = blockedAddonSong,
+            onDismissBlockedAddon = { blockedAddonSong = null },
+            addonLeftOutOfDownload = addonLeftOutOfDownload,
+            onDismissAddonExclusion = { addonLeftOutOfDownload = null },
+            inOwnWindow = playerRaised || songActions != null || browseActions != null,
         )
-
-        if (confirmFixedVolume) {
-            ConfirmationAlert(
-                hazeState = hazeState,
-                title = stringResource(R.string.usb_allow_fixed_volume_confirm_title),
-                description = stringResource(R.string.usb_allow_fixed_volume_confirm_message),
-                confirmLabel = stringResource(R.string.enable),
-                onConfirm = {
-                    AppSettings.setUsbAllowFixedVolume(true)
-                    confirmFixedVolume = false
-                },
-                onDismiss = { confirmFixedVolume = false },
-            )
-        }
-
-        // Over the page and its frosted bars, under nothing but the alerts.
-        DacVolumeHud(hazeState)
-
-        blockedAddonSong?.let { song ->
-            AddonBlockedAlert(
-                hazeState = hazeState,
-                song = song,
-                onDismiss = { blockedAddonSong = null },
-            )
-        }
-
-        addonLeftOutOfDownload?.let { (addon, why) ->
-            InfoAlert(
-                hazeState = hazeState,
-                title = stringResource(R.string.download_addon_left_out_title, addon),
-                description = when (why) {
-                    SourceRegistry.DownloadExclusion.DOWNLOADS_NOT_ALLOWED ->
-                        stringResource(R.string.download_addon_not_allowed, addon)
-                    SourceRegistry.DownloadExclusion.NEEDS_LOSSLESS_OUTPUT ->
-                        stringResource(R.string.download_addon_needs_lossless_output, addon)
-                },
-                onDismiss = { addonLeftOutOfDownload = null },
-                // A download can be asked for from the player or from either
-                // menu, and each is a window of its own over this one. Drawn
-                // here, the alert opened behind whichever it was.
-                inOwnWindow = playerRaised || songActions != null || browseActions != null,
-            )
-        }
 
     }
 }
@@ -6968,6 +6995,19 @@ private fun SyncSpotifyModPlaybackState(
             }
         }
     }
+    StudiosPlayerBridgeEffects(
+        controller = controller,
+        player = player,
+        lyrics = lyrics,
+    )
+}
+
+@Composable
+private fun StudiosPlayerBridgeEffects(
+    controller: androidx.media3.session.MediaController?,
+    player: com.music.bitchord.playback.PlayerState,
+    lyrics: List<com.music.bitchord.data.lyrics.LyricLine>?,
+) {
     LaunchedEffect(controller) {
         com.music.bitchord.floating.SpotifyFloatingLyricsManager.attachPlayPauseHandler {
             controller?.let { c -> if (c.isPlaying) c.pause() else c.play() }
@@ -6990,7 +7030,14 @@ private fun SyncSpotifyModPlaybackState(
         com.music.bitchord.ui.SpotifyModState.floatingArtworkUrl.value = player.song?.thumbnailUrl
         com.music.bitchord.ui.SpotifyModState.floatingIsPlaying.value = player.isPlaying
         com.music.bitchord.ui.SpotifyModState.floatingDurationMs.value = player.durationMs
+        player.song?.let { s ->
+            com.auvalys.music.AuvalysStudiosRegistry.register(s)
+            com.auvalys.music.AuvalysStudiosRegistry.activeSongId.value = s.videoId
+            com.auvalys.music.AuvalysStudiosRegistry.activeDurationMs.value = player.durationMs
+        }
+        com.auvalys.music.AuvalysStudiosRegistry.registerAll(player.queue)
     }
+    com.auvalys.music.feature.live.AuvalysLivePlaybackSyncEffect(controller = controller, player = player)
     LaunchedEffect(lyrics, player.song?.videoId) {
         val songId = player.song?.videoId.orEmpty()
         val raw = lyrics.orEmpty()
@@ -7079,4 +7126,142 @@ private fun SpotifyHomeGachaBridge(
             },
         )
     }
+}
+
+@Composable
+private fun BitChordTailDialogsHost(
+    hazeState: dev.chrisbanes.haze.HazeState,
+    confirmJioSaavn: Boolean,
+    onDismissJioSaavn: () -> Unit,
+    confirmBitPerfect: BitPerfectMode?,
+    onDismissBitPerfect: () -> Unit,
+    driveAlerts: DriveBackupAlerts,
+    onRestoreStarted: () -> Unit,
+    confirmFixedVolume: Boolean,
+    onDismissFixedVolume: () -> Unit,
+    blockedAddonSong: Song?,
+    onDismissBlockedAddon: () -> Unit,
+    addonLeftOutOfDownload: Pair<String, SourceRegistry.DownloadExclusion>?,
+    onDismissAddonExclusion: () -> Unit,
+    inOwnWindow: Boolean,
+) {
+    if (confirmJioSaavn) {
+        ConfirmationAlert(
+            hazeState = hazeState,
+            title = stringResource(R.string.enable_jiosaavn),
+            description = stringResource(R.string.jiosaavn_mismatch_warning),
+            confirmLabel = stringResource(R.string.enable_anyway),
+            onConfirm = {
+                SourceRegistry.configs.value
+                    .firstOrNull { it.kind == SourceKind.JIOSAAVN }
+                    ?.let { SourceRegistry.setEnabled(it.id, true) }
+                onDismissJioSaavn()
+            },
+            onDismiss = onDismissJioSaavn,
+        )
+    }
+
+    confirmBitPerfect?.let { mode ->
+        ConfirmationAlert(
+            hazeState = hazeState,
+            title = stringResource(R.string.bit_perfect_confirm_title),
+            description = stringResource(R.string.bit_perfect_confirm_message),
+            confirmLabel = stringResource(R.string.enable),
+            onConfirm = {
+                AppSettings.setBitPerfectMode(mode)
+                onDismissBitPerfect()
+            },
+            onDismiss = onDismissBitPerfect,
+        )
+    }
+
+    DriveBackupAlertsHost(
+        alerts = driveAlerts,
+        hazeState = hazeState,
+        onRestoreStarted = onRestoreStarted,
+    )
+
+    if (confirmFixedVolume) {
+        ConfirmationAlert(
+            hazeState = hazeState,
+            title = stringResource(R.string.usb_allow_fixed_volume_confirm_title),
+            description = stringResource(R.string.usb_allow_fixed_volume_confirm_message),
+            confirmLabel = stringResource(R.string.enable),
+            onConfirm = {
+                AppSettings.setUsbAllowFixedVolume(true)
+                onDismissFixedVolume()
+            },
+            onDismiss = onDismissFixedVolume,
+        )
+    }
+
+    DacVolumeHud(hazeState)
+    com.music.bitchord.ui.screens.MochyAudioLabModal()
+    com.music.bitchord.ui.components.SharedImageTransitionOverlay()
+
+    blockedAddonSong?.let { song ->
+        AddonBlockedAlert(
+            hazeState = hazeState,
+            song = song,
+            onDismiss = onDismissBlockedAddon,
+        )
+    }
+
+    addonLeftOutOfDownload?.let { (addon, why) ->
+        InfoAlert(
+            hazeState = hazeState,
+            title = stringResource(R.string.download_addon_left_out_title, addon),
+            description = when (why) {
+                SourceRegistry.DownloadExclusion.DOWNLOADS_NOT_ALLOWED ->
+                    stringResource(R.string.download_addon_not_allowed, addon)
+                SourceRegistry.DownloadExclusion.NEEDS_LOSSLESS_OUTPUT ->
+                    stringResource(R.string.download_addon_needs_lossless_output, addon)
+            },
+            onDismiss = onDismissAddonExclusion,
+            inOwnWindow = inOwnWindow,
+        )
+    }
+}
+
+@Composable
+private fun AurisSearchBarHost(
+    visible: Boolean,
+    query: String,
+    viewModel: MainViewModel,
+    searchSource: SearchSource,
+    onSearchSourceChange: (SearchSource) -> Unit,
+    focusRequester: FocusRequester,
+    focusRequested: Boolean,
+    onFocusConsumed: () -> Unit,
+    onExit: () -> Unit,
+    glassActive: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    com.music.bitchord.ui.components.AurisBottomSearchBar(
+        visible = visible,
+        query = query,
+        onQueryChange = viewModel::onQueryChange,
+        onSubmit = viewModel::submitSearch,
+        onExit = onExit,
+        placeholder = org.jetbrains.compose.resources.stringResource(
+            when (searchSource) {
+                SearchSource.LIBRARY -> SharedRes.string.search_library_hint
+                SearchSource.ADDONS -> SharedRes.string.search_addons_hint
+                else -> SharedRes.string.search_hint
+            },
+        ),
+        focusRequester = focusRequester,
+        focusRequested = focusRequested,
+        onFocusConsumed = onFocusConsumed,
+        searchSource = searchSource,
+        onToggleSource = {
+            onSearchSourceChange(
+                if (searchSource == SearchSource.LIBRARY) SearchSource.YOUTUBE else SearchSource.LIBRARY,
+            )
+        },
+        glassActive = glassActive,
+        modifier = modifier
+            .widthIn(max = FLOATING_BAR_MAX_WIDTH)
+            .fillMaxWidth(),
+    )
 }

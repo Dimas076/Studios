@@ -384,7 +384,12 @@ private fun GlassNowPlaying(
                 locked = controlsLocked,
                 onBlocked = onBlockedControl,
             )
+            .playerDockPill(dock)
             .graphicsLayer {
+                val open = dock?.openFraction() ?: 0f
+                // Pixel-locked handoff: keep pill anchored at exact bounds so morphing sheet covers it 1:1
+                val u = (1f - open / 0.26f).coerceIn(0f, 1f)
+                alpha = u * u * (3f - 2f * u)
                 scaleX = pressScale
                 scaleY = pressScale
             }

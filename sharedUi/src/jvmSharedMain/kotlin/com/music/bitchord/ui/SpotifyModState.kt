@@ -40,16 +40,56 @@ data class BtConnectBanner(
  * both sharedUi (PlayerLyrics, NowPlayingScreen) and app (MainActivity, GlassNavBar,
  * SettingsSheet, FloatingLyrics, PosterStudio, SpotifyConnect).
  */
+data class ListeningPillEvent(
+    val memberCount: Int,
+    val roomName: String = "",
+    val timestampMs: Long = System.currentTimeMillis(),
+)
+
 data class UpdatePopupEvent(
     val version: String,
     val downloadUrl: String,
     val releasePageUrl: String,
 )
 
+data class PromoIgPillEvent(
+    val handle: String = "@f2iba_21",
+    val url: String = "https://www.instagram.com/f2iba_21?gwpx=anByNmtidzB5aWdq",
+    val timestampMs: Long = System.currentTimeMillis(),
+)
+
+data class WiredJackPillEvent(
+    val connected: Boolean,
+    val timestampMs: Long = System.currentTimeMillis(),
+)
+
+data class LowBatteryPillEvent(
+    val deviceName: String,
+    val batteryPct: Int,
+    val form: String = "BUDS",
+    val timestampMs: Long = System.currentTimeMillis(),
+)
+
 data class TimedChordEntry(
     val startMs: Long,
     val endMs: Long,
     val chord: String,
+)
+
+
+data class SharedImageTransitionRequest(
+    val id: Long = System.nanoTime(),
+    val imageUrl: String?,
+    val title: String = "",
+    val subtitle: String = "",
+    val left: Float,
+    val top: Float,
+    val width: Float,
+    val height: Float,
+    val cornerDp: Float = 12f,
+    val isCircle: Boolean = false,
+    /** "FLY_TO_FULLSCREEN" (auto-fades into destination page/player) or "LIGHTBOX" (stays fullscreen until tapped/back). */
+    val mode: String = "FLY_TO_FULLSCREEN",
 )
 
 object SpotifyModState {
@@ -112,10 +152,12 @@ object SpotifyModState {
     val liveChordHistory = MutableStateFlow<List<String>>(emptyList())
     // Chord UI Styles: "BOLD_3ROW" (Horizontal 3-Slot Left-Center-Right default), "MINIMAL_GLOW", "GLASS_PILL", "STAGE_MONO"
     val chordStyle = MutableStateFlow("BOLD_3ROW")
-    val chordLayoutMode = MutableStateFlow("CAROUSEL") // CAROUSEL, INLINE_LYRICS, BOTH
+    val chordLayoutMode = MutableStateFlow("INLINE_LYRICS") // Pure Auvalys inline over lyrics
     val chordTranspose = MutableStateFlow(0) // -6..+6 semitones
     val chordCapo = MutableStateFlow(0) // 0..7 frets
     val liveChordTimeline = MutableStateFlow<List<TimedChordEntry>>(emptyList())
+    val liveChordProgress = MutableStateFlow(0f)
+    val liveActiveChordStartMs = MutableStateFlow(-1L)
     val livePlaybackPositionMs = MutableStateFlow(0L)
     val chordAccent = MutableStateFlow("WHITE")
     val chordTextScale = MutableStateFlow(1.0f)
@@ -124,6 +166,8 @@ object SpotifyModState {
     val chordPosition = MutableStateFlow("TOP_CENTER") // TOP_CENTER, TOP_START, TOP_END, BOTTOM_CENTER
     val chordVerticalOffsetDp = MutableStateFlow(6f) // 0..64 dp
     val chordSpacingDp = MutableStateFlow(18f) // 8..36 dp
+    val auvalysChordStatus = MutableStateFlow("")
+    @Volatile var onOpenAuvalysChordSheet: (() -> Unit)? = null
 
     // Mochy-Music AppMotion & Smooth UI Transitions
     val animationsEnabled = MutableStateFlow(true)
@@ -152,6 +196,52 @@ object SpotifyModState {
     val volumeHudEvent = MutableSharedFlow<Triple<Float, Int, Long>>(extraBufferCapacity = 4)
     val btConnectEvent = MutableSharedFlow<BtConnectBanner>(extraBufferCapacity = 4)
     val updatePopupEvents = MutableSharedFlow<UpdatePopupEvent>(extraBufferCapacity = 2)
+    val listeningPillEvents = MutableSharedFlow<ListeningPillEvent>(extraBufferCapacity = 4)
+    val pendingListeningPill = MutableStateFlow<ListeningPillEvent?>(null)
+    val brandStyle = MutableStateFlow(BrandStyle.SPOTIFY)
+    val uiStyleV2 = MutableStateFlow(false)
+    val promoIgPillEvents = MutableSharedFlow<PromoIgPillEvent>(extraBufferCapacity = 4)
+    val wiredJackPillEvents = MutableSharedFlow<WiredJackPillEvent>(extraBufferCapacity = 4)
+    val lowBatteryPillEvents = MutableSharedFlow<LowBatteryPillEvent>(extraBufferCapacity = 4)
+    val coldStartIgShown = java.util.concurrent.atomic.AtomicBoolean(false)
+    val isOnMainTab = MutableStateFlow(false)
+    val showInternalPreview = MutableStateFlow(false)
+    val testVideoOnboardingTrigger = MutableStateFlow(false)
+    val onboardingBlurBridgeTrigger = MutableStateFlow(0L)
+    val showAudioLabModal = MutableStateFlow(false)
+    val audioLabStartPage = MutableStateFlow(0) // 0 = Audio Lab Hub, 1 = Audio FX
+    val openNowPlayingTrigger = MutableStateFlow(0L)
+    val sharedImageTransition = MutableStateFlow<SharedImageTransitionRequest?>(null)
+
+    fun launchSharedImageTransition(
+        imageUrl: String?,
+        left: Float,
+        top: Float,
+        width: Float,
+        height: Float,
+        cornerDp: Float = 12f,
+        isCircle: Boolean = false,
+        title: String = "",
+        subtitle: String = "",
+        mode: String = "FLY_TO_FULLSCREEN",
+    ) {
+        if (imageUrl.isNullOrBlank() || width <= 2f || height <= 2f) return
+        sharedImageTransition.value = SharedImageTransitionRequest(
+            id = System.nanoTime(),
+            imageUrl = imageUrl,
+            title = title,
+            subtitle = subtitle,
+            left = left,
+            top = top,
+            width = width,
+            height = height,
+            cornerDp = cornerDp,
+            isCircle = isCircle,
+            mode = mode,
+        )
+    }
+    /** Emits true to immediately collapse Spotify Canvas player controls (Ambient Mode), false to restore. */
+    val canvasAmbientTrigger = MutableSharedFlow<Boolean>(extraBufferCapacity = 4)
     val volumeHudVisible = MutableStateFlow(false)
     val activeBtBatteryPct = MutableStateFlow(-1)
     val recapTracks = MutableStateFlow<List<Triple<String, String, String?>>>(emptyList())

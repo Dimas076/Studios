@@ -101,6 +101,8 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Storage
 import com.music.bitchord.ui.icons.BitChordIcons
 import coil3.compose.AsyncImage
+import com.music.bitchord.ui.components.materialSharedBounds
+import com.music.bitchord.ui.components.materialSharedElement
 import com.music.bitchord.data.model.CARD_ART_PX
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.ROW_ART_PX
@@ -143,6 +145,8 @@ private fun List<ShelfItem>.playingItemMatcher(song: Song?): (ShelfItem) -> Bool
         ?: return { false }
     return { it == byName }
 }
+
+private var homeColdStartAnchoredOnce = false
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -198,11 +202,10 @@ fun HomeScreen(
 ) {
     // Top Picks' pictures and motion wait for the feed — see LocalArtworkImages.
     val feedReady = state !is UiState.Loading
-    var homeColdStartAnchored by remember { mutableStateOf(false) }
     LaunchedEffect(state is UiState.Success, headerSlot != null) {
-        if (!homeColdStartAnchored && state is UiState.Success) {
+        if (!homeColdStartAnchoredOnce && state is UiState.Success) {
             listState.scrollToItem(0, 0)
-            homeColdStartAnchored = true
+            homeColdStartAnchoredOnce = true
         }
     }
     CompositionLocalProvider(
@@ -859,11 +862,15 @@ fun VideoShelfCard(
 ) {
     Column(
         modifier = modifier
-            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+            .longPressMenuClickable(
+                onClick = onClick,
+                onLongClick = onLongPress,
+            )
             .contextClick(onLongPress),
     ) {
         Box(
             modifier = Modifier
+                .then(if (item.browseId != null) Modifier.materialSharedElement(key = "art_${item.browseId}") else Modifier)
                 .fillMaxWidth()
                 .aspectRatio(VIDEO_ASPECT)
                 .clip(RoundedCornerShape(12.dp))
@@ -887,6 +894,7 @@ fun VideoShelfCard(
             color = titleColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = if (item.browseId != null) Modifier.materialSharedBounds(key = "title_${item.browseId}") else Modifier,
         )
         Text(
             text = localizeCardSubtitle(item.subtitle),
@@ -1010,7 +1018,10 @@ internal fun ShelfCard(
 ) {
     Column(
         modifier = modifier
-            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+            .longPressMenuClickable(
+                onClick = onClick,
+                onLongClick = onLongPress,
+            )
             .contextClick(onLongPress),
     ) {
         when (item.browseId) {
@@ -1060,6 +1071,7 @@ internal fun ShelfCard(
             else -> {
                 Box(
                     modifier = Modifier
+                        .then(if (item.browseId != null) Modifier.materialSharedElement(key = "art_${item.browseId}") else Modifier)
                         .fillMaxWidth()
                         .aspectRatio(1f)
                         .clip(RoundedCornerShape(12.dp))

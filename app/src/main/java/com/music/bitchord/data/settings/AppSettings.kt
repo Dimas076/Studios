@@ -541,6 +541,7 @@ object AppSettings {
 
     /** Real backdrop-sampled glass (blur, lens refraction) on the floating nav bar, Android 12+ only. */
     val liquidGlass = MutableStateFlow(true)
+    val showLowRamGlassNotice = MutableStateFlow(false)
 
     /**
      * Frosts the glass instead of refracting it, for phones the lens shader is too
@@ -604,11 +605,11 @@ object AppSettings {
     val disableSpotifyCanvas = MutableStateFlow(false)
 
     /** Automatically collapses the lower controls after Spotify Canvas settles. */
-    val spotifyCanvasAutoHide = MutableStateFlow(true)
+    val spotifyCanvasAutoHide = MutableStateFlow(false)
 
     /** Tries Spotify before Apple Music and the other animated-art providers. */
     val prioritizeSpotifyCanvas = MutableStateFlow(false)
-    val effectiveSpotifyCanvasAutoHide = MutableStateFlow(true)
+    val effectiveSpotifyCanvasAutoHide = MutableStateFlow(false)
     val effectivePrioritizeSpotifyCanvas = MutableStateFlow(false)
 
     private fun updateEffectiveSpotifyCanvasSettings() {
@@ -987,7 +988,10 @@ object AppSettings {
      * each open of the encrypted store is a keystore round trip, and a second
      * one here was a measurable slice of cold start.
      */
+    private var appContext: Context? = null
+
     fun init(context: Context, authStore: AuthStore) {
+        appContext = context.applicationContext
         prefs = context.getSharedPreferences("bitchord_settings", Context.MODE_PRIVATE)
         this.authStore = authStore
         moveSecretsOutOfSettings()
@@ -1135,7 +1139,31 @@ object AppSettings {
         smartVersionAlignment.value = prefs.getBoolean(KEY_SMART_VERSION_ALIGNMENT, true)
         reduceDynamicBlur.value = prefs.getBoolean(KEY_REDUCE_BLUR, false)
         disableBlendEffects.value = prefs.getBoolean(KEY_DISABLE_BLEND_EFFECTS, false)
-        liquidGlass.value = prefs.getBoolean(KEY_LIQUID_GLASS, true)
+        // One-time first-install RAM check: auto-disable Liquid Glass on <= 4 GB RAM devices
+        val lowRamCheckDone = prefs.getBoolean("low_ram_check_done", false)
+        if (!lowRamCheckDone) {
+            val am = appContext?.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+            val memInfo = android.app.ActivityManager.MemoryInfo()
+            am?.getMemoryInfo(memInfo)
+            val totalBytes = memInfo.totalMem
+            val isLowRam4GbOrLess = totalBytes in 1L..4_600_000_000L
+            if (isLowRam4GbOrLess) {
+                prefs.edit()
+                    .putBoolean("low_ram_check_done", true)
+                    .putBoolean(KEY_LIQUID_GLASS, false)
+                    .putBoolean("low_ram_notice_pending", true)
+                    .apply()
+                liquidGlass.value = false
+                showLowRamGlassNotice.value = true
+            } else {
+                prefs.edit().putBoolean("low_ram_check_done", true).apply()
+                liquidGlass.value = prefs.getBoolean(KEY_LIQUID_GLASS, true)
+                showLowRamGlassNotice.value = false
+            }
+        } else {
+            liquidGlass.value = prefs.getBoolean(KEY_LIQUID_GLASS, true)
+            showLowRamGlassNotice.value = prefs.getBoolean("low_ram_notice_pending", false)
+        }
         glassPerformance.value = prefs.getBoolean(KEY_GLASS_PERFORMANCE, false)
         progressiveBlur.value = prefs.getBoolean(KEY_PROGRESSIVE_BLUR, true)
         lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, true)
@@ -1149,7 +1177,7 @@ object AppSettings {
         animatedCanvas.value = prefs.getBoolean(KEY_ANIMATED_CANVAS, true)
         canvasOverCellular.value = prefs.getBoolean(KEY_CANVAS_OVER_CELLULAR, false)
         disableSpotifyCanvas.value = prefs.getBoolean(KEY_DISABLE_SPOTIFY_CANVAS, false)
-        spotifyCanvasAutoHide.value = prefs.getBoolean(KEY_SPOTIFY_CANVAS_AUTO_HIDE, true)
+        spotifyCanvasAutoHide.value = prefs.getBoolean(KEY_SPOTIFY_CANVAS_AUTO_HIDE, false)
         prioritizeSpotifyCanvas.value = prefs.getBoolean(KEY_PRIORITIZE_SPOTIFY_CANVAS, false)
         updateEffectiveSpotifyCanvasSettings()
         signatureApiEnabled.value = prefs.getBoolean(KEY_SIGNATURE_API_ENABLED, false)
@@ -1660,6 +1688,13 @@ object AppSettings {
         val editor = prefs.edit().putBoolean(KEY_REDUCE_BLUR, value)
         if (value) editor.putBoolean(KEY_HIGH_PERFORMANCE_MODE, false)
         editor.apply()
+    }
+
+    fun dismissLowRamGlassNotice() {
+        showLowRamGlassNotice.value = false
+        if (::prefs.isInitialized) {
+            prefs.edit().putBoolean("low_ram_notice_pending", false).apply()
+        }
     }
 
     fun setLiquidGlass(value: Boolean) {

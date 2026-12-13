@@ -197,6 +197,93 @@ object AudioCache {
     /** How many upcoming tracks are worth gathering for [prefetchQueue] — the caller doesn't need to know why. */
     const val QUEUE_DEPTH = QUEUE_LOOKAHEAD + 1
 
+    internal fun rawCacheOrNull(): SimpleCache? = if (::cache.isInitialized) cache else null
+
+    internal fun findCachedEntry(songId: String): Pair<String, Long>? {
+        if (!::cache.isInitialized) return null
+        val candidates = listOf(songId, "$songId$ALT_SUFFIX", "$songId$ALT_SUFFIX-noatmos")
+        for (k in candidates) {
+            val len = ContentMetadata.getContentLength(cache.getContentMetadata(k))
+            if (len > 0L && cache.isCached(k, 0L, len)) return k to len
+        }
+        // Fallback: prefix match any key starting with songId
+        val keys = runCatching { cache.keys.toList() }.getOrDefault(emptyList())
+        for (k in keys) {
+            if (k == songId || k.startsWith("$songId#") || k.contains(songId)) {
+                val len = ContentMetadata.getContentLength(cache.getContentMetadata(k))
+                if (len > 0L && cache.isCached(k, 0L, len)) return k to len
+            }
+        }
+        return null
+    }
+
+    /**
+     * Opens a disk-only [MediaDataSource] for any fully-cached copy of [songId] in BitChord's
+     * SimpleCache (matching `bitchord://watch?v=<id>`, alt renditions, or prefix keys).
+     */
+    internal fun openAnyCachedMediaDataSource(songId: String): Pair<MediaDataSource, String>? {
+        if (!::cache.isInitialized || songId.isBlank()) return null
+        val watchUri = Uri.parse("bitchord://watch?v=$songId")
+        mediaDataSource(watchUri)?.let { return it to "watch:$songId" }
+        val entry = findCachedEntry(songId) ?: return null
+        val ds = CacheMediaDataSource(
+            CacheDataSource.Factory()
+                .setCache(cache)
+                .setUpstreamDataSourceFactory(NoUpstream)
+                .setCacheKeyFactory { entry.first }
+                .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+                .createDataSource(),
+            watchUri,
+        )
+        return ds to "key:${entry.first}(${entry.second}B)"
+    }
+
+    /**
+     * Copies a fully-cached rendition of [songId] from BitChord's SimpleCache straight to [dest]
+     * so decoders (like Auvalys ChordAudio's WebmOpus / MediaExtractor) can read a standard local
+     * file with zero MediaDataSource quirks.
+     */
+    internal fun copyCachedToFile(songId: String, dest: File): Boolean {
+        if (!::cache.isInitialized || songId.isBlank()) return false
+        val watchUri = Uri.parse("bitchord://watch?v=$songId")
+        val ds: DataSource = if (isFullyCached(watchUri)) {
+            cacheFactory(NoUpstream).createDataSource()
+        } else {
+            val entry = findCachedEntry(songId) ?: return false
+            CacheDataSource.Factory()
+                .setCache(cache)
+                .setUpstreamDataSourceFactory(NoUpstream)
+                .setCacheKeyFactory { entry.first }
+                .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+                .createDataSource()
+        }
+        return runCatching {
+            ds.open(DataSpec(watchUri))
+            try {
+                dest.outputStream().use { fos ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = ds.read(buf, 0, buf.size)
+                        if (n == C.RESULT_END_OF_INPUT || n <= 0) break
+                        fos.write(buf, 0, n)
+                    }
+                }
+            } finally {
+                runCatching { ds.close() }
+            }
+            dest.length() > 1024L
+        }.getOrElse {
+            runCatching { dest.delete() }
+            false
+        }
+    }
+
+    internal fun findPartialCacheKey(songId: String): String? {
+        if (!::cache.isInitialized) return null
+        val keys = runCatching { cache.keys.toList() }.getOrDefault(emptyList())
+        return keys.firstOrNull { it == songId || it.startsWith("$songId#") || it.contains(songId) }
+    }
+
     private lateinit var cache: SimpleCache
 
     private lateinit var appContext: Context

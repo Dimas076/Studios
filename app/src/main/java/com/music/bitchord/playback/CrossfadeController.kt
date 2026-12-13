@@ -904,9 +904,36 @@ class CrossfadeController(
      * its way down as the new one starts, and the listener's own seek lands on a
      * player this class has finished with.
      */
+    private var manualNextFadeActive = false
+
     fun onSkipRequested() {
+        manualNextFadeActive = false
         cancelAutoMixVisual()
         if (phase != Phase.IDLE) bail()
+    }
+
+    /**
+     * Triggers an immediate dual-deck equal-power crossfade into the next track
+     * when the listener taps Next while music is actively playing.
+     */
+    fun triggerManualNextCrossfade(): Boolean {
+        if (phase != Phase.IDLE) return false
+        val out = active()
+        val into = standby()
+        if (out === into || !out.playWhenReady || !out.hasNextMediaItem()) return false
+        val pos = out.currentPosition.coerceAtLeast(0L)
+        val dur = out.duration
+        val baseFade = configuredFadeMs().takeIf { it >= 1_500L }?.coerceAtMost(4_000L) ?: 2_400L
+        val remaining = if (dur > 0L) (dur - pos).coerceAtLeast(600L) else baseFade
+        val fade = minOf(baseFade, remaining).coerceAtLeast(900L)
+        manualNextFadeActive = true
+        val started = begin(
+            fade = fade,
+            endMs = pos + fade,
+            smart = false,
+        )
+        if (!started) manualNextFadeActive = false
+        return started
     }
 
     // ---- Ticker -------------------------------------------------------------
@@ -3068,6 +3095,7 @@ class CrossfadeController(
      * away gracefully.
      */
     private fun bail() {
+        manualNextFadeActive = false
         cancelAutoMixVisual()
         if (phase == Phase.IDLE || phase == Phase.BAILING) return
         if (phase == Phase.LOOP_ARMING || phase == Phase.LOOP_RUNNING) {
@@ -3099,6 +3127,7 @@ class CrossfadeController(
     private fun leavingOnBail(): ExoPlayer? = if (handedOff) outgoing else incoming
 
     private fun finish() {
+        manualNextFadeActive = false
         clearAutoMixVisual()
         val wasTransitioning = phase != Phase.IDLE
         if (phase != Phase.IDLE) {
@@ -3171,7 +3200,7 @@ class CrossfadeController(
 
     /** Still a next track, still playing, still switched on — by whichever setting armed this one. */
     private fun stillWorthFading(): Boolean {
-        val stillOn = if (smartFadeActive) AppSettings.smartFadeEnabled.value else configuredFadeMs() > 0L
+        val stillOn = manualNextFadeActive || if (smartFadeActive) AppSettings.smartFadeEnabled.value else configuredFadeMs() > 0L
         return stillOn && (outgoing ?: active()).hasNextMediaItem()
     }
 

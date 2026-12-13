@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,17 +47,16 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * Silky Mochy-Music `LaunchIntro.kt` flight with a single-layer crisp Spotify vector mark
- * that smoothly interpolates its color from Spotify Green (#1ED760) -> Pure White (#FFFFFF)
- * via `colorLerp` (zero double-alpha seam, razor-sharp soundwaves) as it lands pixel-for-pixel
- * on Home's top-left white Spotify logo.
+ * Silky single-layer monochrome vector splash animation (Mochy-Music LaunchIntro flight).
+ * Restores the classic monochrome Spotify vector mark and adapts smoothly to Apple Music
+ * and SoundCloud monochrome vectors, flying pixel-for-pixel into Home's top-left mark.
  */
 private const val FlightMillis = 720
 private val MoveEasing = CubicBezierEasing(0.55f, 0f, 0.1f, 1f)
 private val ScaleEasing = CubicBezierEasing(0.45f, 0f, 0.1f, 1f)
 private const val BlurPeakPx = 6f
 private val SplashIconSize = 224.dp
-private val SpotifyGreen = Color(0xFF1ED760)
+private val SplashSilver = Color(0xFFD8D8DC)
 
 @Composable
 fun SpotifySplashOverlay(
@@ -101,7 +101,7 @@ fun SpotifySplashOverlay(
         val rootH = with(density) { maxHeight.toPx() }
         val startSizePx = with(density) { SplashIconSize.toPx() }
         val t = flight.value
-        val logoTint = colorLerp(SpotifyGreen, Color.White, smoothstep(0.14f, 0.84f, t))
+        val logoTint = colorLerp(SplashSilver, Color.White, smoothstep(0.14f, 0.84f, t))
 
         Spacer(
             modifier = Modifier
@@ -119,9 +119,16 @@ fun SpotifySplashOverlay(
                 },
         )
 
+        val activeBrand by SpotifyModState.brandStyle.collectAsState()
+        val splashLogoRes = when (activeBrand) {
+            BrandStyle.SPOTIFY -> R.drawable.ic_spotify_mark
+            BrandStyle.SOUNDCLOUD -> R.drawable.ic_brand_notif_soundcloud
+            BrandStyle.APPLE_MUSIC -> R.drawable.ic_brand_notif_apple_music
+        }
+
         Image(
-            painter = painterResource(id = R.drawable.ic_spotify_mark),
-            contentDescription = "Spotify",
+            painter = painterResource(id = splashLogoRes),
+            contentDescription = activeBrand.displayName,
             colorFilter = ColorFilter.tint(logoTint),
             modifier = Modifier
                 .size(SplashIconSize)

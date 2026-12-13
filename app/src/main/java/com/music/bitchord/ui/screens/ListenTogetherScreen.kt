@@ -12,6 +12,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -70,6 +71,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -1001,11 +1004,29 @@ private fun connectionLine(state: ListenTogether.State): String = when {
 @Composable
 private fun PartyAvatar(url: String?, size: Dp = ICON_SIZE) {
     if (url != null) {
+        var avBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
         AsyncImage(
             model = url,
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.size(size).clip(CircleShape),
+            modifier = Modifier
+                .size(size)
+                .onGloballyPositioned { avBounds = it.boundsInRoot() }
+                .clip(CircleShape)
+                .clickable {
+                    avBounds?.let { r ->
+                        com.music.bitchord.ui.SpotifyModState.launchSharedImageTransition(
+                            imageUrl = url,
+                            left = r.left,
+                            top = r.top,
+                            width = r.width,
+                            height = r.height,
+                            isCircle = true,
+                            title = "Radio Profile",
+                            mode = "LIGHTBOX",
+                        )
+                    }
+                },
         )
     } else {
         Icon(
@@ -1034,10 +1055,29 @@ private fun MemberRow(member: PartyMember, isYou: Boolean, canKick: Boolean = fa
             contentAlignment = Alignment.Center,
         ) {
             if (member.avatarUrl != null) {
+                var memBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
                 AsyncImage(
                     model = member.avatarUrl,
                     contentDescription = null,
-                    modifier = Modifier.size(32.dp).clip(CircleShape),
+                    modifier = Modifier
+                        .size(32.dp)
+                        .onGloballyPositioned { memBounds = it.boundsInRoot() }
+                        .clip(CircleShape)
+                        .clickable {
+                            memBounds?.let { r ->
+                                com.music.bitchord.ui.SpotifyModState.launchSharedImageTransition(
+                                    imageUrl = member.avatarUrl,
+                                    left = r.left,
+                                    top = r.top,
+                                    width = r.width,
+                                    height = r.height,
+                                    isCircle = true,
+                                    title = member.displayName,
+                                    subtitle = if (isYou) "You" else "Listening Together",
+                                    mode = "LIGHTBOX",
+                                )
+                            }
+                        },
                 )
             } else {
                 Text(

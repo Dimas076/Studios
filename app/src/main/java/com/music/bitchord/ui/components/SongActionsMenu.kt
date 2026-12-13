@@ -191,11 +191,34 @@ fun SongActionsMenu(
     resolvingLinks: Boolean = false,
     /** Queue rows already belong to the queue, so hide its insertion actions. */
     fromQueue: Boolean = false,
+    onOpenEqualizer: (() -> Unit)? = null,
+    onDismissMenu: (() -> Unit)? = null,
 ) {
     var showingSongInfo by remember(song.videoId) { mutableStateOf(false) }
     var pickingSleepTimer by remember { mutableStateOf(false) }
     // A menu has no pages to swap, so Song Info opens as a dialog.
     if (showingSongInfo) SongInfoDialog(song) { showingSongInfo = false }
+    if (showSleepTimer && !fromQueue) {
+        PlayerAuvalysMoreMenu(
+            song = song,
+            likeStatus = likeStatus,
+            onToggleLike = onToggleLike,
+            onAddToPlaylist = onAddToPlaylist,
+            onShare = onShare,
+            onStartRadio = onStartRadio,
+            onPlayNext = onPlayNext,
+            onAddToQueue = onAddToQueue,
+            onDownload = onDownload,
+            onOpenAlbum = onOpenAlbum,
+            onOpenArtist = onOpenArtist,
+            onOpenPoster = onOpenPoster,
+            onOpenEqualizer = onOpenEqualizer,
+            onLyricsOffset = onLyricsOffset,
+            onShowDetails = { showingSongInfo = true },
+            onDismiss = { onDismissMenu?.invoke() },
+        )
+        return
+    }
     // Neutral rather than the sleeve's colours: the panel floats over the page
     // or the player, and an accent pitched against the artwork's tint is not
     // guaranteed to read against the panel.
@@ -394,6 +417,17 @@ fun SongActionsMenu(
                 com.music.bitchord.ui.SpotifyModState.liveDetectedKey.value = ""
                 com.music.bitchord.ui.SpotifyModState.liveChordHistory.value = emptyList()
             }
+        }
+
+        val audioFxCount = com.music.bitchord.playback.mochy.AudioFxService.activeEffectCount()
+        ActionRow(
+            icon = SfIcons.GraphicEq,
+            label = "Audio Lab",
+            description = if (audioFxCount > 0) "$audioFxCount active DSP effects • Mochy Audio FX" else "Mochy DSP · 8D, Reverb, Spatial & Loudness",
+            accent = if (audioFxCount > 0) Color(0xFF8BE07A) else palette.accent,
+        ) {
+            com.music.bitchord.ui.SpotifyModState.audioLabStartPage.value = 1
+            com.music.bitchord.ui.SpotifyModState.showAudioLabModal.value = true
         }
 
         ActionRow(SfIcons.Info, stringResource(R.string.song_info), accent = palette.accent) {

@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.materialSharedBounds
+import com.music.bitchord.ui.components.materialSharedElement
 import com.music.bitchord.ui.components.trackArtSize
 import android.os.Build
 import com.music.bitchord.R
@@ -627,6 +629,7 @@ fun DetailScreen(
                                         artworkUrl = page.thumbnailUrl,
                                         tracks = songs.map { it.title },
                                         playlistSongs = songs.take(5).map { Triple(it.title, it.artist, it.thumbnailUrl) },
+                                        songs = songs,
                                         isPlaylist = true,
                                     )
                                 )
@@ -994,6 +997,7 @@ private fun ReleaseHeader(
         if (bleed) {
             Box(
                 Modifier
+                    .materialSharedElement(key = "art_${page.browseId}")
                     .fillMaxWidth()
                     // Laid out shorter than it draws, so the title rides up into
                     // the dissolve rather than starting under a band of page
@@ -1056,6 +1060,7 @@ private fun ReleaseHeader(
             }
         } else Box(
             Modifier
+                .materialSharedElement(key = "art_${page.browseId}")
                 .size(sleeveSize)
                 .shadow(SLEEVE_SHADOW, SLEEVE_SHAPE)
                 .background(palette.elevated)
@@ -1101,7 +1106,9 @@ private fun ReleaseHeader(
             textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = HEADER_GUTTER),
+            modifier = Modifier
+                .materialSharedBounds(key = "title_${page.browseId}")
+                .padding(horizontal = HEADER_GUTTER),
         )
         if (credit.isNotBlank()) {
             Spacer(Modifier.height(2.dp))
@@ -1549,6 +1556,7 @@ private fun PageBackground(
     Box(modifier.clipToBounds()) {
         Box(
             Modifier
+                .materialSharedElement(key = "art_${page.browseId}")
                 .fillMaxWidth()
                 .height(artHeight)
                 .offset { IntOffset(0, listState.headerTop(artHeight.toPx()).roundToInt()) },

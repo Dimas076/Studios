@@ -2087,17 +2087,14 @@ internal fun LyricsPanel(
     }
 
     val liveChordsOn by SpotifyModState.chordsEnabled.collectAsStateWithLifecycle()
-    val livePrevChord by SpotifyModState.livePrevChord.collectAsStateWithLifecycle()
     val liveChord by SpotifyModState.liveDetectedChord.collectAsStateWithLifecycle()
     val liveNextChord by SpotifyModState.liveNextChord.collectAsStateWithLifecycle()
-    val liveKey by SpotifyModState.liveDetectedKey.collectAsStateWithLifecycle()
-    val liveChordHist by SpotifyModState.liveChordHistory.collectAsStateWithLifecycle()
-    val liveChordTimeline by SpotifyModState.liveChordTimeline.collectAsStateWithLifecycle()
-    val chordStyle by SpotifyModState.chordStyle.collectAsStateWithLifecycle()
+    val liveChordProgress by SpotifyModState.liveChordProgress.collectAsStateWithLifecycle()
+    val liveActiveChordStartMs by SpotifyModState.liveActiveChordStartMs.collectAsStateWithLifecycle()
     val chordLayoutMode by SpotifyModState.chordLayoutMode.collectAsStateWithLifecycle()
-    val chordTranspose by SpotifyModState.chordTranspose.collectAsStateWithLifecycle()
-    val chordCapo by SpotifyModState.chordCapo.collectAsStateWithLifecycle()
-    val chordShift = chordTranspose - chordCapo
+    val liveKey by SpotifyModState.liveDetectedKey.collectAsStateWithLifecycle()
+    val liveChordTimeline by SpotifyModState.liveChordTimeline.collectAsStateWithLifecycle()
+    val auvalysChordStatus by SpotifyModState.auvalysChordStatus.collectAsStateWithLifecycle()
     if (liveChordsOn) {
         androidx.compose.runtime.LaunchedEffect(clock.longValue) {
             SpotifyModState.livePlaybackPositionMs.value = clock.longValue
@@ -2105,9 +2102,6 @@ internal fun LyricsPanel(
     }
     val chordAccent by SpotifyModState.chordAccent.collectAsStateWithLifecycle()
     val chordScale by SpotifyModState.chordTextScale.collectAsStateWithLifecycle()
-    val chordPos by SpotifyModState.chordPosition.collectAsStateWithLifecycle()
-    val chordOffsetDp by SpotifyModState.chordVerticalOffsetDp.collectAsStateWithLifecycle()
-    val chordSpaceDp by SpotifyModState.chordSpacingDp.collectAsStateWithLifecycle()
     Box(modifier = modifier) {
     LazyColumn(
         state = listState,
@@ -2492,52 +2486,140 @@ internal fun LyricsPanel(
                 }
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Column(modifier = shape) {
-                    if (liveChordsOn && (chordLayoutMode == "INLINE_LYRICS" || chordLayoutMode == "BOTH") && !line.isGap) {
+                    if (liveChordsOn && !line.isGap) {
                         val inlineAccent = when (chordAccent) {
                             "SPOTIFY_GREEN" -> Color(0xFF1ED760)
                             "WARM_GOLD" -> Color(0xFFFFD166)
                             else -> Color.White
                         }
                         val lineStart = line.timeMs
-                        val lineEnd = line.endMs.coerceAtLeast(lineStart + 2200L)
-                        val lineChords = remember(liveChordTimeline, lineStart, lineEnd, isActive, liveChord, chordShift) {
+                        val lineEnd = line.endMs.coerceAtLeast(lineStart + 2400L)
+                        val lineSpan = (lineEnd - lineStart).coerceAtLeast(1000L).toFloat()
+                        val lineSegments = remember(liveChordTimeline, lineStart, lineEnd, isActive, liveChord) {
                             val matched = liveChordTimeline
-                                .filter { it.startMs <= lineEnd && it.endMs >= lineStart - 250L }
-                                .map { SpotifyModState.transposeChordLabel(it.chord, chordShift) }
-                                .distinct()
-                                .take(4)
-                                .toMutableList()
-                            if (isActive && liveChord.isNotBlank()) {
-                                val nowC = SpotifyModState.transposeChordLabel(liveChord, chordShift)
-                                if (matched.lastOrNull() != nowC) {
-                                    if (matched.size >= 4) matched.removeAt(0)
-                                    matched.add(nowC)
+                                .filter { it.startMs <= lineEnd && it.endMs >= lineStart - 200L }
+                                .fold(mutableListOf<com.music.bitchord.ui.TimedChordEntry>()) { acc, entry ->
+                                    if (acc.lastOrNull()?.chord != entry.chord) acc.add(entry)
+                                    acc
                                 }
+                                .take(5)
+                            if (matched.isEmpty() && isActive && liveChord.isNotBlank()) {
+                                listOf(com.music.bitchord.ui.TimedChordEntry(lineStart, lineEnd, liveChord))
+                            } else {
+                                matched
                             }
-                            matched
                         }
-                        if (lineChords.isNotEmpty()) {
-                            androidx.compose.foundation.layout.Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = GLOW_ROOM, end = GLOW_ROOM, bottom = 2.dp),
-                                horizontalArrangement = if (alignEnd) {
-                                    Arrangement.spacedBy(12.dp, Alignment.End)
-                                } else {
-                                    Arrangement.spacedBy(12.dp, Alignment.Start)
-                                },
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                val currentTransposed = SpotifyModState.transposeChordLabel(liveChord, chordShift)
-                                lineChords.forEach { chLabel ->
-                                    val isNow = isActive && chLabel == currentTransposed
-                                    Text(
-                                        text = chLabel,
-                                        color = if (isNow) inlineAccent else Color.White.copy(alpha = if (isActive) 0.72f else 0.52f),
-                                        fontSize = ((if (isNow) 15.5f else 13.5f) * chordScale).sp,
-                                        fontWeight = if (isNow) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                        letterSpacing = 0.4.sp,
-                                    )
+                        if (lineSegments.isNotEmpty()) {
+                            val isSpecificLayout = chordLayoutMode == "SPECIFIC_LYRIC" || chordLayoutMode == "INLINE_LYRICS"
+                            if (isSpecificLayout) {
+                                androidx.compose.foundation.layout.BoxWithConstraints(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = GLOW_ROOM, end = GLOW_ROOM, bottom = 4.dp),
+                                ) {
+                                    val availW = maxWidth
+                                    val minStepDp = (48f * chordScale).dp
+                                    var prevEndDp = 0.dp
+                                    val nowPosMs = clock.longValue
+                                    val activeLineSegIdx = if (isActive) {
+                                        val byTime = lineSegments.indexOfLast { nowPosMs >= it.startMs && nowPosMs <= it.endMs + 250L }
+                                        when {
+                                            byTime >= 0 -> byTime
+                                            liveActiveChordStartMs >= 0L -> lineSegments.indexOfFirst { it.startMs == liveActiveChordStartMs }
+                                                .let { if (it >= 0) it else lineSegments.indexOfFirst { c -> c.chord == liveChord } }
+                                            else -> lineSegments.indexOfFirst { it.chord == liveChord }
+                                        }
+                                    } else -1
+                                    lineSegments.forEachIndexed { segIdx, seg ->
+                                        val isNow = isActive && segIdx == activeLineSegIdx
+                                        val segProg = if (isNow) {
+                                            val sliceStart = maxOf(seg.startMs, lineStart)
+                                            val sliceEnd = minOf(seg.endMs, lineEnd).coerceAtLeast(sliceStart + 400L)
+                                            if (seg.startMs < lineStart) {
+                                                ((nowPosMs - sliceStart).toFloat() / (sliceEnd - sliceStart).toFloat()).coerceIn(0f, 1f)
+                                            } else {
+                                                val rawDur = (seg.endMs - seg.startMs).coerceAtLeast(400L)
+                                                ((nowPosMs - seg.startMs).toFloat() / rawDur.toFloat()).coerceIn(0f, 1f)
+                                            }
+                                        } else 0f
+                                        val rawFrac = ((seg.startMs - lineStart).toFloat() / lineSpan).coerceIn(0f, 0.84f)
+                                        val desiredX = if (alignEnd) {
+                                            availW * (1f - rawFrac) - minStepDp
+                                        } else {
+                                            availW * rawFrac
+                                        }
+                                        val clampedX = if (segIdx == 0) {
+                                            desiredX.coerceIn(0.dp, (availW - minStepDp).coerceAtLeast(0.dp))
+                                        } else {
+                                            maxOf(desiredX, prevEndDp).coerceAtMost((availW - minStepDp).coerceAtLeast(0.dp))
+                                        }
+                                        prevEndDp = clampedX + minStepDp
+                                        val nextLabel = lineSegments.getOrNull(segIdx + 1)?.chord ?: liveNextChord
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            modifier = Modifier.offset(x = clampedX),
+                                        ) {
+                                            ProgressiveChordChip(
+                                                label = seg.chord,
+                                                isNow = isNow,
+                                                isActiveLine = isActive,
+                                                progress = segProg,
+                                                accent = inlineAccent,
+                                                scale = chordScale,
+                                                fontFamily = style.fontFamily,
+                                                onClick = { SpotifyModState.onOpenAuvalysChordSheet?.invoke() },
+                                            )
+
+                                        }
+                                    }
+                                }
+                            } else {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = GLOW_ROOM, end = GLOW_ROOM, bottom = 4.dp),
+                                    horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start,
+                                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                                ) {
+                                    androidx.compose.foundation.layout.Row(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        val nowPosMs = clock.longValue
+                                        val activeLineSegIdx = if (isActive) {
+                                            val byTime = lineSegments.indexOfLast { nowPosMs >= it.startMs && nowPosMs <= it.endMs + 250L }
+                                            when {
+                                                byTime >= 0 -> byTime
+                                                liveActiveChordStartMs >= 0L -> lineSegments.indexOfFirst { it.startMs == liveActiveChordStartMs }
+                                                    .let { if (it >= 0) it else lineSegments.indexOfFirst { c -> c.chord == liveChord } }
+                                                else -> lineSegments.indexOfFirst { it.chord == liveChord }
+                                            }
+                                        } else -1
+                                        lineSegments.forEachIndexed { segIdx, seg ->
+                                            val isNow = isActive && segIdx == activeLineSegIdx
+                                            val segProg = if (isNow) {
+                                                val sliceStart = maxOf(seg.startMs, lineStart)
+                                                val sliceEnd = minOf(seg.endMs, lineEnd).coerceAtLeast(sliceStart + 400L)
+                                                if (seg.startMs < lineStart) {
+                                                    ((nowPosMs - sliceStart).toFloat() / (sliceEnd - sliceStart).toFloat()).coerceIn(0f, 1f)
+                                                } else {
+                                                    val rawDur = (seg.endMs - seg.startMs).coerceAtLeast(400L)
+                                                    ((nowPosMs - seg.startMs).toFloat() / rawDur.toFloat()).coerceIn(0f, 1f)
+                                                }
+                                            } else 0f
+                                            ProgressiveChordChip(
+                                                label = seg.chord,
+                                                isNow = isNow,
+                                                isActiveLine = isActive,
+                                                progress = segProg,
+                                                accent = inlineAccent,
+                                                scale = chordScale,
+                                                fontFamily = style.fontFamily,
+                                                onClick = { SpotifyModState.onOpenAuvalysChordSheet?.invoke() },
+                                            )
+                                        }
+                                    }
+
                                 }
                             }
                         }
@@ -2657,160 +2739,42 @@ internal fun LyricsPanel(
             }
         }
     }
-    if (liveChordsOn && (chordLayoutMode == "CAROUSEL" || chordLayoutMode == "BOTH")) {
-        val accentColor = when (chordAccent) {
+    if (liveChordsOn) {
+        val pillAccent = when (chordAccent) {
             "SPOTIFY_GREEN" -> Color(0xFF1ED760)
             "WARM_GOLD" -> Color(0xFFFFD166)
             else -> Color.White
         }
-        val activeLabel = SpotifyModState.transposeChordLabel(liveChord.ifBlank { "—" }, chordShift)
-        val prevTransposed = SpotifyModState.transposeChordLabel(livePrevChord, chordShift)
-        val nextTransposed = SpotifyModState.transposeChordLabel(liveNextChord, chordShift)
-        val chordAlign = when (chordPos) {
-            "TOP_START" -> Alignment.TopStart
-            "TOP_END" -> Alignment.TopEnd
-            "BOTTOM_CENTER" -> Alignment.BottomCenter
-            else -> Alignment.TopCenter
+        val labelText = when {
+            liveChord.isNotBlank() && liveKey.isNotBlank() -> "$liveChord  ·  $liveKey"
+            liveChord.isNotBlank() -> liveChord
+            auvalysChordStatus.isNotBlank() -> auvalysChordStatus
+            else -> "Auvalys Chords"
         }
-        val chordBoxMod = Modifier
-            .align(chordAlign)
-            .padding(
-                top = if (chordPos == "BOTTOM_CENTER") 0.dp else chordOffsetDp.dp,
-                bottom = if (chordPos == "BOTTOM_CENTER") (chordOffsetDp + 12f).dp else 0.dp,
-                start = if (chordPos == "TOP_START") 16.dp else 0.dp,
-                end = if (chordPos == "TOP_END") 16.dp else 0.dp,
+        androidx.compose.foundation.layout.Row(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 8.dp)
+                .clip(RoundedCornerShape(50))
+                .background(Color.Black.copy(alpha = 0.42f))
+                .clickable { SpotifyModState.onOpenAuvalysChordSheet?.invoke() }
+                .padding(horizontal = 14.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = labelText,
+                color = if (liveChord.isNotBlank()) pillAccent else Color.White.copy(alpha = 0.8f),
+                fontSize = (12.5f * chordScale).sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.3.sp,
             )
-        when (chordStyle) {
-            "MINIMAL_GLOW" -> {
-                androidx.compose.animation.AnimatedContent(
-                    targetState = activeLabel,
-                    transitionSpec = {
-                        (androidx.compose.animation.slideInHorizontally(
-                            animationSpec = tween(260, easing = FastOutSlowInEasing),
-                        ) { it / 2 } + androidx.compose.animation.fadeIn(tween(220))) togetherWith
-                            (androidx.compose.animation.slideOutHorizontally(
-                                animationSpec = tween(220, easing = FastOutSlowInEasing),
-                            ) { -it / 2 } + androidx.compose.animation.fadeOut(tween(180)))
-                    },
-                    modifier = chordBoxMod,
-                    label = "chordMinimalGlow",
-                ) { c ->
-                    Text(
-                        text = c,
-                        color = accentColor,
-                        fontSize = (26f * chordScale).sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 0.6.sp,
-                    )
-                }
-            }
-            "GLASS_PILL" -> {
-                androidx.compose.foundation.layout.Row(
-                    modifier = chordBoxMod
-                        .clip(RoundedCornerShape(50))
-                        .background(Color.Black.copy(alpha = 0.36f))
-                        .padding(horizontal = 14.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val prevChords = liveChordHist.dropLast(1).takeLast(3)
-                    prevChords.forEach { oldC ->
-                        Text(
-                            text = oldC,
-                            color = Color.White.copy(alpha = 0.48f),
-                            fontSize = (12f * chordScale).sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                    Text(
-                        text = activeLabel,
-                        color = accentColor,
-                        fontSize = (16f * chordScale).sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 0.4.sp,
-                    )
-                }
-            }
-            "STAGE_MONO" -> {
-                androidx.compose.foundation.layout.Row(
-                    modifier = chordBoxMod,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (liveKey.isNotBlank()) {
-                        Text(
-                            text = "KEY $liveKey",
-                            color = Color.White.copy(alpha = 0.48f),
-                            fontSize = (11f * chordScale).sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.2.sp,
-                        )
-                    }
-                    androidx.compose.animation.AnimatedContent(
-                        targetState = activeLabel,
-                        transitionSpec = {
-                            (androidx.compose.animation.slideInHorizontally(
-                                animationSpec = tween(260, easing = FastOutSlowInEasing),
-                            ) { it / 2 } + androidx.compose.animation.fadeIn(tween(220))) togetherWith
-                                (androidx.compose.animation.slideOutHorizontally(
-                                    animationSpec = tween(220, easing = FastOutSlowInEasing),
-                                ) { -it / 2 } + androidx.compose.animation.fadeOut(tween(180)))
-                        },
-                        label = "chordStageMono",
-                    ) { c ->
-                        Text(
-                            text = c,
-                            color = Color.White,
-                            fontSize = (24f * chordScale).sp,
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = 0.8.sp,
-                        )
-                    }
-                }
-            }
-            else -> {
-                // BOLD_3ROW (Default): Horizontal Left-Center-Right Bold Carousel (Prev   [ACTIVE]   Next), NO background!
-                androidx.compose.animation.AnimatedContent(
-                    targetState = Triple(livePrevChord, activeLabel, liveNextChord),
-                    transitionSpec = {
-                        (androidx.compose.animation.slideInHorizontally(
-                            animationSpec = tween(280, easing = FastOutSlowInEasing),
-                        ) { it / 3 } + androidx.compose.animation.fadeIn(tween(230))) togetherWith
-                            (androidx.compose.animation.slideOutHorizontally(
-                                animationSpec = tween(230, easing = FastOutSlowInEasing),
-                            ) { -it / 3 } + androidx.compose.animation.fadeOut(tween(180)))
-                    },
-                    modifier = chordBoxMod,
-                    label = "chordBoldHorizontal3Slot",
-                ) { (prevC, curC, nextC) ->
-                    androidx.compose.foundation.layout.Row(
-                        horizontalArrangement = Arrangement.spacedBy(chordSpaceDp.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = prevC.ifBlank { " " },
-                            color = Color.White.copy(alpha = 0.34f),
-                            fontSize = (15f * chordScale).sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.3.sp,
-                        )
-                        Text(
-                            text = curC,
-                            color = accentColor,
-                            fontSize = (24f * chordScale).sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 0.6.sp,
-                        )
-                        Text(
-                            text = nextC.ifBlank { " " },
-                            color = Color.White.copy(alpha = 0.42f),
-                            fontSize = (15f * chordScale).sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.3.sp,
-                        )
-                    }
-                }
-            }
+            Text(
+                text = "Diagrams",
+                color = Color.White.copy(alpha = 0.55f),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+            )
         }
     }
     }
@@ -3576,4 +3540,63 @@ internal fun rememberLyricsTranslation(
         toggleTranslation = toggleTranslation,
         toggleRomanization = toggleRomanization,
     )
+}
+
+
+@Composable
+private fun ProgressiveChordChip(
+    label: String,
+    isNow: Boolean,
+    isActiveLine: Boolean,
+    progress: Float,
+    accent: Color,
+    scale: Float,
+    fontFamily: androidx.compose.ui.text.font.FontFamily?,
+    onClick: () -> Unit,
+) {
+    val smoothProg by animateFloatAsState(
+        targetValue = if (isNow) progress.coerceIn(0f, 1f) else 0f,
+        animationSpec = tween(durationMillis = 90, easing = LinearEasing),
+        label = "chordProgFill",
+    )
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .drawBehind {
+                if (isNow) {
+                    drawRect(color = accent.copy(alpha = 0.14f))
+                    val fillW = size.width * smoothProg
+                    if (fillW > 0.5f) {
+                        drawRect(
+                            color = accent.copy(alpha = 0.34f),
+                            size = androidx.compose.ui.geometry.Size(fillW, size.height),
+                        )
+                        val barH = 2.2.dp.toPx()
+                        drawRect(
+                            color = accent.copy(alpha = 0.92f),
+                            topLeft = Offset(0f, size.height - barH),
+                            size = androidx.compose.ui.geometry.Size(fillW, barH),
+                        )
+                    }
+                }
+            }
+            .clickable(onClick = onClick)
+            .padding(
+                horizontal = if (isNow) 8.dp else 3.dp,
+                vertical = if (isNow) 3.dp else 1.5.dp,
+            ),
+    ) {
+        Text(
+            text = label,
+            color = when {
+                isNow -> accent
+                isActiveLine -> Color.White.copy(alpha = 0.80f)
+                else -> Color.White.copy(alpha = 0.45f)
+            },
+            fontSize = ((if (isNow) 15f else 13f) * scale).sp,
+            fontWeight = if (isNow) FontWeight.ExtraBold else FontWeight.SemiBold,
+            letterSpacing = 0.35.sp,
+            fontFamily = fontFamily,
+        )
+    }
 }

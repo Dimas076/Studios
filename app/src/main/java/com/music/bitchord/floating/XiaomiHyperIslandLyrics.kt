@@ -315,7 +315,8 @@ object XiaomiHyperIslandLyrics {
         val cleanIsland = currentWord.trim().ifBlank { cleanLine }.take(30)
         val pct = if (durationMs > 0L) ((positionMs * 100L) / durationMs).toInt().coerceIn(0, 100) else 0
         val pctKey = if (notifType == "FOCUS_PROGRESS" && showProgress) pct / 5 else 0
-        val cacheKey = "$notifType|$cleanIsland|$cleanLine|$title|$showLogo|$showFullLine|$showProgress|$pctKey"
+        val activeBrand = SpotifyModState.brandStyle.value
+        val cacheKey = "${activeBrand.id}|$notifType|$cleanIsland|$cleanLine|$title|$showLogo|$showFullLine|$showProgress|$pctKey"
         if (cacheKey == lastPublishedKey) return
 
         val nowElapsed = SystemClock.elapsedRealtime()
@@ -370,11 +371,13 @@ object XiaomiHyperIslandLyrics {
                 putBoolean("android.requestPromotedOngoing", true)
             }
             putString("android.shortCriticalText", cleanIsland)
+            val brandNotifIconRes = when (activeBrand) {
+                com.music.bitchord.ui.BrandStyle.SPOTIFY -> R.drawable.ic_spotify_island_white
+                com.music.bitchord.ui.BrandStyle.SOUNDCLOUD -> R.drawable.ic_brand_notif_soundcloud
+                com.music.bitchord.ui.BrandStyle.APPLE_MUSIC -> R.drawable.ic_brand_notif_apple_music
+            }
             if (showLogo && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                val icon = cachedSpotifyIcon ?: Icon.createWithResource(
-                    appCtx,
-                    R.drawable.ic_spotify_island_white,
-                ).also { cachedSpotifyIcon = it }
+                val icon = Icon.createWithResource(appCtx, brandNotifIconRes)
                 putBundle("miui.focus.pics", Bundle(1).apply {
                     putParcelable("miui.focus.pic_spotify", icon)
                 })
@@ -394,7 +397,13 @@ object XiaomiHyperIslandLyrics {
         }
 
         builder
-            .setSmallIcon(R.drawable.ic_spotify_island_white)
+            .setSmallIcon(
+                when (activeBrand) {
+                    com.music.bitchord.ui.BrandStyle.SPOTIFY -> R.drawable.ic_spotify_island_white
+                    com.music.bitchord.ui.BrandStyle.SOUNDCLOUD -> R.drawable.ic_brand_notif_soundcloud
+                    com.music.bitchord.ui.BrandStyle.APPLE_MUSIC -> R.drawable.ic_brand_notif_apple_music
+                }
+            )
             .setContentTitle(cleanIsland)
             .setContentText(expandedBody)
             .setTicker(cleanIsland)

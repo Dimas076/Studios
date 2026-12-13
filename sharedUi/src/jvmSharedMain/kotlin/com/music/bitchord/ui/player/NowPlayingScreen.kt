@@ -536,7 +536,7 @@ private var lastHeroSettled = false
  * the artwork arrives at the mini player: it is fully faded with this share of
  * the way still to go.
  */
-private const val DOCK_FADE_LEAD = 0.15f
+private const val DOCK_FADE_LEAD = 0.0f
 
 /** The least the faded player is drawn at while docking — see the player's fade. */
 private const val DOCK_FADE_FLOOR = 1f / 255f
@@ -1693,6 +1693,14 @@ fun NowPlayingScreen(
         spotifyCanvasControlsOpen = false
     }
 
+    LaunchedEffect(spotifyCanvasPresentation) {
+        com.music.bitchord.ui.SpotifyModState.canvasAmbientTrigger.collect { hideControls ->
+            if (spotifyCanvasPresentation) {
+                spotifyCanvasControlsOpen = !hideControls
+            }
+        }
+    }
+
     // Returning from a subview, or regaining the TextureView after backgrounding,
     // is a fresh visit, so show the deck again before any optional countdown.
     LaunchedEffect(spotifyCanvasPresentation, lyricsOpen, queueOpen) {
@@ -2097,7 +2105,17 @@ fun NowPlayingScreen(
     val dockMoving by remember { derivedStateOf { docking() } }
     // The rest of the player gets out of the way a little ahead of the artwork,
     // so the cover lands on the bar rather than on a ghost of the player.
-    val dockFade: () -> Float = { ((dockT() - DOCK_FADE_LEAD) / (1f - DOCK_FADE_LEAD)).coerceIn(0f, 1f) }
+    val dockFade: () -> Float = {
+        val t = dockT().coerceIn(0f, 1f)
+        if (t <= 0.004f) {
+            0f
+        } else {
+            val tail = (t / 0.22f).coerceIn(0f, 1f)
+            val smoothTail = tail * tail * (3f - 2f * tail)
+            val eased = 1f - (1f - t) * (1f - t) * (1f - t)
+            ((0.48f + 0.52f * eased) * smoothTail).coerceIn(0f, 1f)
+        }
+    }
     val clipTransitionAlpha: () -> Float = { (1f - 2f * p()).coerceIn(0f, 1f) * dockFade() }
 
     // The clip's own frame, standing in for it while the sleeve moves — so

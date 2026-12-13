@@ -89,6 +89,8 @@ fun MixesScreen(
     modifier: Modifier = Modifier,
     /** Holding a card: the playlist menu, as on Home. */
     onItemLongPress: ((ShelfItem) -> Unit)? = null,
+    /** Optional header section pinned at the very top of Radio (e.g. Listen Together). */
+    topContent: (@Composable () -> Unit)? = null,
 ) {
     val sections = remember(state) { (state as? UiState.Success)?.data?.let(::groupMixes) }
     PullToRefresh(
@@ -117,6 +119,11 @@ fun MixesScreen(
                             bottom = 14.dp,
                         ),
                     )
+                }
+            }
+            if (topContent != null) {
+                item(key = "radio-top-content") {
+                    topContent()
                 }
             }
             // Every mix here is made from an account's listening; signed out

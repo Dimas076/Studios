@@ -19,6 +19,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,10 +43,13 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -70,7 +74,7 @@ import kotlinx.coroutines.launch
  * Simple, Pure-Monochrome, Zero-Outline macOS Dark Rounded Window About Screen:
  * - Soft blurred monochrome photo backdrop + live accelerometer tilt & scroll parallax
  * - Minimalist macOS Dark Rounded Window (no borders/outlines) showcasing Diba's photo
- * - Monochrome Telegram link card (@Fadiba21 -> https://t.me/Fadiba21)
+ * - Monochrome Telegram link card (@Fadiba21 -> https://t.me/FeyiShi)
  * - Smooth iOS-style container morph enter & exit animation
  */
 @Composable
@@ -202,7 +206,7 @@ fun SpotifyAboutOverlay(
                         .clickable { dismissSmooth() }
                         .padding(horizontal = 15.dp, vertical = 7.dp),
                 ) {
-                    Text("Tutup", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.White.copy(alpha = 0.90f))
+                    Text("Close", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.White.copy(alpha = 0.90f))
                 }
             }
 
@@ -241,25 +245,42 @@ fun SpotifyAboutOverlay(
                     }
                     Spacer(Modifier.width(14.dp))
                     Text(
-                        text = "Fadiba21",
+                        text = "FeyiShi",
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.Medium,
                         color = Color.White.copy(alpha = 0.62f),
                     )
                 }
 
-                // Photo with smooth inner tilt + scroll parallax
+                var photoTapCount by remember { mutableIntStateOf(0) }
+                var lastPhotoTapMs by remember { mutableLongStateOf(0L) }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(12.dp)
                         .aspectRatio(1f)
                         .clip(RoundedCornerShape(18.dp))
-                        .background(Color(0xFF0E0E10)),
+                        .background(Color(0xFF0E0E10))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) {
+                            val now = android.os.SystemClock.elapsedRealtime()
+                            if (now - lastPhotoTapMs > 900L) {
+                                photoTapCount = 1
+                            } else {
+                                photoTapCount++
+                            }
+                            lastPhotoTapMs = now
+                            if (photoTapCount >= 4) {
+                                photoTapCount = 0
+                                com.music.bitchord.ui.SpotifyModState.showInternalPreview.value = true
+                            }
+                        },
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.about_diba_photo),
-                        contentDescription = "Fadiba21",
+                        contentDescription = "FeyiShi",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxSize()
@@ -280,13 +301,13 @@ fun SpotifyAboutOverlay(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Spotify BitChord Studio",
+                        text = "@Fadiba",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Color.White,
                     )
                     Text(
-                        text = "Custom Build",
+                        text = "v2.0.0",
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Medium,
                         color = Color.White.copy(alpha = 0.52f),
@@ -303,7 +324,7 @@ fun SpotifyAboutOverlay(
                     .clip(RoundedCornerShape(22.dp))
                     .background(Color(0xFF161618).copy(alpha = 0.94f))
                     .clickable {
-                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/Fadiba21")).apply {
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/FeyiShi")).apply {
                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         }
                         runCatching { context.startActivity(intent) }
@@ -342,7 +363,159 @@ fun SpotifyAboutOverlay(
                         color = Color.White,
                     )
                     Text(
-                        text = "@Fadiba21",
+                        text = "@FeyiShi",
+                        fontSize = 13.sp,
+                        color = Color.White.copy(alpha = 0.58f),
+                        fontWeight = FontWeight.Normal,
+                    )
+                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.48f),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+
+
+            Spacer(Modifier.height(12.dp))
+
+            // Simple Monochrome Instagram Card
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(Color(0xFF161618).copy(alpha = 0.94f))
+                    .clickable {
+                        val intent = Intent(
+                            Intent.ACTION_VIEW,
+                            Uri.parse("https://www.instagram.com/f2iba_21?gwpx=anByNmtidzB5aWdq"),
+                        ).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        runCatching { context.startActivity(intent) }
+                    }
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF28282C)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Canvas(modifier = Modifier.size(19.dp)) {
+                        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = size.width * 0.11f)
+                        val pad = size.width * 0.08f
+                        drawRoundRect(
+                            color = Color.White,
+                            topLeft = androidx.compose.ui.geometry.Offset(pad, pad),
+                            size = androidx.compose.ui.geometry.Size(size.width - pad * 2f, size.height - pad * 2f),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.width * 0.28f, size.width * 0.28f),
+                            style = stroke,
+                        )
+                        drawCircle(
+                            color = Color.White,
+                            radius = size.width * 0.22f,
+                            center = center,
+                            style = stroke,
+                        )
+                        drawCircle(
+                            color = Color.White,
+                            radius = size.width * 0.065f,
+                            center = androidx.compose.ui.geometry.Offset(size.width * 0.74f, size.height * 0.26f),
+                        )
+                    }
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Instagram",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                    )
+                    Text(
+                        text = "@f2iba_21",
+                        fontSize = 13.sp,
+                        color = Color.White.copy(alpha = 0.58f),
+                        fontWeight = FontWeight.Normal,
+                    )
+                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.48f),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            // Simple Monochrome GitHub Repository Card
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(Color(0xFF161618).copy(alpha = 0.94f))
+                    .clickable {
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Fadiba21/Studios")).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        runCatching { context.startActivity(intent) }
+                    }
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF28282C)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Canvas(modifier = Modifier.size(20.dp)) {
+                        val w = size.width
+                        val h = size.height
+                        // Minimalist GitHub / Code Repo icon
+                        val cat = Path().apply {
+                            moveTo(w * 0.50f, h * 0.08f)
+                            cubicTo(w * 0.25f, h * 0.08f, w * 0.08f, h * 0.26f, w * 0.08f, h * 0.51f)
+                            cubicTo(w * 0.08f, h * 0.71f, w * 0.21f, h * 0.87f, w * 0.38f, h * 0.92f)
+                            lineTo(w * 0.38f, h * 0.78f)
+                            cubicTo(w * 0.27f, h * 0.80f, w * 0.24f, h * 0.72f, w * 0.24f, h * 0.72f)
+                            cubicTo(w * 0.22f, h * 0.67f, w * 0.19f, h * 0.65f, w * 0.19f, h * 0.65f)
+                            cubicTo(w * 0.25f, h * 0.64f, w * 0.28f, h * 0.70f, w * 0.28f, h * 0.70f)
+                            cubicTo(w * 0.33f, h * 0.77f, w * 0.39f, h * 0.74f, w * 0.41f, h * 0.72f)
+                            cubicTo(w * 0.32f, h * 0.70f, w * 0.24f, h * 0.64f, w * 0.24f, h * 0.49f)
+                            cubicTo(w * 0.24f, h * 0.42f, w * 0.27f, h * 0.36f, w * 0.30f, h * 0.32f)
+                            cubicTo(w * 0.29f, h * 0.29f, w * 0.29f, h * 0.22f, w * 0.31f, h * 0.19f)
+                            cubicTo(w * 0.31f, h * 0.19f, w * 0.37f, h * 0.19f, w * 0.43f, h * 0.24f)
+                            cubicTo(w * 0.47f, h * 0.23f, w * 0.53f, h * 0.23f, w * 0.57f, h * 0.24f)
+                            cubicTo(w * 0.63f, h * 0.19f, w * 0.69f, h * 0.19f, w * 0.69f, h * 0.19f)
+                            cubicTo(w * 0.71f, h * 0.22f, w * 0.71f, h * 0.29f, w * 0.70f, h * 0.32f)
+                            cubicTo(w * 0.73f, h * 0.36f, w * 0.76f, h * 0.42f, w * 0.76f, h * 0.49f)
+                            cubicTo(w * 0.76f, h * 0.64f, w * 0.68f, h * 0.70f, w * 0.59f, h * 0.72f)
+                            cubicTo(w * 0.61f, h * 0.75f, w * 0.62f, h * 0.79f, w * 0.62f, h * 0.84f)
+                            lineTo(w * 0.62f, h * 0.92f)
+                            cubicTo(w * 0.79f, h * 0.87f, w * 0.92f, h * 0.71f, w * 0.92f, h * 0.51f)
+                            cubicTo(w * 0.92f, h * 0.26f, w * 0.75f, h * 0.08f, w * 0.50f, h * 0.08f)
+                            close()
+                        }
+                        drawPath(cat, color = Color.White)
+                    }
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "GitHub",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                    )
+                    Text(
+                        text = "Fadiba21/Studios",
                         fontSize = 13.sp,
                         color = Color.White.copy(alpha = 0.58f),
                         fontWeight = FontWeight.Normal,

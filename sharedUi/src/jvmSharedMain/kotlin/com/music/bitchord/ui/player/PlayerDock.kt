@@ -12,6 +12,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.toSize
 
 /**
@@ -86,6 +87,86 @@ class PlayerDock {
 
     internal fun miniArtCorner(): Dp = miniArtCorner
 
+    // ---- Zenith Morph: Mini Player Pill and Full Media Player are ONE morphing surface ----
+    private var miniPill: LayoutCoordinates? = null
+    private var originW = -1
+    private var originH = -1
+    internal var windowOrigin: Offset = Offset.Zero
+    private var pillCache: Rect? = null
+    private var pillCacheNanos = 0L
+
+    fun reportMiniPill(coordinates: LayoutCoordinates) {
+        miniPill = coordinates
+        pillCache = null
+    }
+
+    fun releaseMiniPill(coordinates: LayoutCoordinates) {
+        if (miniPill === coordinates) {
+            miniPill = null
+            pillCache = null
+        }
+    }
+
+    fun miniPillInWindow(): Rect? {
+        val c = miniPill?.takeIf { it.isAttached } ?: return null
+        val now = System.nanoTime()
+        pillCache?.let { if (now - pillCacheNanos < 8_000_000L) return it }
+        val size = c.size.toSize()
+        return Rect(
+            c.localToScreen(Offset.Zero) - windowOrigin,
+            c.localToScreen(Offset(size.width, size.height)) - windowOrigin,
+        ).also {
+            pillCache = it
+            pillCacheNanos = now
+        }
+    }
+
+    fun measureWindow(coordinates: LayoutCoordinates) {
+        if (originW == coordinates.size.width && originH == coordinates.size.height) return
+        val offset = offset() ?: return
+        originW = coordinates.size.width
+        originH = coordinates.size.height
+        windowOrigin = coordinates.localToScreen(Offset.Zero) - Offset(0f, offset.toInt().toFloat())
+    }
+
+    /**
+     * Zenith's continuous rounded-rect container morph:
+     * Morphs smoothly from the exact Mini Player pill rect to the full Media Player window.
+     */
+    fun morph(size: Size): PlayerMorph? {
+        if (size.width <= 1f || size.height <= 1f) return null
+        val pill = miniPillInWindow() ?: return null
+        val offset = offset() ?: return null
+        val travel = sheetTravel.takeIf { it > 1f } ?: size.height
+        if (travel <= 1f) return null
+        val open = (1f - offset / travel).coerceIn(0f, 1f)
+        if (open >= 0.996f) return null
+        // Continuous smoothstep horizontal & vertical morph so close lands 1:1 onto the pill with zero snap
+        val wideX = (open / 0.84f).coerceIn(0f, 1f)
+        val wide = wideX * wideX * (3f - 2f * wideX)
+        val openSmooth = open * open * (3f - 2f * open)
+        val screenLeft = pill.left * (1f - wide)
+        val screenRight = size.width - (size.width - pill.right) * (1f - wide)
+        val screenTop = pill.top * (1f - open)
+        val screenBottom = pill.bottom + (size.height - pill.bottom) * open
+        val corner = (pill.height / 2f) * (1f - openSmooth)
+        val height = (screenBottom - screenTop).coerceIn(1f, size.height.coerceAtLeast(1f))
+        return PlayerMorph(
+            rect = Rect(screenLeft, 0f, screenRight.coerceAtLeast(screenLeft + 1f), height),
+            corner = corner,
+            progress = open,
+            translationY = screenTop - offset,
+        )
+    }
+
+    fun panelBottomTravel(): Float {
+        val open = openFraction()
+        if (open <= 0f) return 0f
+        val pill = miniPillInWindow() ?: return 0f
+        if (pill.top <= 1f || originH <= 0) return 0f
+        return (originH - pill.bottom).coerceAtLeast(0f) * open
+    }
+
     /** The sheet's offset this frame, or null with no sheet laid out. */
     internal fun offset(): Float? = sheetOffset?.invoke()?.takeUnless { it.isNaN() }
 
@@ -120,3 +201,5 @@ class PlayerDock {
 
 /** The [PlayerDock] around the player, if its host has a mini player to dock into. */
 val LocalPlayerDock = staticCompositionLocalOf<PlayerDock?> { null }
+
+class PlayerMorph(val rect: Rect, val corner: Float, val progress: Float, val translationY: Float = 0f)

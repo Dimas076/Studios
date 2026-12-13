@@ -6,12 +6,14 @@ import com.music.bitchord.playback.EqualizerProcessor
 import com.music.bitchord.playback.LoudnessProcessor
 import com.music.bitchord.playback.SpatialAudioProcessor
 import com.music.bitchord.playback.TransitionFilterProcessor
+import com.auvalys.music.feature.sound.AuvalysSoundStyleStore
+import com.auvalys.music.feature.sound.dsp.ColourStage
 
 /**
  * Composite DSP chain executing BitChord's custom audio processors in their canonical sequence:
  *
  * AudioBlock(Float32) -> SpatialAudioProcessor -> EqualizerProcessor
- *   -> TransitionFilterProcessor -> RealTimeChordAnalyzerProcessor (read-only tap)
+ *   -> TransitionFilterProcessor
  *   -> LoudnessProcessor -> AudioBlock(Float32)
  */
 class DspChain(
@@ -19,9 +21,9 @@ class DspChain(
     val equalizer: EqualizerProcessor = EqualizerProcessor(),
     val transition: TransitionFilterProcessor = TransitionFilterProcessor(),
     val loudness: LoudnessProcessor = LoudnessProcessor(),
-    val chordAnalyzer: RealTimeChordAnalyzerProcessor = RealTimeChordAnalyzerProcessor(),
 ) : FloatAudioProcessor {
 
+    private val colourStage: ColourStage = ColourStage()
     private var currentSampleRate: Int = 0
     private var processCounter: Long = 0L
 
@@ -30,7 +32,7 @@ class DspChain(
         spatial.configure(sampleRate, channelCount)
         equalizer.configure(sampleRate, channelCount)
         transition.configure(sampleRate, channelCount)
-        chordAnalyzer.configure(sampleRate, channelCount)
+        colourStage.configure(sampleRate, channelCount)
         loudness.configure(sampleRate, channelCount)
     }
 
@@ -64,10 +66,11 @@ class DspChain(
 
         spatial.process(block)
         equalizer.process(block)
+        val st = AuvalysSoundStyleStore.style.value
+        colourStage.setTargets(st.reverb, st.lofi, st.pan8d)
+        colourStage.process(block.samples, block.frameCount)
         transition.process(block)
-        // Read-only tap for local real-time chord detection (0% CPU when disabled, bit-exact pass-through)
-        chordAnalyzer.process(block)
-        loudness.holdLimiter = equalizer.isShaping || spatial.enabled
+        loudness.holdLimiter = equalizer.isShaping || spatial.enabled || !colourStage.idle
         loudness.process(block)
     }
 
@@ -76,7 +79,7 @@ class DspChain(
         spatial.flush()
         equalizer.flush()
         transition.flush()
-        chordAnalyzer.flush()
+        colourStage.reset()
         loudness.flush()
     }
 
@@ -85,7 +88,7 @@ class DspChain(
         spatial.reset()
         equalizer.reset()
         transition.reset()
-        chordAnalyzer.reset()
+        colourStage.reset()
         loudness.reset()
     }
 

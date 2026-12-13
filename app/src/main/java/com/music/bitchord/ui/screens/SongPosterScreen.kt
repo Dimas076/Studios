@@ -382,7 +382,7 @@ fun SongPosterScreen(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = "Spotify",
+                        text = com.music.bitchord.ui.SpotifyModState.brandStyle.value.displayName,
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.W700),
                         color = Color.White.copy(alpha = 0.85f),
                     )
@@ -653,7 +653,7 @@ private suspend fun renderSongPosterBitmap(
         isFakeBoldText = true
     }
     canvas.drawCircle(w / 2f - 62f, h - 82f, 14f, dotPaint)
-    canvas.drawText("Spotify", w / 2f - 36f, h - 70f, wmPaint)
+    val bName = com.music.bitchord.ui.SpotifyModState.brandStyle.value.displayName; canvas.drawText(bName, w / 2f - wmPaint.measureText(bName) / 2f, h - 70f, wmPaint)
 
     bmp
 }

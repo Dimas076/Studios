@@ -14,6 +14,11 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -31,6 +36,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -47,7 +53,11 @@ import androidx.compose.material.icons.rounded.BluetoothAudio
 import androidx.compose.material.icons.rounded.BluetoothDisabled
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Tag
+import com.music.bitchord.ui.ListeningPillEvent
+import com.music.bitchord.ui.LowBatteryPillEvent
+import com.music.bitchord.ui.PromoIgPillEvent
 import com.music.bitchord.ui.UpdatePopupEvent
+import com.music.bitchord.ui.WiredJackPillEvent
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Earbuds
 import androidx.compose.material.icons.rounded.Headphones
@@ -65,8 +75,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -117,12 +129,18 @@ fun CrispHomeLogoHeader(modifier: Modifier = Modifier) {
         contentAlignment = Alignment.CenterStart,
     ) {
         val logoBlurDp = (topBarProgress * 12f).dp
-        Icon(
-            painter = painterResource(id = R.drawable.ic_spotify_mark),
-            contentDescription = "Spotify",
-            tint = Color.White,
+        val activeBrand by SpotifyModState.brandStyle.collectAsStateWithLifecycle()
+        val headerLogoRes = when (activeBrand) {
+            com.music.bitchord.ui.BrandStyle.SPOTIFY -> R.drawable.ic_spotify_mark
+            com.music.bitchord.ui.BrandStyle.SOUNDCLOUD -> R.drawable.ic_brand_notif_soundcloud
+            com.music.bitchord.ui.BrandStyle.APPLE_MUSIC -> R.drawable.ic_brand_notif_apple_music
+        }
+        androidx.compose.foundation.Image(
+            painter = painterResource(id = headerLogoRes),
+            contentDescription = activeBrand.displayName,
+            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White),
             modifier = Modifier
-                .size(42.dp)
+                .size(40.dp)
                 .onGloballyPositioned { coords ->
                     val r = coords.boundsInRoot()
                     if (r.width > 0f && r.height > 0f) {
@@ -236,6 +254,10 @@ fun MacOsVolumeHudOverlay(modifier: Modifier = Modifier) {
     var targetVol by remember { mutableFloatStateOf(0.5f) }
     var activeBanner by remember { mutableStateOf<BtConnectBanner?>(null) }
     var activeUpdate by remember { mutableStateOf<UpdatePopupEvent?>(null) }
+    var activeListening by remember { mutableStateOf<ListeningPillEvent?>(null) }
+    var activePromoIg by remember { mutableStateOf<PromoIgPillEvent?>(null) }
+    var activeWiredJack by remember { mutableStateOf<WiredJackPillEvent?>(null) }
+    var activeLowBatt by remember { mutableStateOf<LowBatteryPillEvent?>(null) }
 
     val btPermLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -274,7 +296,11 @@ fun MacOsVolumeHudOverlay(modifier: Modifier = Modifier) {
     }
 
     val showingUpdate = activeUpdate != null
-    val showingBanner = activeBanner != null || showingUpdate
+    val showingListening = activeListening != null
+    val showingPromoIg = activePromoIg != null
+    val showingWiredJack = activeWiredJack != null
+    val showingLowBatt = activeLowBatt != null
+    val showingBanner = activeBanner != null || showingUpdate || showingListening || showingPromoIg || showingWiredJack || showingLowBatt
     val slimMode = !showingBanner && pressCount >= 2 && !isDragging
 
     val smoothVol by animateFloatAsState(
@@ -284,6 +310,10 @@ fun MacOsVolumeHudOverlay(modifier: Modifier = Modifier) {
     )
     val stageWidth by animateDpAsState(
         targetValue = when {
+            showingPromoIg -> 178.dp
+            showingListening -> 196.dp
+            showingWiredJack -> 226.dp
+            showingLowBatt -> 260.dp
             showingBanner -> 248.dp
             slimMode -> 164.dp
             else -> 218.dp
@@ -293,6 +323,10 @@ fun MacOsVolumeHudOverlay(modifier: Modifier = Modifier) {
     )
     val stageHeight by animateDpAsState(
         targetValue = when {
+            showingPromoIg -> 44.dp
+            showingListening -> 44.dp
+            showingWiredJack -> 46.dp
+            showingLowBatt -> 52.dp
             showingBanner -> 50.dp
             slimMode -> 25.dp
             else -> 42.dp
@@ -366,6 +400,11 @@ fun MacOsVolumeHudOverlay(modifier: Modifier = Modifier) {
             val (fraction, dir, ts) = ev
             if (System.currentTimeMillis() - ts > 450L) return@collect
             activeBanner = null
+            activeUpdate = null
+            activeListening = null
+            activePromoIg = null
+            activeWiredJack = null
+            activeLowBatt = null
             targetVol = fraction.coerceIn(0f, 1f)
             eventSeq++
             if (!visible) {
@@ -403,6 +442,7 @@ fun MacOsVolumeHudOverlay(modifier: Modifier = Modifier) {
         SpotifyModState.btConnectEvent.collect { banner ->
             if (System.currentTimeMillis() - banner.timestampMs > 2500L) return@collect
             activeUpdate = null
+            activeListening = null
             activeBanner = banner
             pressCount = 1
             visible = true
@@ -424,6 +464,7 @@ fun MacOsVolumeHudOverlay(modifier: Modifier = Modifier) {
     LaunchedEffect(Unit) {
         SpotifyModState.updatePopupEvents.collect { upd ->
             activeBanner = null
+            activeListening = null
             activeUpdate = upd
             pressCount = 1
             visible = true
@@ -441,11 +482,137 @@ fun MacOsVolumeHudOverlay(modifier: Modifier = Modifier) {
         }
     }
 
-    // Auto-hide timer: 5 seconds for Update Pill, 3.5 seconds for BT Connect/Disconnect banners, 1.9 seconds for Volume Pill
-    LaunchedEffect(eventSeq, dragPing, isDragging, visible, showingBanner, showingUpdate) {
+    // Collector 4a: Consume pending Listening Pill on mount without cancelling coroutine when clearing StateFlow!
+    LaunchedEffect(Unit) {
+        SpotifyModState.pendingListeningPill.collect { ev ->
+            if (ev == null) return@collect
+            SpotifyModState.pendingListeningPill.value = null
+            delay(220L)
+            activeBanner = null
+            activeUpdate = null
+            activePromoIg = null
+            activeWiredJack = null
+            activeLowBatt = null
+            activeListening = ev
+            pressCount = 1
+            visible = true
+            eventSeq++
+            launch {
+                iconPop.snapTo(1.14f)
+                iconPop.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 280f))
+            }
+            launch {
+                openAnim.animateTo(
+                    targetValue = 1f,
+                    animationSpec = spring(dampingRatio = 0.78f, stiffness = 235f),
+                )
+            }
+        }
+    }
+
+    // Collector 4b: Live stream Listening Pill events
+    LaunchedEffect(Unit) {
+        SpotifyModState.listeningPillEvents.collect { ev ->
+            if (SpotifyModState.pendingListeningPill.value == ev) {
+                SpotifyModState.pendingListeningPill.value = null
+            }
+            activeBanner = null
+            activeUpdate = null
+            activePromoIg = null
+            activeWiredJack = null
+            activeLowBatt = null
+            activeListening = ev
+            pressCount = 1
+            visible = true
+            eventSeq++
+            launch {
+                iconPop.snapTo(1.14f)
+                iconPop.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 280f))
+            }
+            launch {
+                openAnim.animateTo(
+                    targetValue = 1f,
+                    animationSpec = spring(dampingRatio = 0.78f, stiffness = 235f),
+                )
+            }
+        }
+    }
+
+    // Collector 5: Cold-start Instagram Promo Pill (White IG logo + @f2iba_21, 4.5s, tap opens IG)
+    LaunchedEffect(Unit) {
+        SpotifyModState.promoIgPillEvents.collect { ev ->
+            activeBanner = null
+            activeUpdate = null
+            activeListening = null
+            activeWiredJack = null
+            activeLowBatt = null
+            activePromoIg = ev
+            pressCount = 1
+            visible = true
+            eventSeq++
+            launch {
+                iconPop.snapTo(1.16f)
+                iconPop.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 280f))
+            }
+            launch {
+                openAnim.animateTo(1f, spring(dampingRatio = 0.78f, stiffness = 235f))
+            }
+        }
+    }
+
+    // Collector 6: Wired Headphone Jack Connected / Disconnected Pill
+    LaunchedEffect(Unit) {
+        SpotifyModState.wiredJackPillEvents.collect { ev ->
+            activeBanner = null
+            activeUpdate = null
+            activeListening = null
+            activePromoIg = null
+            activeLowBatt = null
+            activeWiredJack = ev
+            pressCount = 1
+            visible = true
+            eventSeq++
+            launch {
+                iconPop.snapTo(1.16f)
+                iconPop.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 280f))
+            }
+            launch {
+                openAnim.animateTo(1f, spring(dampingRatio = 0.78f, stiffness = 235f))
+            }
+        }
+    }
+
+    // Collector 7: TWS / Bluetooth Low Battery Warning Pill (<20%)
+    LaunchedEffect(Unit) {
+        SpotifyModState.lowBatteryPillEvents.collect { ev ->
+            activeBanner = null
+            activeUpdate = null
+            activeListening = null
+            activePromoIg = null
+            activeWiredJack = null
+            activeLowBatt = ev
+            pressCount = 1
+            visible = true
+            eventSeq++
+            launch {
+                iconPop.snapTo(1.18f)
+                iconPop.animateTo(1f, spring(dampingRatio = 0.70f, stiffness = 280f))
+            }
+            launch {
+                openAnim.animateTo(1f, spring(dampingRatio = 0.78f, stiffness = 235f))
+            }
+        }
+    }
+
+    // Auto-hide timer: 5s Update, 4.5s IG Promo, 4.2s Low Battery, 4s Listening, 3.5s BT/Jack, 1.9s Volume
+    LaunchedEffect(eventSeq, dragPing, isDragging, visible, showingBanner, showingUpdate, showingListening, showingPromoIg, showingWiredJack, showingLowBatt) {
         if (!visible || isDragging) return@LaunchedEffect
         val hideMs = when {
             showingUpdate -> 5000L
+            showingPromoIg -> 4500L
+            showingLowBatt -> 4200L
+            showingListening -> 4000L
+            showingWiredJack -> 3200L
             showingBanner -> 3500L
             else -> 1900L
         }
@@ -457,6 +624,10 @@ fun MacOsVolumeHudOverlay(modifier: Modifier = Modifier) {
         visible = false
         activeBanner = null
         activeUpdate = null
+        activeListening = null
+        activePromoIg = null
+        activeWiredJack = null
+        activeLowBatt = null
         pressCount = 0
     }
 
@@ -523,6 +694,31 @@ fun MacOsVolumeHudOverlay(modifier: Modifier = Modifier) {
                                     },
                                 )
                             }
+                    } else if (showingPromoIg) {
+                        Modifier.clickable {
+                            val targetUrl = activePromoIg?.url ?: "https://www.instagram.com/f2iba_21?gwpx=anByNmtidzB5aWdq"
+                            runCatching {
+                                val intent = android.content.Intent(
+                                    android.content.Intent.ACTION_VIEW,
+                                    android.net.Uri.parse(targetUrl),
+                                ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                context.startActivity(intent)
+                            }
+                            activePromoIg = null
+                            visible = false
+                        }
+                    } else if (showingWiredJack || showingLowBatt) {
+                        Modifier.clickable {
+                            activeWiredJack = null
+                            activeLowBatt = null
+                            visible = false
+                        }
+                    } else if (showingListening) {
+                        Modifier.clickable {
+                            activeListening = null
+                            visible = false
+                            com.auvalys.music.feature.live.AuvalysLiveClient.showSheet.value = true
+                        }
                     } else if (showingUpdate) {
                         Modifier
                     } else {
@@ -536,7 +732,149 @@ fun MacOsVolumeHudOverlay(modifier: Modifier = Modifier) {
         ) {
             if (pClamped > 0.30f) {
                 val contentAlpha = ((pClamped - 0.30f) / 0.70f).coerceIn(0f, 1f)
-                if (activeUpdate != null) {
+                if (activePromoIg != null) {
+                    val ig = activePromoIg!!
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .graphicsLayer { alpha = contentAlpha },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        InstagramWhiteGlyph(
+                            modifier = Modifier
+                                .size(19.dp)
+                                .graphicsLayer {
+                                    scaleX = iconPop.value
+                                    scaleY = iconPop.value
+                                },
+                        )
+                        androidx.compose.foundation.layout.Spacer(Modifier.width(9.dp))
+                        Text(
+                            text = ig.handle,
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                } else if (activeWiredJack != null) {
+                    val jack = activeWiredJack!!
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .graphicsLayer { alpha = contentAlpha },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Headphones,
+                            contentDescription = "Wired Headphones",
+                            tint = Color.White,
+                            modifier = Modifier
+                                .size(21.dp)
+                                .graphicsLayer {
+                                    scaleX = iconPop.value
+                                    scaleY = iconPop.value
+                                },
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Headphones",
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = if (jack.connected) "Connected" else "Disconnected",
+                                color = if (jack.connected) Color(0xFF4ADE80) else Color.White.copy(alpha = 0.60f),
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(if (jack.connected) Color(0xFF4ADE80) else Color.White.copy(alpha = 0.35f)),
+                        )
+                    }
+                } else if (activeLowBatt != null) {
+                    val lb = activeLowBatt!!
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .graphicsLayer { alpha = contentAlpha },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Headphones,
+                            contentDescription = "TWS Low Battery",
+                            tint = Color.White,
+                            modifier = Modifier
+                                .size(21.dp)
+                                .graphicsLayer {
+                                    scaleX = iconPop.value
+                                    scaleY = iconPop.value
+                                },
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                Text(
+                                    text = "Battery Low",
+                                    color = Color.White,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                )
+                                LowBatteryRedPulseDot()
+                            }
+                            Text(
+                                text = lb.deviceName.ifBlank { "Bluetooth Device" },
+                                color = Color.White.copy(alpha = 0.68f),
+                                fontSize = 10.5.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        LowBatteryAnimatedRing(percent = lb.batteryPct.coerceIn(1, 20))
+                    }
+                } else if (activeListening != null) {
+                    val listening = activeListening!!
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .graphicsLayer { alpha = contentAlpha },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        ListeningWaveIndicator(
+                            modifier = Modifier
+                                .size(width = 22.dp, height = 16.dp)
+                                .graphicsLayer {
+                                    scaleX = iconPop.value
+                                    scaleY = iconPop.value
+                                },
+                        )
+                        androidx.compose.foundation.layout.Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = "Listening • ${listening.memberCount}",
+                            color = Color.White,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                } else if (activeUpdate != null) {
                     val upd = activeUpdate!!
                     Row(
                         modifier = Modifier
@@ -829,4 +1167,164 @@ internal fun readConnectedBtBattery(context: Context, deviceName: String): Int {
         }
         -1
     }.getOrDefault(-1)
+}
+
+/**
+ * Modern minimalist 4-bar rounded audio wave animation for the Liquid Glass Listening Room pill.
+ */
+@Composable
+private fun ListeningWaveIndicator(modifier: Modifier = Modifier) {
+    val infinite = rememberInfiniteTransition(label = "listeningWave")
+    val phase by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = (2.0 * kotlin.math.PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1150, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "listeningWavePhase",
+    )
+    Canvas(modifier = modifier) {
+        val barCount = 4
+        val barW = size.width * 0.16f
+        val gap = (size.width - barW * barCount) / (barCount - 1)
+        val radius = CornerRadius(barW / 2f, barW / 2f)
+        val phaseOffsets = floatArrayOf(0f, 1.35f, 2.7f, 4.05f)
+        val baseMins = floatArrayOf(0.28f, 0.36f, 0.32f, 0.24f)
+        val baseMaxs = floatArrayOf(0.76f, 1.00f, 0.88f, 0.68f)
+        for (i in 0 until barCount) {
+            val wave = (kotlin.math.sin((phase + phaseOffsets[i]).toDouble()).toFloat() + 1f) * 0.5f
+            val frac = baseMins[i] + (baseMaxs[i] - baseMins[i]) * wave
+            val h = (size.height * frac).coerceAtLeast(barW)
+            val x = i * (barW + gap)
+            val y = (size.height - h) * 0.5f
+            drawRoundRect(
+                color = Color.White,
+                topLeft = Offset(x, y),
+                size = Size(barW, h),
+                cornerRadius = radius,
+            )
+        }
+    }
+}
+
+
+@Composable
+private fun InstagramWhiteGlyph(modifier: Modifier = Modifier) {
+    androidx.compose.foundation.Canvas(modifier = modifier) {
+        val strokeW = size.minDimension * 0.105f
+        val corner = size.minDimension * 0.27f
+        val inset = strokeW * 0.6f
+        val rectSize = androidx.compose.ui.geometry.Size(size.width - inset * 2f, size.height - inset * 2f)
+        drawRoundRect(
+            color = Color.White,
+            topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
+            size = rectSize,
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(corner, corner),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = strokeW),
+        )
+        drawCircle(
+            color = Color.White,
+            radius = size.minDimension * 0.23f,
+            center = center,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = strokeW),
+        )
+        drawCircle(
+            color = Color.White,
+            radius = size.minDimension * 0.068f,
+            center = androidx.compose.ui.geometry.Offset(size.width * 0.74f, size.height * 0.26f),
+        )
+    }
+}
+
+@Composable
+private fun LowBatteryRedPulseDot() {
+    val inf = androidx.compose.animation.core.rememberInfiniteTransition(label = "lowBattDot")
+    val pulse by inf.animateFloat(
+        initialValue = 0.45f,
+        targetValue = 1.0f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            animation = tween(durationMillis = 720, easing = FastOutSlowInEasing),
+            repeatMode = androidx.compose.animation.core.RepeatMode.Reverse,
+        ),
+        label = "lowBattDotAlpha",
+    )
+    Box(
+        modifier = Modifier
+            .size(6.5.dp)
+            .clip(CircleShape)
+            .background(Color(0xFFFF3B30).copy(alpha = pulse)),
+    )
+}
+
+@Composable
+private fun LowBatteryAnimatedRing(percent: Int) {
+    val inf = androidx.compose.animation.core.rememberInfiniteTransition(label = "lowBattRing")
+    val glow by inf.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 1.0f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            animation = tween(durationMillis = 820, easing = FastOutSlowInEasing),
+            repeatMode = androidx.compose.animation.core.RepeatMode.Reverse,
+        ),
+        label = "lowBattGlow",
+    )
+    val sweepAnim = remember(percent) { Animatable(0f) }
+    LaunchedEffect(percent) {
+        sweepAnim.animateTo(
+            targetValue = (percent / 100f).coerceIn(0.05f, 1f),
+            animationSpec = tween(durationMillis = 650, easing = AppleInEasing),
+        )
+    }
+    Box(
+        modifier = Modifier.size(32.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+            val stroke = 2.8.dp.toPx()
+            val pad = stroke / 2f + 1f
+            val arcSize = androidx.compose.ui.geometry.Size(size.width - pad * 2f, size.height - pad * 2f)
+            val topLeft = androidx.compose.ui.geometry.Offset(pad, pad)
+            // Subtle breathing outer red halo
+            drawArc(
+                color = Color(0xFFFF3B30).copy(alpha = 0.24f * glow),
+                startAngle = 0f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke + 2.dp.toPx()),
+            )
+            // Track
+            drawArc(
+                color = Color.White.copy(alpha = 0.16f),
+                startAngle = 0f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke),
+            )
+            // Animated red low-battery progress arc
+            drawArc(
+                color = Color(0xFFFF3B30),
+                startAngle = -90f,
+                sweepAngle = 360f * sweepAnim.value,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(
+                    width = stroke,
+                    cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                ),
+            )
+        }
+        Text(
+            text = "$percent",
+            color = Color(0xFFFF6961),
+            fontSize = 9.5.sp,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+        )
+    }
 }

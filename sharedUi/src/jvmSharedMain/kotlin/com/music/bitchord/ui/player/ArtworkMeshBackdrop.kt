@@ -571,7 +571,7 @@ private val FullArtworkScrim = Brush.verticalGradient(
 private val FallbackBackdrop = Color(0xFF121212)
 
 /** A screen cannot recover detail discarded here; small is the performance feature. */
-private const val FULL_BLUR_SOURCE_PX = 128
+private const val FULL_BLUR_SOURCE_PX = 72
 private const val FULL_BLUR_PASSES = 3
 
 /** A handful of recent covers; each entry is only 64 KiB at 128x128 ARGB. */

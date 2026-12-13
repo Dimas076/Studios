@@ -142,6 +142,7 @@
             android:exported="true"
             android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustNothing"
             android:theme="@style/Theme.BitChord">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -290,8 +291,8 @@
             android:name=".LauncherDefault"
             android:enabled="true"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher"
-            android:roundIcon="@mipmap/ic_launcher"
+            android:icon="@drawable/ic_launcher_brand_spotify"
+            android:roundIcon="@drawable/ic_launcher_brand_spotify"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -608,6 +609,48 @@
             </intent-filter>
         </activity-alias>
 
+        <activity-alias
+            android:name=".LauncherBrandSpotify"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_brand_spotify"
+            android:roundIcon="@drawable/ic_launcher_brand_spotify"
+            android:label="Spotify"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherBrandSoundCloud"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_brand_soundcloud"
+            android:roundIcon="@drawable/ic_launcher_brand_soundcloud"
+            android:label="SoundCloud"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherBrandAppleMusic"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_brand_apple_music"
+            android:roundIcon="@drawable/ic_launcher_brand_apple_music"
+            android:label="Apple Music"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <service
             android:name=".playback.PlaybackService"
             android:exported="true"
@@ -774,6 +817,30 @@
         <meta-data
             android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
             android:value="com.music.bitchord.playback.cast.CastOptionsProvider" />
+        <activity
+            android:name="com.auvalys.music.feature.poster.PosterActivity"
+            android:exported="false"
+            android:label="@string/poster_title"
+            android:theme="@style/Theme.BitChord"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name="com.auvalys.music.feature.live.AuvalysAuthDoneActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="auvalys" android:host="auth" android:pathPrefix="/done" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="srv.auvalys.id" android:pathPrefix="/r/" />
+            </intent-filter>
+        </activity>
     </application>
 
 </manifest>

@@ -36,11 +36,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import com.music.bitchord.ui.components.materialSharedBounds
+import com.music.bitchord.ui.components.materialSharedElement
 import com.music.bitchord.R
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.spotify.SpotifyLibrary
@@ -138,6 +142,7 @@ fun SpotifyLibraryScreen(
             }
             items(playlists, key = { it.id }) { item ->
                 LibraryRow(
+                    browseId = "spotify:" + item.id,
                     title = item.name,
                     subtitle = item.owner.orEmpty(),
                     imageUrl = item.imageUrl,
@@ -150,6 +155,7 @@ fun SpotifyLibraryScreen(
 
 @Composable
 private fun LibraryRow(
+    browseId: String,
     title: String,
     subtitle: String,
     imageUrl: String?,
@@ -167,11 +173,15 @@ private fun LibraryRow(
             model = imageUrl,
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.size(52.dp).clip(RoundedCornerShape(8.dp)),
+            modifier = Modifier
+                .materialSharedElement(key = "art_$browseId")
+                .size(52.dp)
+                .clip(RoundedCornerShape(8.dp)),
         )
         Column(Modifier.weight(1f)) {
             Text(
                 text = title,
+                modifier = Modifier.materialSharedBounds(key = "title_$browseId"),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,

@@ -344,6 +344,23 @@ internal fun Modifier.playerDockArt(dock: PlayerDock?, corner: Dp): Modifier {
         .graphicsLayer { alpha = if (dock.coversMiniArt) 0f else 1f }
 }
 
+/**
+ * Reports the mini player pill's exact screen bounds to [PlayerDock] so the full
+ * Media Player morphs directly out of (and back into) this pill container (Zenith pattern).
+ */
+@Composable
+internal fun Modifier.playerDockPill(dock: PlayerDock?): Modifier {
+    if (dock == null) return this
+    val placed = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    DisposableEffect(dock) {
+        onDispose { placed[0]?.let(dock::releaseMiniPill) }
+    }
+    return this.onPlaced { coordinates ->
+        placed[0] = coordinates
+        dock.reportMiniPill(coordinates)
+    }
+}
+
 /** The mini player's cover for a music video: 16:9 at the cover's 40dp height. */
 private val VIDEO_ART_WIDTH = 71.dp
 
@@ -402,6 +419,12 @@ fun MiniPlayer(
                 locked = controlsLocked,
                 onBlocked = onBlockedControl,
             )
+            .playerDockPill(dock)
+            .graphicsLayer {
+                val open = dock?.openFraction() ?: 0f
+                val u = (1f - open / 0.26f).coerceIn(0f, 1f)
+                alpha = u * u * (3f - 2f * u)
+            }
             .clip(shape)
             .then(
                 if (reduceDynamicBlur) {

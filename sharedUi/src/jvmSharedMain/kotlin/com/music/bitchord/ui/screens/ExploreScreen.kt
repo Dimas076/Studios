@@ -48,12 +48,15 @@ import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.music.bitchord.ui.components.materialSharedBounds
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.MoodGenre
 import com.music.bitchord.data.model.MoodGenreSection
@@ -178,9 +181,11 @@ private fun MoodGenreCard(
             animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
         )
     }
+    val cardBounds = remember { androidx.compose.runtime.mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     MoodGenreSleeve(
         item = item,
         modifier = modifier
+            .onGloballyPositioned { coords -> cardBounds.value = coords.boundsInRoot() }
             .graphicsLayer {
                 val p = enterAnim.value
                 val sc = pressScale * (0.92f + 0.08f * p)
@@ -189,6 +194,7 @@ private fun MoodGenreCard(
                 alpha = p
                 translationY = (1f - p) * 26f
             }
+            .materialSharedBounds(key = "mood_${item.browseId}")
             .aspectRatio(MOOD_CARD_ASPECT)
             .clip(MOOD_CARD_SHAPE)
             .clickable(

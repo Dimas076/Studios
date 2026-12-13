@@ -1,6 +1,7 @@
 package com.music.bitchord.ui.components
 
 import androidx.compose.animation.core.EaseInOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -82,31 +83,24 @@ fun TopFadeBlur(
     pageColor: Color,
     modifier: Modifier = Modifier,
 ) {
+    // Pure GPU-light top opacity fade scrim (zero blur/offscreen cost on Mali & Adreno).
+    // Smoothly fades scrolling elements down in opacity as they reach the top edge of every page.
+    val fadeBrush = androidx.compose.runtime.remember(pageColor) {
+        Brush.verticalGradient(
+            colorStops = arrayOf(
+                0.00f to pageColor.copy(alpha = 0.98f),
+                0.28f to pageColor.copy(alpha = 0.90f),
+                0.55f to pageColor.copy(alpha = 0.58f),
+                0.78f to pageColor.copy(alpha = 0.22f),
+                1.00f to pageColor.copy(alpha = 0.00f),
+            ),
+        )
+    }
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(topBarHeight() + FADE_RUN)
-            // The strip is a third-resolution copy of the page, softer than the
-            // page itself even where the blur has run out, so ending it outright
-            // left a line across whatever text it ended on. Its last stretch
-            // fades out instead, handing over to the page underneath.
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-            .drawWithContent {
-                drawContent()
-                drawRect(FootFade, blendMode = BlendMode.DstIn)
-            }
-            .hazeEffect(state = hazeState) {
-                backgroundColor = pageColor
-                tints = emptyList()
-                blurRadius = BLUR_MAX
-                noiseFactor = 0f
-                inputScale = HazeInputScale.Fixed(0.33f)
-                progressive = HazeProgressive.verticalGradient(
-                    easing = EaseInOut,
-                    startIntensity = 1f,
-                    endIntensity = 0f,
-                )
-            },
+            .height(topBarHeight() + 34.dp)
+            .background(fadeBrush),
     )
 }
 
