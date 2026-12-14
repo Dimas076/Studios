@@ -42,7 +42,10 @@ See [RELEASE_NOTES_2.5.0.md](RELEASE_NOTES_2.5.0.md) for the full changelog (plu
   <tr>
     <td align="center"><img src="screenshots/chords.jpg" alt="Live Chords" width="235" /><br /><sub><b>Real-Time Chords</b></sub></td>
     <td align="center"><img src="screenshots/hyper_island.jpg" alt="Hyper Island" width="235" /><br /><sub><b>Hyper Island Lyrics</b></sub></td>
-    <td align="center"><img src="screenshots/settings.jpg" alt="Settings" width="235" /><br /><sub><b>Customization &amp; DSP</b></sub></td>
+    <td align="center"><img src="screenshots/replay.jpg" alt="Replay" width="235" /><br /><sub><b>Replay &amp; Listening Stats</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" colspan="3"><img src="screenshots/settings.jpg" alt="Settings" width="235" /><br /><sub><b>Customization &amp; DSP</b></sub></td>
   </tr>
 </table>
 </div>
