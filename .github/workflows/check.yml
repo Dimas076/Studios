@@ -22,7 +22,37 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
+      - name: Setup Android SDK packages
+        run: |
+          SDKMANAGER="$(command -v sdkmanager || echo "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager")"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" --install \
+            "platform-tools" \
+            "build-tools;35.0.0" \
+            "build-tools;36.0.0" \
+            "cmake;3.22.1" \
+            "ndk;27.3.13750724" \
+            "platforms;android-36" || true
+          "$SDKMANAGER" --channel=3 --install "platforms;android-37.0" || \
+            "$SDKMANAGER" --install "platforms;android-37" || true
+
       - uses: gradle/actions/setup-gradle@v4
+
+      - name: CI adjustments to gradle.properties and settings
+        run: |
+          sed -i '/javax.net.ssl.trustStore/d' gradle.properties
+          sed -i '/systemProp.http.agent/d' gradle.properties
+          sed -i '/org.gradle.jvmargs/d' gradle.properties
+          sed -i '/kotlin.daemon.jvmargs/d' gradle.properties
+          echo "org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g -XX:+UseG1GC -Dfile.encoding=UTF-8 -Djava.net.preferIPv4Stack=true" >> gradle.properties
+          echo "kotlin.daemon.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g" >> gradle.properties
+          python3 -c '
+          p = "settings.gradle.kts"
+          s = open(p).read()
+          if "maven-central.storage-download.googleapis.com" not in s:
+              s = s.replace("mavenCentral()", "maven(\"https://maven-central.storage-download.googleapis.com/maven2\")\n        mavenCentral()")
+              open(p, "w").write(s)
+          '
 
       - name: Write local.properties
         run: |
@@ -42,11 +72,17 @@ jobs:
 
       - run: chmod +x gradlew
 
+      - name: Build & test Rust host library
+        working-directory: rust/studios-dsp-rs
+        run: |
+          cargo test --release
+          cargo build --release
+
       - name: Tests
-        run: ./gradlew testDevDebugUnitTest
+        run: ./gradlew :app:testDevDebugUnitTest --no-daemon
 
       - name: Build the dev APK
-        run: ./gradlew assembleDevDebug
+        run: ./gradlew :app:assembleDevDebug --no-daemon
 
       - name: Upload the dev APK
         uses: actions/upload-artifact@v4

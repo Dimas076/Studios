@@ -1,0 +1,48 @@
+name: Bug Report
+description: Report a crash, audio issue, UI glitch, or unexpected behavior in Studios.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue! Please fill in the details below so it can be reproduced and fixed quickly.
+  - type: input
+    id: version
+    attributes:
+      label: Studios Version
+      description: Version shown in Settings → About (or APK filename).
+      placeholder: e.g. 2.5.0 (250)
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device & Android Version
+      description: Phone model, ROM/skin (e.g. HyperOS, One UI, Pixel), and Android version.
+      placeholder: e.g. Xiaomi 14 / HyperOS 2 / Android 15
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      description: What did you do right before the issue happened?
+      placeholder: |
+        1. Open player...
+        2. Enable Mochy Audio Lab / Listen Together...
+        3. Observe...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs Actual Behavior
+      description: What should have happened, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / Screenshots (optional)
+      description: Paste any logcat output or attach screenshots if helpful.

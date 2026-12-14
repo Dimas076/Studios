@@ -1,0 +1,24 @@
+name: Feature Request
+description: Suggest an improvement, DSP effect, UI polish, or new capability for Studios.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Feature Summary
+      description: Describe the feature or improvement you would like to see.
+    validations:
+      required: true
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Use Case / Motivation
+      description: Why would this be useful for Studios users?
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Additional Context (optional)
+      description: References, mockups, or implementation notes.

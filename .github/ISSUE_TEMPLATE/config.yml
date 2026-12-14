@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Latest Studios Releases
+    url: https://github.com/Fadiba21/Studios/releases/latest
+    about: Download the latest signed arm64-v8a APK and read release notes.

@@ -1,7 +1,7 @@
 # Code of Conduct
 
 ## Expected Behavior
-Contributors and maintainers participating in BitChord discussions, issues, and pull requests are expected to:
+Contributors and maintainers participating in **Studios** discussions, issues, and pull requests are expected to:
 - Communicate constructively and professionally.
 - Treat fellow contributors, maintainers, and users with respect.
 - Focus on technical merits and what is best for the project.
@@ -15,12 +15,11 @@ The following behaviors are unacceptable within the project:
 - Unwelcome sexual attention, advances, or inappropriate language.
 
 ## Reporting
-If you experience or witness unacceptable behavior, report it privately to the project maintainer:
-- Email: `kushagrasinghx@gmail.com`
+If you experience or witness unacceptable behavior, please report it via [GitHub Issues](https://github.com/Fadiba21/Studios/issues) or contact the project maintainer ([@Fadiba21](https://github.com/Fadiba21)).
 
-Reports will be handled privately and with appropriate discretion.
+Reports will be handled with appropriate discretion.
 
 ## Enforcement
-The project maintainer reserves the right to:
+Project maintainers reserve the right to:
 - Remove, edit, or reject comments, commits, code, issues, or pull requests that violate this code of conduct.
 - Temporarily or permanently restrict or block participation in project repositories for repeated or severe violations.
