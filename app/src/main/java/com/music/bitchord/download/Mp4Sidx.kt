@@ -6,6 +6,7 @@ import com.music.bitchord.download.Mp4Boxes.readU32
 import com.music.bitchord.download.Mp4Boxes.readU64
 import com.music.bitchord.download.Mp4Boxes.writeU32
 import com.music.bitchord.download.Mp4Boxes.writeU64
+import com.music.bitchord.rust.StudiosRustBridge
 
 /**
  * Gives a fragmented MP4 the segment index its player needs in order to seek.
@@ -33,7 +34,12 @@ object Mp4Sidx {
 
     private class Fragment(val offset: Int, var end: Int, val ticks: Long, val decodeTime: Long?)
 
-    fun ensure(bytes: ByteArray): ByteArray = runCatching { index(bytes) }.getOrNull() ?: bytes
+    fun ensure(bytes: ByteArray): ByteArray {
+        if (StudiosRustBridge.isAvailable) {
+            return runCatching { StudiosRustBridge.mp4SidxEnsure(bytes) }.getOrNull() ?: bytes
+        }
+        return runCatching { index(bytes) }.getOrNull() ?: bytes
+    }
 
     private fun index(bytes: ByteArray): ByteArray? {
         val top = boxes(bytes)

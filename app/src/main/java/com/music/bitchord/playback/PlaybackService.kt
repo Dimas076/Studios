@@ -97,6 +97,8 @@ import com.music.bitchord.playback.audio.bitperfect.usb.UsbDirectDevices
 import com.music.bitchord.playback.audio.bluetooth.BluetoothAudioTracker
 import com.music.bitchord.playback.audio.bluetooth.BluetoothTelemetry
 import com.music.bitchord.MainActivity
+import com.auvalys.music.feature.live.AuvalysLiveClient
+import com.auvalys.music.feature.live.AuvalysLiveSong
 import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.listentogether.partyQueueIndexOf
 import com.music.bitchord.data.listentogether.partyUpcomingAfter
@@ -848,6 +850,42 @@ class PlaybackService : MediaLibraryService() {
      */
     private var partySync: PartySync? = null
 
+    /**
+     * Authoritatively pushes the active ExoPlayer's current track, playWhenReady state,
+     * and upcoming queue (up to 20 tracks) to AuvalysLiveClient when this device can
+     * control the active Listen Together room. Runs in PlaybackService so manual Next
+     * crossfades, auto crossfades, queue edits, and background/screen-off skips sync instantly.
+     */
+    private fun syncAuvalysLiveAsHost(force: Boolean = true) {
+        if (!AuvalysLiveClient.canControlPlayback()) return
+        val exo = player ?: return
+        val curItem = exo.currentMediaItem
+        val song = curItem?.toSong()
+        val curIdx = exo.currentMediaItemIndex
+        val upcoming = if (curIdx >= 0 && curIdx + 1 < exo.mediaItemCount) {
+            ((curIdx + 1) until exo.mediaItemCount).asSequence()
+                .map { exo.getMediaItemAt(it).toSong() }
+                .filterNot { it.videoId.startsWith("content://") || it.videoId.startsWith("file://") }
+                .take(20)
+                .map { AuvalysLiveSong(it.videoId, it.title, listOf(it.artist), it.thumbnailUrl, null) }
+                .toList()
+        } else {
+            emptyList()
+        }
+        val durSec = exo.duration.takeIf { it > 0L && it != C.TIME_UNSET }?.let { (it / 1000L).toInt() }
+        AuvalysLiveClient.broadcastPlayState(
+            songId = song?.videoId,
+            title = song?.title.orEmpty(),
+            artist = song?.artist.orEmpty(),
+            thumb = song?.thumbnailUrl,
+            durSec = durSec,
+            posMs = exo.currentPosition.coerceAtLeast(0L),
+            playing = exo.playWhenReady,
+            queue = upcoming,
+            force = force,
+        )
+    }
+
     /** Commands exposed as the secondary buttons on the media notification. */
     private val boundedContextCommand = SessionCommand(ACTION_START_BOUNDED_CONTEXT, Bundle.EMPTY)
     private val clearBoundedContextCommand = SessionCommand(ACTION_CLEAR_BOUNDED_CONTEXT, Bundle.EMPTY)
@@ -1095,6 +1133,7 @@ class PlaybackService : MediaLibraryService() {
             // pause the listener asked for from one another app imposed, and
             // [Player] does not keep the answer around to be asked later.
             partySync?.onPlayWhenReadyChanged(playWhenReady, reason)
+            syncAuvalysLiveAsHost(force = true)
         }
 
         /**
@@ -1181,6 +1220,7 @@ class PlaybackService : MediaLibraryService() {
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
                 partySync?.onLocalIntent()
             }
+            syncAuvalysLiveAsHost(force = true)
             autoplayLoadJob?.cancel()
             autoplayLoadJob = null
             autoplaySeed = null
@@ -1289,6 +1329,7 @@ class PlaybackService : MediaLibraryService() {
             // session is currently pointed at.
             val exoPlayer = player ?: return
             checkQueueUndoValidity()
+            syncAuvalysLiveAsHost(force = true)
             // Whether or not it is playing: a held video buffers until this answers.
             convertVideosAround(exoPlayer)
             if (exoPlayer.isPlaying) prefetchAround(exoPlayer)
@@ -1985,6 +2026,19 @@ class PlaybackService : MediaLibraryService() {
         // After the player exists and before the session is built: the
         // session's wrapper reports the user's actions to it.
         partySync = PartySync(scope) { player }.also { it.start() }
+        scope.launch {
+            AuvalysLiveClient.activeRoom
+                .map { it?.id to it?.hostId }
+                .distinctUntilChanged()
+                .collect { (roomId, _) ->
+                    if (roomId != null) syncAuvalysLiveAsHost(force = true)
+                }
+        }
+        scope.launch {
+            AuvalysLiveClient.hostForceBroadcastRequests.collect {
+                syncAuvalysLiveAsHost(force = true)
+            }
+        }
         // AutoPlay has one shared supplier in a party. The host supplies it
         // while connected; if they disappear, the lowest stable connected member
         // ID takes over. That election is deterministic on every phone, so two
@@ -4235,6 +4289,10 @@ class PlaybackService : MediaLibraryService() {
         adoptFormatOf(incoming)
 
         mediaSession?.player = newSessionPlayer(incoming, requireNotNull(crossfade))
+        // Crossfade advances bypass playbackListener.onMediaItemTransition; notify PartySync
+        // and AuvalysLiveClient so the Listen Together host stays in sync across all crossfades.
+        partySync?.onLocalIntent()
+        syncAuvalysLiveAsHost(force = true)
 
         // The queue moving on used to arrive here as an item transition on the
         // one player that owned the queue. It cannot any more — the incoming
@@ -10652,11 +10710,11 @@ class PlaybackService : MediaLibraryService() {
          */
         const val BACK_BUFFER_MS = 30 * 1000
 
-        /** Enough to cover the decoder's own latency, not seconds of dead air. */
-        const val START_PLAYBACK_MS = 500
+        /** Enough to cover the decoder's own latency, tuned in v2.2.0 for faster start-to-play & seek. */
+        const val START_PLAYBACK_MS = 350
 
-        /** More room after a stall than at the start — see the load control. */
-        const val RESUME_PLAYBACK_MS = 2_000
+        /** More room after a stall than at the start — tuned in v2.2.0 for snappier recovery. */
+        const val RESUME_PLAYBACK_MS = 1_500
 
         /**
          * Outer cap on stream resolution. Individual client calls and probes

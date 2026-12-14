@@ -1,5 +1,7 @@
 package com.auvalys.music.feature.sound.dsp
 
+import com.music.bitchord.rust.StudiosRustBridge
+
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -17,6 +19,7 @@ import kotlin.math.tanh
  * tails gone the audio passes bit-exact. Filter memory is cleared on flush. No allocation per sample.
  */
 class ColourStage {
+    private var rustHandle: Long = if (StudiosRustBridge.isAvailable) StudiosRustBridge.colourStageCreate() else 0L
     private var rate = 48_000.0
     private var channels = 2
 
@@ -45,6 +48,9 @@ class ColourStage {
     private var tailEnergy = 0.0
 
     fun configure(sampleRate: Int, channelCount: Int) {
+        if (rustHandle != 0L && StudiosRustBridge.isAvailable) {
+            StudiosRustBridge.colourStageConfigure(rustHandle, sampleRate, channelCount)
+        }
         rate = sampleRate.toDouble()
         channels = channelCount
         ramp = 1.0 / (rate * 0.05)
@@ -56,6 +62,9 @@ class ColourStage {
     }
 
     fun reset() {
+        if (rustHandle != 0L && StudiosRustBridge.isAvailable) {
+            StudiosRustBridge.colourStageReset(rustHandle)
+        }
         lpState.fill(0.0)
         reverbL.clear()
         reverbR.clear()
@@ -68,6 +77,9 @@ class ColourStage {
     }
 
     fun setTargets(reverbAmount: Float, lofi: Boolean, pan8d: Boolean) {
+        if (rustHandle != 0L && StudiosRustBridge.isAvailable) {
+            StudiosRustBridge.colourStageSetTargets(rustHandle, reverbAmount, lofi, pan8d)
+        }
         amountTarget = reverbAmount.toDouble().coerceIn(0.0, 1.5)
         lofiTarget = if (lofi) 1.0 else 0.0
         panTarget = if (pan8d && channels == 2) 1.0 else 0.0
@@ -75,9 +87,13 @@ class ColourStage {
 
     /** Bit-exact passthrough possible. */
     val idle: Boolean
-        get() = lofiMix == 0.0 && lofiTarget == 0.0 && amount == 0.0 && amountTarget == 0.0 && panDepth == 0.0 && panTarget == 0.0 && !reverbRunning
+        get() = if (rustHandle != 0L && StudiosRustBridge.isAvailable) StudiosRustBridge.colourStageIsIdle(rustHandle) else lofiMix == 0.0 && lofiTarget == 0.0 && amount == 0.0 && amountTarget == 0.0 && panDepth == 0.0 && panTarget == 0.0 && !reverbRunning
 
     fun process(buf: FloatArray, frames: Int) {
+        if (rustHandle != 0L && StudiosRustBridge.isAvailable) {
+            StudiosRustBridge.colourStageProcess(rustHandle, buf, frames)
+            return
+        }
         if (idle) return
         val stereo = channels == 2
         var i = 0
@@ -213,6 +229,12 @@ class ColourStage {
             const val DAMP = 0.25
             const val ALL_FEEDBACK = 0.5
         }
+    }
+
+    protected fun finalize() {
+        val h = rustHandle
+        rustHandle = 0L
+        if (h != 0L) StudiosRustBridge.colourStageDestroy(h)
     }
 
     private companion object {

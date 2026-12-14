@@ -3,6 +3,7 @@ package com.music.bitchord.playback.mochy
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
+import com.music.bitchord.rust.StudiosRustBridge
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.abs
@@ -46,6 +47,7 @@ class LoudnessAudioProcessor(
     private var attack = 0f
     private var release = 0f
     private var limiterRelease = 0f
+    private val rustState = FloatArray(5)
 
     override fun configure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT || inputAudioFormat.channelCount !in 1..2) {
@@ -96,6 +98,37 @@ class LoudnessAudioProcessor(
         inputBuffer.order(ByteOrder.nativeOrder())
         inputBuffer.asShortBuffer().get(pcm, 0, count)
         inputBuffer.position(inputBuffer.position() + count * 2)
+        if (StudiosRustBridge.isAvailable) {
+            rustState[0] = amount
+            rustState[1] = envelope
+            rustState[2] = gain
+            rustState[3] = normGain
+            rustState[4] = limiterGain
+            service.loudnessReductionDb = StudiosRustBridge.loudnessProcess(
+                pcm,
+                frames,
+                channels,
+                sampleRate,
+                params.enabled,
+                params.boostDb,
+                params.compression,
+                targetNormGain,
+                attack,
+                release,
+                limiterRelease,
+                rustState,
+            )
+            amount = rustState[0]
+            envelope = rustState[1]
+            gain = rustState[2]
+            normGain = rustState[3]
+            limiterGain = rustState[4]
+            out.asShortBuffer().put(pcm, 0, count)
+            out.position(count * 2)
+            out.flip()
+            return
+        }
+
         val scale = 1f / 32768f
 
         // pure in-app track normalization boost (when Loudness FX itself is off): smooth linear gain + soft peak limiter

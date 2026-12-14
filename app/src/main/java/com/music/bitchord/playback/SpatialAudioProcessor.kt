@@ -7,6 +7,7 @@ import androidx.media3.common.util.UnstableApi
 import com.music.bitchord.playback.audio.AudioBlock
 import com.music.bitchord.playback.audio.FloatAudioProcessor
 import com.music.bitchord.playback.audio.PcmBoundary
+import com.music.bitchord.rust.StudiosRustBridge
 import java.nio.ByteOrder
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -49,6 +50,7 @@ class SpatialAudioProcessor : BaseAudioProcessor() {
     private var lowpassLeft = 0f
     private var lowpassRight = 0f
     private val limiter = PeakLimiter()
+    private val rustState = FloatArray(3)
 
     /**
      * Configures the Float32 DSP engine for [sampleRate] and [channelCount].
@@ -85,6 +87,25 @@ class SpatialAudioProcessor : BaseAudioProcessor() {
 
         val delaySize = delayLeft.size
         if (delaySize == 0) return
+
+        if (StudiosRustBridge.isAvailable) {
+            rustState[0] = delayIndex.toFloat()
+            rustState[1] = lowpassLeft
+            rustState[2] = lowpassRight
+            if (StudiosRustBridge.mainSpatialProcess(
+                    block.samples,
+                    block.frameCount,
+                    delayLeft,
+                    delayRight,
+                    rustState,
+                )
+            ) {
+                delayIndex = rustState[0].toInt() % delaySize
+                lowpassLeft = rustState[1]
+                lowpassRight = rustState[2]
+                return
+            }
+        }
 
         val totalSamples = block.frameCount * 2
         var idx = 0

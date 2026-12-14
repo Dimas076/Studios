@@ -1,5 +1,7 @@
 package com.music.bitchord.playback.mochy
 
+import com.music.bitchord.rust.StudiosRustBridge
+
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.abs
@@ -9,6 +11,7 @@ import kotlin.math.max
 
 /** catches the equalizer's loudest peaks so a boost stays loud: looks ahead, eases down before full scale, holds longer than a bass cycle (rising between crests buzzes), one gain for all channels */
 class PeakLimiter {
+    private var rustHandle: Long = if (StudiosRustBridge.isAvailable) StudiosRustBridge.peakLimiterCreate() else 0L
 
     var latencyFrames = 0
         private set
@@ -43,6 +46,9 @@ class PeakLimiter {
     private var frame = 0L
 
     fun configure(sampleRate: Int, channels: Int) {
+        if (rustHandle != 0L && StudiosRustBridge.isAvailable) {
+            StudiosRustBridge.peakLimiterConfigure(rustHandle, sampleRate, channels)
+        }
         this.channels = channels
         latencyFrames = (sampleRate * LookaheadSeconds).toInt().coerceAtLeast(1)
         window = latencyFrames + 1
@@ -57,6 +63,9 @@ class PeakLimiter {
     }
 
     fun reset() {
+        if (rustHandle != 0L && StudiosRustBridge.isAvailable) {
+            StudiosRustBridge.peakLimiterReset(rustHandle)
+        }
         delay.fill(0.0)
         delayPos = 0
         inPcm = false
@@ -72,11 +81,15 @@ class PeakLimiter {
     }
 
     /** nothing is being turned down, so all the limiter does right now is delay */
-    val isResting: Boolean get() = envelope == 1.0 && heldOnes == window
+    val isResting: Boolean get() = if (rustHandle != 0L && !inPcm && StudiosRustBridge.isAvailable) StudiosRustBridge.peakLimiterIsResting(rustHandle) else (envelope == 1.0 && heldOnes == window)
 
     /** limits the first frames frames of buffer in place, what comes out is latencyFrames older */
     fun process(buffer: DoubleArray, frames: Int) {
         if (channels == 0) return
+        if (rustHandle != 0L && !inPcm && StudiosRustBridge.isAvailable) {
+            StudiosRustBridge.peakLimiterProcess(rustHandle, buffer, frames)
+            return
+        }
         if (inPcm) pcmToDoubles()
         // the usual case, nothing near full scale: skip the gain maths and only delay
         if (envelope == 1.0 && heldOnes == window && peak(buffer, frames) <= Ceiling) {
@@ -138,6 +151,10 @@ class PeakLimiter {
 
     /** the resting case straight on 16-bit pcm: the samples only go through the delay, so they're copied in blocks, not one by one */
     fun delayPcm(input: ByteBuffer, out: ByteBuffer) {
+        if (rustHandle != 0L) {
+            StudiosRustBridge.peakLimiterDestroy(rustHandle)
+            rustHandle = 0L
+        }
         if (!inPcm) doublesToPcm()
         val frameBytes = (2 * channels).coerceAtLeast(2)
         val bytes = (input.remaining() / frameBytes) * frameBytes
@@ -217,6 +234,12 @@ class PeakLimiter {
         return heldSum / window
     }
 
+    protected fun finalize() {
+        val h = rustHandle
+        rustHandle = 0L
+        if (h != 0L) StudiosRustBridge.peakLimiterDestroy(h)
+    }
+
     companion object {
         private const val LookaheadSeconds = 0.005
         /** one cycle of a 40 hz bass note */
@@ -230,7 +253,8 @@ class PeakLimiter {
 
         /** how many db of boost at frequency the limiter takes alone: songs carry less treble than bass, so the room grows 3 db an octave above 1 khz */
         fun boostRoomDb(frequency: Double): Double =
-            BoostRoomDb + 3.0 * max(0.0, log2(frequency / 1000.0))
+            if (StudiosRustBridge.isAvailable) StudiosRustBridge.peakLimiterBoostRoomDb(frequency)
+            else BoostRoomDb + 3.0 * max(0.0, log2(frequency / 1000.0))
     }
 }
 

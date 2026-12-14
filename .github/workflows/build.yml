@@ -67,13 +67,15 @@ jobs:
           sed -i '/javax.net.ssl.trustStore/d' gradle.properties
           sed -i '/systemProp.http.agent/d' gradle.properties
           sed -i '/org.gradle.jvmargs/d' gradle.properties
+          sed -i '/kotlin.daemon.jvmargs/d' gradle.properties
           echo "org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g -XX:+UseG1GC -Dfile.encoding=UTF-8 -Djava.net.preferIPv4Stack=true" >> gradle.properties
           echo "kotlin.daemon.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g" >> gradle.properties
           python3 -c '
           p = "settings.gradle.kts"
           s = open(p).read()
-          s = s.replace("mavenCentral()", "maven(\"https://maven-central.storage-download.googleapis.com/maven2\")\n        mavenCentral()")
-          open(p, "w").write(s)
+          if "maven-central.storage-download.googleapis.com" not in s:
+              s = s.replace("mavenCentral()", "maven(\"https://maven-central.storage-download.googleapis.com/maven2\")\n        mavenCentral()")
+              open(p, "w").write(s)
           '
 
       - name: Prepare signing & local properties
@@ -85,6 +87,7 @@ jobs:
           LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
           LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
           LISTEN_TOGETHER_SERVER: ${{ secrets.LISTEN_TOGETHER_SERVER }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           {
             echo "LASTFM_API_KEY=$LASTFM_API_KEY"
@@ -102,19 +105,31 @@ jobs:
             } > keystore.properties
             echo "SIGNING_MODE=repo-secrets" >> "$GITHUB_ENV"
             echo "Using repository keystore secrets."
+          elif [ -f studios-release.jks ] && [ -f keystore.properties ]; then
+            echo "SIGNING_MODE=repo-source" >> "$GITHUB_ENV"
+            echo "Using persistent studios-release.jks from repository source."
           else
-            keytool -genkeypair -v -keystore ci_release.jks -alias studios \
-              -keyalg RSA -keysize 2048 -validity 3650 \
-              -storepass studiosci -keypass studiosci \
-              -dname "CN=Studios CI, O=Studios, C=ID"
+            keytool -genkeypair -v -keystore studios-release.jks -alias studios \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass studios2026 -keypass studios2026 \
+              -dname "CN=Studios, O=Fadiba21, C=ID"
             {
-              echo "storeFile=ci_release.jks"
-              echo "storePassword=studiosci"
+              echo "storeFile=studios-release.jks"
+              echo "storePassword=studios2026"
               echo "keyAlias=studios"
-              echo "keyPassword=studiosci"
+              echo "keyPassword=studios2026"
             } > keystore.properties
-            echo "SIGNING_MODE=ci-generated" >> "$GITHUB_ENV"
-            echo "No keystore secrets set; generated CI signing key."
+            echo "SIGNING_MODE=repo-source" >> "$GITHUB_ENV"
+            echo "Generated persistent studios-release.jks."
+
+            if [ "${{ github.event_name }}" != "pull_request" ] && [ "${{ github.ref }}" = "refs/heads/main" ]; then
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git add -f studios-release.jks keystore.properties
+              git commit -m "Add persistent Studios release keystore [skip ci]" || true
+              git pull --rebase origin main || true
+              git push origin main || true
+            fi
           fi
 
       - name: Ensure gradlew is executable
@@ -161,12 +176,17 @@ jobs:
               --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true \
               --out "$OUT_PATH" \
               dist/Studios-arm64-aligned.apk
+            rm -f release.jks keystore.properties
           else
+            STORE_FILE=$(grep '^storeFile=' keystore.properties | cut -d= -f2-)
+            STORE_PASS=$(grep '^storePassword=' keystore.properties | cut -d= -f2-)
+            SRC_ALIAS=$(grep '^keyAlias=' keystore.properties | cut -d= -f2-)
+            SRC_KEY_PASS=$(grep '^keyPassword=' keystore.properties | cut -d= -f2-)
             "$APKSIGNER" sign \
-              --ks ci_release.jks \
-              --ks-key-alias studios \
-              --ks-pass pass:studiosci \
-              --key-pass pass:studiosci \
+              --ks "$STORE_FILE" \
+              --ks-key-alias "$SRC_ALIAS" \
+              --ks-pass "pass:$STORE_PASS" \
+              --key-pass "pass:$SRC_KEY_PASS" \
               --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true \
               --out "$OUT_PATH" \
               dist/Studios-arm64-aligned.apk
@@ -176,7 +196,7 @@ jobs:
           if [ -n "$AAPT" ]; then
             "$AAPT" dump badging "$OUT_PATH" | grep -E "^package|native-code" || true
           fi
-          rm -f dist/Studios-arm64-aligned.apk release.jks ci_release.jks keystore.properties
+          rm -f dist/Studios-arm64-aligned.apk
           echo "path=$OUT_PATH" >> "$GITHUB_OUTPUT"
           echo "name=$OUT_NAME" >> "$GITHUB_OUTPUT"
           ls -lh "$OUT_PATH"

@@ -1,5 +1,6 @@
 package com.music.bitchord.data.stats
 
+import com.music.bitchord.rust.StudiosRustBridge
 import kotlinx.serialization.json.Json
 import java.security.MessageDigest
 import java.util.Locale
@@ -107,8 +108,12 @@ object BucketMath {
         canonical.decodeFromString(StoredBucket.serializer(), bytes.decodeToString())
 
     /** Hex SHA-256 of [bytes]: what a month is recognised by between syncs. */
-    fun hash(bytes: ByteArray): String =
-        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+    fun hash(bytes: ByteArray): String {
+        if (StudiosRustBridge.isAvailable) {
+            StudiosRustBridge.sha256Hex(bytes)?.let { return it }
+        }
+        return MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+    }
 
     // ---- Keys -------------------------------------------------------------
 

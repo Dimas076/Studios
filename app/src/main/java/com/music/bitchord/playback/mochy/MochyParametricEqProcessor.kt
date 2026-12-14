@@ -4,6 +4,7 @@ import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
+import com.music.bitchord.rust.StudiosRustBridge
 import java.nio.ByteBuffer
 import kotlin.math.PI
 import kotlin.math.abs
@@ -266,44 +267,48 @@ class MochyParametricEqProcessor(private val service: AudioFxService) : BaseAudi
         inputBuffer.asShortBuffer().get(pcm, 0, count)
         inputBuffer.position(inputBuffer.position() + count * 2)
 
-        val inv32768 = 1.0 / 32768.0
-        for (i in 0 until count) work[i] = pcm[i] * inv32768 * preampLinear
+        if (!StudiosRustBridge.isAvailable ||
+            !StudiosRustBridge.mochyEqProcess(pcm, count, channels, bandCount, preampLinear, coeffs, z1, z2)
+        ) {
+            val inv32768 = 1.0 / 32768.0
+            for (i in 0 until count) work[i] = pcm[i] * inv32768 * preampLinear
 
-        val frames = count / channels
-        for (b in 0 until bandCount) {
-            val co = b * MochyBiquad.Stride
-            val b0 = coeffs[co]
-            val b1 = coeffs[co + 1]
-            val b2 = coeffs[co + 2]
-            val a1 = coeffs[co + 3]
-            val a2 = coeffs[co + 4]
-            val stBase = b * channels
-            for (c in 0 until channels) {
-                var s1 = z1[stBase + c]
-                var s2 = z2[stBase + c]
-                var idx = c
-                for (f in 0 until frames) {
-                    val x = work[idx]
-                    val y = b0 * x + s1
-                    s1 = b1 * x - a1 * y + s2
-                    s2 = b2 * x - a2 * y
-                    work[idx] = y
-                    idx += channels
+            val frames = count / channels
+            for (b in 0 until bandCount) {
+                val co = b * MochyBiquad.Stride
+                val b0 = coeffs[co]
+                val b1 = coeffs[co + 1]
+                val b2 = coeffs[co + 2]
+                val a1 = coeffs[co + 3]
+                val a2 = coeffs[co + 4]
+                val stBase = b * channels
+                for (c in 0 until channels) {
+                    var s1 = z1[stBase + c]
+                    var s2 = z2[stBase + c]
+                    var idx = c
+                    for (f in 0 until frames) {
+                        val x = work[idx]
+                        val y = b0 * x + s1
+                        s1 = b1 * x - a1 * y + s2
+                        s2 = b2 * x - a2 * y
+                        work[idx] = y
+                        idx += channels
+                    }
+                    z1[stBase + c] = if (s1.isFinite()) s1 else 0.0
+                    z2[stBase + c] = if (s2.isFinite()) s2 else 0.0
                 }
-                z1[stBase + c] = if (s1.isFinite()) s1 else 0.0
-                z2[stBase + c] = if (s2.isFinite()) s2 else 0.0
             }
-        }
 
-        for (i in 0 until count) {
-            // Soft-clip limiter at +/-0.98
-            val v = work[i]
-            val limited = when {
-                v > 0.98 -> 0.98 + 0.02 * kotlin.math.tanh((v - 0.98) * 10.0)
-                v < -0.98 -> -0.98 + 0.02 * kotlin.math.tanh((v + 0.98) * 10.0)
-                else -> v
+            for (i in 0 until count) {
+                // Soft-clip limiter at +/-0.98
+                val v = work[i]
+                val limited = when {
+                    v > 0.98 -> 0.98 + 0.02 * kotlin.math.tanh((v - 0.98) * 10.0)
+                    v < -0.98 -> -0.98 + 0.02 * kotlin.math.tanh((v + 0.98) * 10.0)
+                    else -> v
+                }
+                pcm[i] = (limited * 32767.0).roundToInt().coerceIn(-32768, 32767).toShort()
             }
-            pcm[i] = (limited * 32767.0).roundToInt().coerceIn(-32768, 32767).toShort()
         }
         out.asShortBuffer().put(pcm, 0, count)
         out.position(out.position() + count * 2)

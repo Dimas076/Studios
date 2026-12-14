@@ -4,6 +4,7 @@ import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
+import com.music.bitchord.rust.StudiosRustBridge
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.PI
@@ -28,6 +29,7 @@ class EightDAudioProcessor(private val audioFx: AudioFxService) : BaseAudioProce
     private var smoothedEnabled = 0f
     private var smoothedDepth = 0f
     private var pcm = ShortArray(0)
+    private val rustState = DoubleArray(3)
 
     // skips the buffer copy while 8d panning is turned off and settled
     fun canBypass(): Boolean = sampleRate <= 0 || (!audioFx.eightD.enabled && smoothedEnabled == 0f)
@@ -71,8 +73,34 @@ class EightDAudioProcessor(private val audioFx: AudioFxService) : BaseAudioProce
         if (pcm.size < sampleCount) pcm = ShortArray(sampleCount)
         input.asShortBuffer().get(pcm, 0, sampleCount)
         input.position(input.position() + sampleCount * 2)
-        val phaseStep = TwoPi * speed / sampleRate
+        if (StudiosRustBridge.isAvailable) {
+            rustState[0] = phase
+            rustState[1] = smoothedEnabled.toDouble()
+            rustState[2] = smoothedDepth.toDouble()
+            if (StudiosRustBridge.eightDProcess(pcm, frameCount, sampleRate, targetEnabled, targetDepth, speed, rustState)) {
+                phase = rustState[0]
+                smoothedEnabled = rustState[1].toFloat()
+                smoothedDepth = rustState[2].toFloat()
+            } else {
+                processKotlin(frameCount, targetEnabled, targetDepth, speed, smoothingStep)
+            }
+        } else {
+            processKotlin(frameCount, targetEnabled, targetDepth, speed, smoothingStep)
+        }
+        output.asShortBuffer().put(pcm, 0, sampleCount)
+        output.position(sampleCount * 2)
+        output.put(input)
+        output.flip()
+    }
 
+    private fun processKotlin(
+        frameCount: Int,
+        targetEnabled: Float,
+        targetDepth: Float,
+        speed: Double,
+        smoothingStep: Float,
+    ) {
+        val phaseStep = TwoPi * speed / sampleRate
         var idx = 0
         var frame = 0
         while (frame < frameCount) {
@@ -95,10 +123,6 @@ class EightDAudioProcessor(private val audioFx: AudioFxService) : BaseAudioProce
             phase = (phase + phaseStep * block) % TwoPi
             frame += block
         }
-        output.asShortBuffer().put(pcm, 0, sampleCount)
-        output.position(sampleCount * 2)
-        output.put(input)
-        output.flip()
     }
 
     override fun onFlush() {

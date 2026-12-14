@@ -932,8 +932,17 @@ class CrossfadeController(
             endMs = pos + fade,
             smart = false,
         )
-        if (!started) manualNextFadeActive = false
-        return started
+        if (!started) {
+            manualNextFadeActive = false
+            return false
+        }
+        // Immediately hand off the MediaSession and UI to the incoming track while keeping
+        // the outgoing track audible and fading out smoothly once the incoming deck is ready.
+        // This eliminates the Next -> Old Track -> Next UI bounce-back in MediaController.
+        into.volume = 0f
+        into.playWhenReady = true
+        handOff(out, into)
+        return true
     }
 
     // ---- Ticker -------------------------------------------------------------
@@ -1725,8 +1734,10 @@ class CrossfadeController(
         if (!stillWorthFading()) return bail()
         // Paused while armed: the transition is no longer imminent, and holding
         // a prepared decoder open against a stopped player is worse than arming
-        // again when playback resumes.
-        if (!out.playWhenReady) return bail()
+        // again when playback resumes. For manual Next crossfade, the session
+        // has already handed off to `into`, so follow whichever player owns it.
+        val sessionPlayer = if (handedOff) into else out
+        if (!sessionPlayer.playWhenReady) return bail()
 
         val expired = SystemClock.elapsedRealtime() > armDeadline
         val ready = into.playbackState == Player.STATE_READY
@@ -2004,7 +2015,9 @@ class CrossfadeController(
         // setting that actually started it — a Automix normally runs with
         // [configuredFadeMs] at zero, and reading that as "turned off" would
         // end every Automix on its first tick.
-        val settingSwitchedOff = if (smartFadeActive) {
+        val settingSwitchedOff = if (manualNextFadeActive) {
+            false
+        } else if (smartFadeActive) {
             !AppSettings.smartFadeEnabled.value
         } else {
             configuredFadeMs() <= 0L
@@ -3200,7 +3213,8 @@ class CrossfadeController(
 
     /** Still a next track, still playing, still switched on — by whichever setting armed this one. */
     private fun stillWorthFading(): Boolean {
-        val stillOn = manualNextFadeActive || if (smartFadeActive) AppSettings.smartFadeEnabled.value else configuredFadeMs() > 0L
+        if (manualNextFadeActive) return true
+        val stillOn = if (smartFadeActive) AppSettings.smartFadeEnabled.value else configuredFadeMs() > 0L
         return stillOn && (outgoing ?: active()).hasNextMediaItem()
     }
 

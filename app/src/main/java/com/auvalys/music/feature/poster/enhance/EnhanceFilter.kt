@@ -1,5 +1,6 @@
 package com.auvalys.music.feature.poster.enhance
 
+import com.music.bitchord.rust.StudiosRustBridge
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -136,6 +137,9 @@ internal class EnhanceFilter(private val p: FilterParams) {
 
     /** 2. cubic upscale of the cleaned window: across (source rows [sy0, sy1)), then down (upscaled rows [uy0, uy1)). */
     private fun upscale(ww: Int, wy0: Int, wx0: Int, sy0: Int, sy1: Int, ux0: Int, ux1: Int, uw: Int, uy0: Int, uy1: Int) {
+        if (StudiosRustBridge.isAvailable && StudiosRustBridge.enhanceUpscaleCubic(win, ww, wy0, wx0, sy0, sy1, ux0, ux1, uw, uy0, uy1, hIdx, hW, vIdx, vW, up)) {
+            return
+        }
         val hRows = sy1 - sy0
         hBuf = grow(hBuf, hRows * uw)
         for (r in 0 until hRows) {
@@ -164,6 +168,9 @@ internal class EnhanceFilter(private val p: FilterParams) {
     // ---- 1. the edge-keeping smoothing (local statistics: mean + v / (v + noise²) x (pixel - mean)) ----------------
 
     private fun denoise(w: Int, h: Int) {
+        if (StudiosRustBridge.isAvailable && StudiosRustBridge.enhanceDenoiseLee(win, w, h, p.noise)) {
+            return
+        }
         val n = w * h
         fI = growF(fI, n)
         fII = growF(fII, n)

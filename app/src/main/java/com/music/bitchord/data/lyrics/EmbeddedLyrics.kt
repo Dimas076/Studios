@@ -3,6 +3,7 @@ package com.music.bitchord.data.lyrics
 import android.content.Context
 import android.net.Uri
 import com.music.bitchord.data.DebugLog as Log
+import com.music.bitchord.rust.StudiosRustBridge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -137,6 +138,9 @@ object EmbeddedLyrics {
      * trip is the only thing that proves a reader and a writer agree.
      */
     internal fun fromBytes(head: ByteArray): String? {
+        if (StudiosRustBridge.isAvailable) {
+            return runCatching { StudiosRustBridge.embeddedLyricsFromBytes(head) }.getOrNull()
+        }
         val found = when {
             head.startsWith(FLAC_MAGIC) -> flac(head)
             head.startsWith(MATROSKA_MAGIC) -> matroska(head)

@@ -16,6 +16,7 @@ import androidx.core.graphics.ColorUtils
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import com.auvalys.music.graph
+import com.music.bitchord.rust.StudiosRustBridge
 import com.auvalys.music.ui.components.AuvalysMark
 import com.auvalys.music.ui.components.drawAuvalysMark
 import okhttp3.Request
@@ -145,10 +146,12 @@ object Gfx {
         val h = bmp.height
         val px = IntArray(w * h)
         bmp.getPixels(px, 0, w, 0, 0, w, h)
-        val tmp = IntArray(px.size)
-        repeat(3) {
-            boxH(px, tmp, w, h, r)
-            boxV(tmp, px, w, h, r)
+        if (!(StudiosRustBridge.isAvailable && StudiosRustBridge.boxBlurPixels(px, w, h, r, false))) {
+            val tmp = IntArray(px.size)
+            repeat(3) {
+                boxH(px, tmp, w, h, r)
+                boxV(tmp, px, w, h, r)
+            }
         }
         bmp.setPixels(px, 0, w, 0, 0, w, h)
     }

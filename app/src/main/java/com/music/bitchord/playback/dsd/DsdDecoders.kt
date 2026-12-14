@@ -1,5 +1,7 @@
 package com.music.bitchord.playback.dsd
 
+import com.music.bitchord.rust.StudiosRustBridge
+
 /**
  * Reads a DSD stream's bytes in the container's own layout and hands them on
  * interleaved and most-significant-bit first, whichever container and bit
@@ -114,6 +116,9 @@ data class DstFrame(val offset: Long, val size: Int, val crc: Int? = null)
 
 object DstFrameCrc {
     fun calculate(bytes: ByteArray): Int {
+        if (StudiosRustBridge.isAvailable) {
+            return StudiosRustBridge.dstFrameCrc(bytes)
+        }
         var crc = 0
         for (byte in bytes) {
             crc = crc xor ((byte.toInt() and 255) shl 24)

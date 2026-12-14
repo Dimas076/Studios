@@ -1053,11 +1053,11 @@ object AuvalysLiveClient {
         force: Boolean = false,
     ) {
         if (!canControlPlayback()) return
-        val validId = songId?.takeIf { it.matches(Regex("^[A-Za-z0-9_-]{6,32}$")) }
+        val validId = songId?.takeIf { it.isNotBlank() && !it.startsWith("content://") && !it.startsWith("file://") && it.matches(Regex("^[A-Za-z0-9_.:|-]{2,96}$")) }
         val songChanged = validId != lastHostBroadcastSongId
         val now = SystemClock.elapsedRealtime()
         if (!force && !songChanged && now < suppressBroadcastUntilMs) return
-        val qKey = queue.take(6).joinToString(",") { it.id }
+        val qKey = queue.take(20).joinToString(",") { it.id }
         val key = "$validId|$playing|${posMs / 2500L}|$qKey"
         if (!force && !songChanged && key == lastBroadcastKey && now - lastBroadcastAtMs < 4_000L) return
         lastBroadcastKey = key
@@ -1081,6 +1081,7 @@ object AuvalysLiveClient {
         if (curRoom != null) {
             _activeRoom.value = curRoom.copy(play = localPlay)
             lastSyncedPlay.value = localPlay
+            roomQueue.value = queue.take(20)
         }
 
         val frame = JSONObject().apply {
@@ -1094,7 +1095,7 @@ object AuvalysLiveClient {
             put("playing", playing && validId != null)
             val qArr = JSONArray()
             queue.take(20).forEach { q ->
-                if (q.id.matches(Regex("^[A-Za-z0-9_-]{6,32}$"))) qArr.put(encodeSong(q))
+                if (q.id.isNotBlank() && !q.id.startsWith("content://") && !q.id.startsWith("file://") && q.id.matches(Regex("^[A-Za-z0-9_.:|-]{2,96}$"))) qArr.put(encodeSong(q))
             }
             put("queue", qArr)
         }
@@ -1168,10 +1169,11 @@ object AuvalysLiveClient {
                 val meId = _account.value?.id
                 val amHost = meId != null && room.hostId == meId
                 val nowMono = SystemClock.elapsedRealtime()
-                val keepHostPlay = amHost && !room.controlAll &&
+                val keepHostPlay = amHost &&
                     lastHostBroadcastSongId != null &&
                     (nowMono - lastHostBroadcastAtMonoMs) < 8_000L &&
-                    room.play?.song?.id != lastHostBroadcastSongId
+                    room.play?.song?.id != lastHostBroadcastSongId &&
+                    (!room.controlAll || room.play?.by == null || room.play.by == meId)
                 val mergedRoom = if (keepHostPlay) {
                     room.copy(play = _activeRoom.value?.play ?: room.play)
                 } else room
@@ -1191,6 +1193,9 @@ object AuvalysLiveClient {
                     mergedRoom.play?.let { p ->
                         if (p.song != null) _incomingPlay.tryEmit(p)
                     }
+                } else if (amHost && mergedRoom.play?.song == null) {
+                    // Newly created empty room: seed immediately with host's active track & queue
+                    requestHostBroadcast()
                 }
             }
             "room.member" -> {
@@ -1213,8 +1218,9 @@ object AuvalysLiveClient {
                 val meId = _account.value?.id
                 val amHost = meId != null && curRoom.hostId == meId
                 val nowMono = SystemClock.elapsedRealtime()
-                // Host is authoritative when controlAll is off: ignore stale server echoes of previous tracks
-                if (amHost && !curRoom.controlAll) {
+                // Host is authoritative when controlAll is off, or when receiving our own delayed server echo
+                val isSelfOrHostAuth = (amHost && !curRoom.controlAll) || (amHost && (play.by == null || play.by == meId))
+                if (isSelfOrHostAuth) {
                     val staleEcho = lastHostBroadcastSongId != null &&
                         play.song?.id != lastHostBroadcastSongId &&
                         (nowMono - lastHostBroadcastAtMonoMs) < 8_000L

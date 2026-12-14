@@ -8,6 +8,7 @@ import androidx.media3.common.util.UnstableApi
 import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.playback.AudioCache
+import com.music.bitchord.rust.StudiosRustBridge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -298,12 +299,16 @@ object VersionAudioAligner {
     /**
      * Computes RMS energy envelope over sliding windows.
      */
-    private fun computeEnergyEnvelope(
+    internal fun computeEnergyEnvelope(
         samples: FloatArray,
         sampleRate: Double,
         hopMs: Double = HOP_MS,
         winMs: Double = WIN_MS,
     ): FloatArray {
+        if (StudiosRustBridge.isAvailable) {
+            val native = StudiosRustBridge.alignComputeEnergyEnvelope(samples, sampleRate, hopMs, winMs)
+            if (native != null) return native
+        }
         val hopSamples = max(1, (sampleRate * (hopMs / 1000.0)).toInt())
         val winSamples = max(hopSamples, (sampleRate * (winMs / 1000.0)).toInt())
         val numFrames = max(0, (samples.size - winSamples) / hopSamples)
@@ -351,6 +356,12 @@ object VersionAudioAligner {
         maxLagSec: Double = MAX_LAG_SECONDS,
     ): Correlation {
         if (sourceEnv.isEmpty() || targetEnv.isEmpty()) return Correlation(0, 0.0, 0, 0)
+        if (StudiosRustBridge.isAvailable) {
+            val native = StudiosRustBridge.alignCrossCorrelate(sourceEnv, targetEnv, hopMs, maxLagSec)
+            if (native != null && native.size == 4) {
+                return Correlation(native[0].toInt(), native[1], native[2].toInt(), native[3].toInt())
+            }
+        }
 
         val maxLagFrames = (maxLagSec * 1000.0 / hopMs).toInt()
         val minOverlapFrames = (3.0 * 1000.0 / hopMs).toInt() // At least 3 seconds overlap

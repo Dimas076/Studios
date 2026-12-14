@@ -99,3 +99,6 @@
 -keep class com.auvalys.** { *; }
 -keep class io.github.jaredmdobson.concentus.** { *; }
 -dontwarn io.github.jaredmdobson.concentus.**
+
+# ---- Studios Rust Native DSP Bridge (rust-anything) ----
+-keep class com.music.bitchord.rust.StudiosRustBridge { *; }

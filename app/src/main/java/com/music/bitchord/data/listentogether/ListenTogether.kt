@@ -33,6 +33,7 @@ import io.ktor.websocket.readText
 import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -657,6 +658,8 @@ object ListenTogether {
 
     @Volatile
     private var session: DefaultClientWebSocketSession? = null
+    @Volatile
+    private var outboundChannel: Channel<String>? = null
     private var socketJob: Job? = null
 
     fun init(context: Context) {
@@ -1129,11 +1132,8 @@ object ListenTogether {
     }
 
     private fun send(frame: JsonObject) {
-        val live = session ?: return
-        scope.launch {
-            runCatching { live.send(Frame.Text(frame.toString())) }
-                .onFailure { Log.w(TAG, "control not sent: ${redact(it.message)}") }
-        }
+        val channel = outboundChannel ?: return
+        channel.trySend(frame.toString())
     }
 
     /**
@@ -1222,9 +1222,17 @@ object ListenTogether {
                     urlString = "${wsBase()}/ws/parties/$code",
                     request = { header("Authorization", "Bearer $held") },
                 ) {
+                    val outbound = Channel<String>(Channel.UNLIMITED)
+                    outboundChannel = outbound
                     session = this
                     backoffMs = 1_000L
                     _state.update { it.copy(connection = Connection.LIVE, error = null) }
+                    launch {
+                        for (payload in outbound) {
+                            runCatching { send(Frame.Text(payload)) }
+                                .onFailure { Log.w(TAG, "control not sent: ${redact(it.message)}") }
+                        }
+                    }
                     launch { pingLoop() }
                     launch { reportLoop() }
                     for (frame in incoming) {
@@ -1236,6 +1244,8 @@ object ListenTogether {
             } catch (failure: Exception) {
                 Log.w(TAG, "party socket dropped: ${redact(failure.message)}")
             } finally {
+                outboundChannel?.close()
+                outboundChannel = null
                 session = null
             }
             if (!currentScopeActive()) return

@@ -130,6 +130,7 @@ import com.music.bitchord.data.model.Song
 import com.music.bitchord.playback.PlayerState
 import com.music.bitchord.playback.playSongs
 import com.music.bitchord.playback.toMediaItem
+import com.music.bitchord.playback.toSong
 import com.music.bitchord.ui.SpotifyModState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -260,23 +261,25 @@ fun AuvalysLivePlaybackSyncEffect(
             val target = posMs.coerceAtLeast(0L)
             runCatching { controller.seekTo(target) }
             if (AuvalysLiveClient.canControlPlayback()) {
-                val s = player.song
-                val curId = s?.videoId
-                val startIdx = if (curId != null) {
-                    val found = player.queue.indexOfFirst { it.videoId == curId }
-                    if (found >= 0) found + 1 else 1
-                } else 1
-                val q = player.queue.drop(startIdx).take(20).map {
-                    AuvalysLiveSong(it.videoId, it.title, listOf(it.artist), it.thumbnailUrl, null)
-                }
+                val curItem = controller.currentMediaItem
+                val s = curItem?.toSong() ?: player.song
+                val curIdx = controller.currentMediaItemIndex
+                val q = if (curIdx >= 0 && curIdx + 1 < controller.mediaItemCount) {
+                    ((curIdx + 1) until controller.mediaItemCount).asSequence()
+                        .map { controller.getMediaItemAt(it).toSong() }
+                        .take(20)
+                        .map { AuvalysLiveSong(it.videoId, it.title, listOf(it.artist), it.thumbnailUrl, null) }
+                        .toList()
+                } else emptyList()
+                val durMs = controller.duration.takeIf { it > 0L } ?: player.durationMs
                 AuvalysLiveClient.broadcastPlayState(
                     songId = s?.videoId,
                     title = s?.title.orEmpty(),
                     artist = s?.artist.orEmpty(),
                     thumb = s?.thumbnailUrl,
-                    durSec = (player.durationMs / 1000L).toInt().takeIf { it > 0 },
+                    durSec = (durMs / 1000L).toInt().takeIf { it > 0 },
                     posMs = target,
-                    playing = controller.isPlaying,
+                    playing = controller.playWhenReady,
                     queue = q,
                     force = true,
                 )
@@ -289,23 +292,25 @@ fun AuvalysLivePlaybackSyncEffect(
         if (controller == null) return@LaunchedEffect
         AuvalysLiveClient.hostForceBroadcastRequests.collect {
             if (!AuvalysLiveClient.canControlPlayback()) return@collect
-            val s = player.song
-            val curId = s?.videoId
-            val startIdx = if (curId != null) {
-                val found = player.queue.indexOfFirst { it.videoId == curId }
-                if (found >= 0) found + 1 else 1
-            } else 1
-            val q = player.queue.drop(startIdx).take(20).map {
-                AuvalysLiveSong(it.videoId, it.title, listOf(it.artist), it.thumbnailUrl, null)
-            }
+            val curItem = controller.currentMediaItem
+            val s = curItem?.toSong() ?: player.song
+            val curIdx = controller.currentMediaItemIndex
+            val q = if (curIdx >= 0 && curIdx + 1 < controller.mediaItemCount) {
+                ((curIdx + 1) until controller.mediaItemCount).asSequence()
+                    .map { controller.getMediaItemAt(it).toSong() }
+                    .take(20)
+                    .map { AuvalysLiveSong(it.videoId, it.title, listOf(it.artist), it.thumbnailUrl, null) }
+                    .toList()
+            } else emptyList()
+            val durMs = controller.duration.takeIf { it > 0L } ?: player.durationMs
             AuvalysLiveClient.broadcastPlayState(
                 songId = s?.videoId,
                 title = s?.title.orEmpty(),
                 artist = s?.artist.orEmpty(),
                 thumb = s?.thumbnailUrl,
-                durSec = (player.durationMs / 1000L).toInt().takeIf { it > 0 },
+                durSec = (durMs / 1000L).toInt().takeIf { it > 0 },
                 posMs = controller.currentPosition.coerceAtLeast(0L),
-                playing = controller.isPlaying,
+                playing = controller.playWhenReady,
                 queue = q,
                 force = true,
             )
@@ -339,24 +344,36 @@ fun AuvalysLivePlaybackSyncEffect(
     }
     LaunchedEffect(activeRoom?.id, player.song?.videoId, player.isPlaying, upcomingQueueIds) {
         if (activeRoom == null || !AuvalysLiveClient.canControlPlayback()) return@LaunchedEffect
-        val s = player.song
-        val curId = s?.videoId
-        val startIdx = if (curId != null) {
-            val found = player.queue.indexOfFirst { it.videoId == curId }
-            if (found >= 0) found + 1 else 1
-        } else 1
-        val q = player.queue.drop(startIdx).take(20).map {
-            AuvalysLiveSong(it.videoId, it.title, listOf(it.artist), it.thumbnailUrl, null)
+        val curItem = controller?.currentMediaItem
+        val s = curItem?.toSong() ?: player.song
+        val curIdx = controller?.currentMediaItemIndex ?: -1
+        val q = if (controller != null && curIdx >= 0 && curIdx + 1 < controller.mediaItemCount) {
+            ((curIdx + 1) until controller.mediaItemCount).asSequence()
+                .map { controller.getMediaItemAt(it).toSong() }
+                .take(20)
+                .map { AuvalysLiveSong(it.videoId, it.title, listOf(it.artist), it.thumbnailUrl, null) }
+                .toList()
+        } else {
+            val curId = s?.videoId
+            val startIdx = if (curId != null) {
+                val found = player.queue.indexOfLast { it.videoId == curId }
+                if (found >= 0) found + 1 else 1
+            } else 1
+            player.queue.drop(startIdx).take(20).map {
+                AuvalysLiveSong(it.videoId, it.title, listOf(it.artist), it.thumbnailUrl, null)
+            }
         }
+        val durMs = controller?.duration?.takeIf { it > 0L } ?: player.durationMs
+        val isPlayingNow = controller?.playWhenReady ?: player.isPlaying
         AuvalysLiveClient.roomQueue.value = q
         AuvalysLiveClient.broadcastPlayState(
             songId = s?.videoId,
             title = s?.title.orEmpty(),
             artist = s?.artist.orEmpty(),
             thumb = s?.thumbnailUrl,
-            durSec = (player.durationMs / 1000L).toInt().takeIf { it > 0 },
+            durSec = (durMs / 1000L).toInt().takeIf { it > 0 },
             posMs = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L,
-            playing = player.isPlaying,
+            playing = isPlayingNow,
             queue = q,
             force = true,
         )
@@ -368,23 +385,25 @@ fun AuvalysLivePlaybackSyncEffect(
         while (isActive) {
             delay(10_000L)
             if (AuvalysLiveClient.canControlPlayback()) {
-                val s = player.song
-                val curId = s?.videoId
-                val startIdx = if (curId != null) {
-                    val found = player.queue.indexOfFirst { it.videoId == curId }
-                    if (found >= 0) found + 1 else 1
-                } else 1
-                val q = player.queue.drop(startIdx).take(20).map {
-                    AuvalysLiveSong(it.videoId, it.title, listOf(it.artist), it.thumbnailUrl, null)
-                }
+                val curItem = controller.currentMediaItem
+                val s = curItem?.toSong() ?: player.song
+                val curIdx = controller.currentMediaItemIndex
+                val q = if (curIdx >= 0 && curIdx + 1 < controller.mediaItemCount) {
+                    ((curIdx + 1) until controller.mediaItemCount).asSequence()
+                        .map { controller.getMediaItemAt(it).toSong() }
+                        .take(20)
+                        .map { AuvalysLiveSong(it.videoId, it.title, listOf(it.artist), it.thumbnailUrl, null) }
+                        .toList()
+                } else emptyList()
+                val durMs = controller.duration.takeIf { it > 0L } ?: player.durationMs
                 AuvalysLiveClient.broadcastPlayState(
                     songId = s?.videoId,
                     title = s?.title.orEmpty(),
                     artist = s?.artist.orEmpty(),
                     thumb = s?.thumbnailUrl,
-                    durSec = (player.durationMs / 1000L).toInt().takeIf { it > 0 },
+                    durSec = (durMs / 1000L).toInt().takeIf { it > 0 },
                     posMs = controller.currentPosition.coerceAtLeast(0L),
-                    playing = controller.isPlaying,
+                    playing = controller.playWhenReady,
                     queue = q,
                 )
             }

@@ -18,6 +18,7 @@
 package com.music.bitchord.playback.smart
 
 import android.media.MediaDataSource
+import com.music.bitchord.rust.StudiosRustBridge
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
@@ -67,6 +68,7 @@ object MixWaveform {
         var l2 = 0f
         var h1 = 0f
         var h2 = 0f
+        val rustFilterState = FloatArray(4)
         // Filters settle in a few ms; audio further ahead of the window than
         // this is skipped whole rather than filtered for nothing.
         val warmFrom = fromSeconds - WARM_UP_SECONDS
@@ -81,6 +83,30 @@ object MixWaveform {
             }
             val firstBin = (at - fromSeconds) * binsPerSecond
             val binStep = binsPerSecond / rate
+            if (StudiosRustBridge.isAvailable) {
+                rustFilterState[0] = l1
+                rustFilterState[1] = l2
+                rustFilterState[2] = h1
+                rustFilterState[3] = h2
+                if (StudiosRustBridge.mixWaveformAccumulate(
+                        samples,
+                        lowA,
+                        highA,
+                        firstBin,
+                        binStep,
+                        low,
+                        mid,
+                        high,
+                        rustFilterState,
+                    )
+                ) {
+                    l1 = rustFilterState[0]
+                    l2 = rustFilterState[1]
+                    h1 = rustFilterState[2]
+                    h2 = rustFilterState[3]
+                    return@streamRegion
+                }
+            }
             for (index in samples.indices) {
                 val x = samples[index]
                 l1 += lowA * (x - l1)

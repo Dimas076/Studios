@@ -3,6 +3,7 @@ package com.auvalys.engine.chord
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
+import com.music.bitchord.rust.StudiosRustBridge
 import kotlin.math.sqrt
 
 /**
@@ -274,6 +275,25 @@ internal class ChordRecognizer(private val p: Params = Params()) {
     /** Viterbi over beats; [prior] gives ln P(chord) per beat for a change into it, [stays] the chance to keep the chord per beat. */
     private fun viterbi(em: Array<DoubleArray>, stays: DoubleArray?, prior: (Int) -> DoubleArray): IntArray {
         val n = em.size
+        if (StudiosRustBridge.isAvailable && n > 0) {
+            val emFlat = DoubleArray(n * states)
+            for (i in 0 until n) em[i].copyInto(emFlat, i * states)
+            val priorsFlat = DoubleArray(n * states)
+            val priorIdx = IntArray(n) { it }
+            for (i in 0 until n) prior(i).copyInto(priorsFlat, i * states)
+            val rustPath = StudiosRustBridge.chordViterbiDecode(
+                n,
+                states,
+                noState,
+                p.beta,
+                p.stay,
+                emFlat,
+                priorsFlat,
+                priorIdx,
+                stays ?: DoubleArray(0),
+            )
+            if (rustPath != null && rustPath.size == n) return rustPath
+        }
         var prev = DoubleArray(states) { s -> p.beta * em[0][s] + prior(0)[s] }
         val back = Array(n) { IntArray(states) }
         for (i in 1 until n) {

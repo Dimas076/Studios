@@ -8,6 +8,7 @@ import androidx.media3.common.util.UnstableApi
 import com.music.bitchord.playback.audio.AudioBlock
 import com.music.bitchord.playback.audio.FloatAudioProcessor
 import com.music.bitchord.playback.audio.PcmBoundary
+import com.music.bitchord.rust.StudiosRustBridge
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.abs
@@ -166,18 +167,38 @@ class EqualizerProcessor : BaseAudioProcessor() {
             val active = prepareSections()
             prepareChannelGains()
 
-            for (f in 0 until subBlock) {
-                val baseIdx = (frameOffset + f) * channelCount
-                for (channel in 0 until channelCount) {
-                    var sample = block.samples[baseIdx + channel]
-                    for (index in 0 until active) {
-                        sample = section(activeSlots[index], channel, sample)
+            if (!StudiosRustBridge.isAvailable ||
+                !StudiosRustBridge.svfEqProcessBlock(
+                    block.samples,
+                    frameOffset,
+                    subBlock,
+                    channelCount,
+                    EqLayout.SLOTS,
+                    activeSlots,
+                    active,
+                    coeffA1,
+                    coeffA2,
+                    coeffA3,
+                    mixInput,
+                    mixBand,
+                    mixLow,
+                    channelGain,
+                    state,
+                )
+            ) {
+                for (f in 0 until subBlock) {
+                    val baseIdx = (frameOffset + f) * channelCount
+                    for (channel in 0 until channelCount) {
+                        var sample = block.samples[baseIdx + channel]
+                        for (index in 0 until active) {
+                            sample = section(activeSlots[index], channel, sample)
+                        }
+                        // Headroom is preserved: sample is stored directly as Float
+                        block.samples[baseIdx + channel] = sample * channelGain[channel]
                     }
-                    // Headroom is preserved: sample is stored directly as Float
-                    block.samples[baseIdx + channel] = sample * channelGain[channel]
                 }
+                flushDenormals(active)
             }
-            flushDenormals(active)
             frameOffset += subBlock
             remaining -= subBlock
         }

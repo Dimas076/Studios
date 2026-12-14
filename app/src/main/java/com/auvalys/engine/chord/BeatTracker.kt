@@ -1,5 +1,7 @@
 package com.auvalys.engine.chord
 
+import com.music.bitchord.rust.StudiosRustBridge
+
 import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.sqrt
@@ -13,6 +15,15 @@ internal object BeatTracker {
     class Beats(val times: DoubleArray, val bpm: Double, val confident: Boolean)
 
     fun track(onset: FloatArray, rate: Double, start: Double, seconds: Double): Beats {
+        if (StudiosRustBridge.isAvailable) {
+            val packed = StudiosRustBridge.beatTrackerTrack(onset, rate, start, seconds)
+            if (packed != null && packed.size >= 2) {
+                val bpm = packed[0]
+                val confident = packed[1] > 0.5
+                val times = DoubleArray(packed.size - 2) { packed[it + 2] }
+                return Beats(times, bpm, confident)
+            }
+        }
         val n = onset.size
         if (n < (rate * 4).toInt()) return grid(seconds, 0.5, 120.0)
         // remove the slow trend (0.5 s running mean), keep the rises, normalise

@@ -1,5 +1,7 @@
 package com.auvalys.engine.chord
 
+import com.music.bitchord.rust.StudiosRustBridge
+
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -41,6 +43,7 @@ class ChordFeatures(
  * until the tuning is known and then folded into chroma.
  */
 internal class FeatureExtractor(val inputRate: Int) {
+    private var rustHandle: Long = if (StudiosRustBridge.isAvailable) StudiosRustBridge.featureExtractorCreate(inputRate) else 0L
     private val d1 = (inputRate / 11025.0).roundToInt().coerceAtLeast(1)
     val rate1 = inputRate.toDouble() / d1
     val rate2 = rate1 / 2
@@ -48,7 +51,7 @@ internal class FeatureExtractor(val inputRate: Int) {
     private val dec2 = Decimator(2)
     private var inputSamples = 0L
 
-    val seconds: Double get() = inputSamples.toDouble() / inputRate
+    val seconds: Double get() = if (rustHandle != 0L && StudiosRustBridge.isAvailable) StudiosRustBridge.featureExtractorSeconds(rustHandle) else inputSamples.toDouble() / inputRate
 
     // ---- onsets: 1024-sample frames every 256 samples at rate1, energy in 40 log-spaced bands ----
     private val onN = 1024
@@ -93,6 +96,10 @@ internal class FeatureExtractor(val inputRate: Int) {
     }
 
     fun push(mono: FloatArray, n: Int) {
+        if (rustHandle != 0L && StudiosRustBridge.isAvailable) {
+            StudiosRustBridge.featureExtractorPush(rustHandle, mono, n)
+            return
+        }
         inputSamples += n
         dec1.push(mono, n) { a, c ->
             onSlicer.push(a, c)
@@ -184,6 +191,26 @@ internal class FeatureExtractor(val inputRate: Int) {
     }
 
     fun finish(): ChordFeatures {
+        val h = rustHandle
+        if (h != 0L && StudiosRustBridge.isAvailable) {
+            rustHandle = 0L
+            val res = StudiosRustBridge.featureExtractorFinish(h)
+            if (res != null && res.size == 5) {
+                val meta = res[4] as DoubleArray
+                return ChordFeatures(
+                    onset = res[0] as FloatArray,
+                    onsetRate = meta[0],
+                    onsetStart = meta[1],
+                    treble = res[1] as FloatArray,
+                    bass = res[2] as FloatArray,
+                    energy = res[3] as FloatArray,
+                    frameRate = meta[2],
+                    frameStart = meta[3],
+                    tuning = meta[4],
+                    seconds = meta[5],
+                )
+            }
+        }
         val tuning = if (tunCos == 0.0 && tunSin == 0.0) 0.0 else atan2(tunSin, tunCos) / (2 * PI)
         val frames = frameEnergy.size
         val treble = FloatArray(frames * 12)
@@ -216,6 +243,12 @@ internal class FeatureExtractor(val inputRate: Int) {
             tuning = tuning,
             seconds = seconds,
         )
+    }
+
+    protected fun finalize() {
+        val h = rustHandle
+        rustHandle = 0L
+        if (h != 0L) StudiosRustBridge.featureExtractorDestroy(h)
     }
 
     private companion object {

@@ -8,6 +8,7 @@ import androidx.media3.common.util.UnstableApi
 import com.music.bitchord.playback.audio.AudioBlock
 import com.music.bitchord.playback.audio.FloatAudioProcessor
 import com.music.bitchord.playback.audio.PcmBoundary
+import com.music.bitchord.rust.StudiosRustBridge
 import java.nio.ByteOrder
 import kotlin.math.exp
 import kotlin.math.ln
@@ -219,14 +220,34 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
             if (lowOn) updateLowCoefficients()
             if (highOn) updateHighCoefficients()
 
-            for (f in 0 until subBlock) {
-                val baseIdx = (frameOffset + f) * channelCount
-                for (channel in 0 until channelCount) {
-                    var sample = block.samples[baseIdx + channel]
-                    if (lowOn) sample = lowPass(channel, sample)
-                    if (highOn) sample = highPass(channel, sample)
-                    // Headroom preserved: no clamping to [-1.0f, +1.0f]
-                    block.samples[baseIdx + channel] = sample
+            if (!StudiosRustBridge.isAvailable ||
+                !StudiosRustBridge.transitionFilterBlock(
+                    block.samples,
+                    frameOffset,
+                    subBlock,
+                    channelCount,
+                    lowOn,
+                    highOn,
+                    lowA1,
+                    lowA2,
+                    lowA3,
+                    highA1,
+                    highA2,
+                    highA3,
+                    highK,
+                    lowState,
+                    highState,
+                )
+            ) {
+                for (f in 0 until subBlock) {
+                    val baseIdx = (frameOffset + f) * channelCount
+                    for (channel in 0 until channelCount) {
+                        var sample = block.samples[baseIdx + channel]
+                        if (lowOn) sample = lowPass(channel, sample)
+                        if (highOn) sample = highPass(channel, sample)
+                        // Headroom preserved: no clamping to [-1.0f, +1.0f]
+                        block.samples[baseIdx + channel] = sample
+                    }
                 }
             }
             frameOffset += subBlock
@@ -373,6 +394,30 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
         val highCoefficient = echoHighCoefficient
         val low = echoLow
         val high = echoHigh
+        if (StudiosRustBridge.isAvailable) {
+            val nextPos = StudiosRustBridge.transitionEchoProcess(
+                samples,
+                frameCount,
+                channels,
+                delay,
+                ring,
+                low,
+                high,
+                lowCoefficient,
+                highCoefficient,
+                send,
+                targetSend,
+                dry,
+                targetDry,
+                echoPosition,
+            )
+            if (nextPos >= 0) {
+                echoPosition = nextPos
+                echoSend = targetSend
+                echoDry = targetDry
+                return
+            }
+        }
         var position = echoPosition
         for (f in 0 until frameCount) {
             send += sendStep

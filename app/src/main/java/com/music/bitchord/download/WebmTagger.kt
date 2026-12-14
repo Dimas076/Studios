@@ -1,6 +1,7 @@
 package com.music.bitchord.download
 
 import com.music.bitchord.data.lyrics.WORD_LYRICS_FIELD
+import com.music.bitchord.rust.StudiosRustBridge
 
 /**
  * Appends Matroska `Tags` and `Attachments` elements — title, artist, album,
@@ -55,9 +56,16 @@ object WebmTagger {
         coverMime: String,
         /** The A2 form, under a name of this app's own — see [WORD_LYRICS_FIELD]. */
         wordLyrics: String? = null,
-    ): ByteArray = runCatching {
-        insert(bytes, buildTail(title, artist, album, lyrics, cover, coverMime, wordLyrics))
-    }.getOrDefault(bytes)
+    ): ByteArray {
+        if (StudiosRustBridge.isAvailable) {
+            return runCatching {
+                StudiosRustBridge.webmTag(bytes, title, artist, album, lyrics, cover, coverMime, wordLyrics)
+            }.getOrNull() ?: bytes
+        }
+        return runCatching {
+            insert(bytes, buildTail(title, artist, album, lyrics, cover, coverMime, wordLyrics))
+        }.getOrDefault(bytes)
+    }
 
     private fun insert(bytes: ByteArray, tail: ByteArray): ByteArray {
         if (tail.isEmpty()) return bytes

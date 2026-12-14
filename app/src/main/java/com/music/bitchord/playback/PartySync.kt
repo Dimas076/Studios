@@ -196,7 +196,7 @@ class PartySync(
                 // A new state, or leaving/joining. Not every field: this exists
                 // to react promptly to a control, and the round-trip counter
                 // changing is not one.
-                .map { ReconcileKey(it.playback.seq, it.queue.seq, it.code, it.clockSynced) }
+                .map { ReconcileKey(it.playback.seq, it.queue.seq, it.code, it.clockSynced, it.connection) }
                 .distinctUntilChanged()
                 .collect { key ->
                     if (key.code != lastPartyCode) {
@@ -720,7 +720,7 @@ class PartySync(
 
     private fun publish() {
         val party = ListenTogether.state.value
-        if (!party.inParty) return
+        if (!party.inParty || party.connection != ListenTogether.Connection.LIVE) return
         // Coming back from having lost the audio. This device is behind, and
         // possibly on a track the party left minutes ago — everything it could
         // say right now is stale, and every one of those is a control that would
@@ -752,45 +752,35 @@ class PartySync(
         var playbackControls = 0
         var queueControls = 0
 
-        // Compare only ids and tiers before building full PartyTracks. This
-        // runs on every pause and seek, on a queue that can be hundreds long.
-        val rawLocalItems = (0 until exo.mediaItemCount)
-            .map { exo.getMediaItemAt(it) }
-            .filterNot { it.mediaId.startsWith("content://") || it.mediaId.startsWith("file://") }
-
-        val rawTrackIndex = rawLocalItems.indexOfFirst { it.mediaId == track.videoId }
-        val localItems = if (rawTrackIndex >= 0) {
-            val pastAndCurrent = rawLocalItems.subList(0, rawTrackIndex + 1)
-            val upcoming = rawLocalItems.subList(rawTrackIndex + 1, rawLocalItems.size)
-                .filter { it.queueTier != QueueTier.CONTEXT }
-            pastAndCurrent + upcoming
+        // Publish current track + upcoming queue (including CONTEXT playlist/album items,
+        // excluding only unshareable local device files) anchored at index 0 so the server's
+        // queue cap never truncates the host's active song or upcoming tracks when history grows.
+        val currentIdx = exo.currentMediaItemIndex
+        val currentItem = exo.currentMediaItem
+        val upcomingItems = if (currentIdx >= 0 && currentIdx + 1 < exo.mediaItemCount) {
+            (currentIdx + 1 until exo.mediaItemCount)
+                .map { exo.getMediaItemAt(it) }
+                .filterNot { it.mediaId.startsWith("content://") || it.mediaId.startsWith("file://") }
+                .take(MAX_PARTY_UPCOMING_QUEUE)
         } else {
-            rawLocalItems.filter { it.queueTier != QueueTier.CONTEXT }
+            emptyList()
         }
-
-        val localIds = localItems.map { it.mediaId }
-        val trackIndex = localIds.indexOf(track.videoId)
-        val clampedIds = if (trackIndex >= 0) {
-            val upcomingEnd = (trackIndex + 1 + MAX_PARTY_UPCOMING_QUEUE).coerceAtMost(localIds.size)
-            localIds.subList(0, upcomingEnd)
-        } else {
-            localIds.take(1 + MAX_PARTY_UPCOMING_QUEUE)
-        }
-        val localSignatures = clampedIds.indices.map { clampedIds[it] to localItems[it].fromAutoplay }
+        val localItems = if (currentItem != null) listOf(currentItem) + upcomingItems else upcomingItems
+        val clampedIds = localItems.map { it.mediaId }
+        val localSignatures = localItems.map { it.mediaId to it.fromAutoplay }
 
         // Covers the ways a running order changes without the playhead moving —
-        // Play next, Add to queue, removing a row, dragging one. Before this,
-        // none of them reached the party and its copy of the queue silently went
-        // stale until the next track change happened to rebuild it.
+        // Play next, Add to queue, removing a row, dragging one.
         val partyIndex = partyQueueIndexOf(party.queue, party.playback, party.playback.track?.videoId)
+        val partyTail = if (partyIndex >= 0) party.queue.items.drop(partyIndex) else party.queue.items
         val upcomingPartyTracks = if (partyIndex >= 0) {
             party.queue.items.drop(partyIndex + 1)
         } else {
             emptyList()
         }
 
-        val partyIds = party.queue.items.map(PartyTrack::videoId)
-        val partySignatures = party.queue.items.map { it.videoId to it.fromAutoplay }
+        val partyTailIds = partyTail.map(PartyTrack::videoId)
+        val partyTailSignatures = partyTail.map { it.videoId to it.fromAutoplay }
         if (party.playback.track?.videoId != track.videoId && clampedIds.size == 1 && upcomingPartyTracks.isNotEmpty()) {
             val toPreserve = upcomingPartyTracks
                 .filterNot { it.fromAutoplay }
@@ -801,29 +791,28 @@ class PartySync(
             val queue = listOf(track) + toPreserve
             ListenTogether.setQueue(queue, 0)
             queueControls++
-        } else if (localSignatures != partySignatures) {
-            val singleMove = if (partyIds.size == clampedIds.size && trackIndex >= 0 && trackIndex < partyIds.size && partyIds[trackIndex] == clampedIds[trackIndex]) {
-                detectSingleMove(partyIds, clampedIds)?.takeIf { move ->
-                    // queueMove carries no tiers. A move plus retiering needs
-                    // setQueue, even when the ids alone describe one move.
-                    val movedSignatures = partySignatures.toMutableList()
-                    movedSignatures.add(move.toIndex, movedSignatures.removeAt(move.fromIndex))
+        } else if (localSignatures != partyTailSignatures) {
+            val singleMove = if (partyIndex >= 0 && partyTailIds.size == clampedIds.size && clampedIds.isNotEmpty() && partyTailIds[0] == clampedIds[0]) {
+                detectSingleMove(partyTailIds, clampedIds, baseOffset = partyIndex)?.takeIf { move ->
+                    val movedSignatures = partyTailSignatures.toMutableList()
+                    val relFrom = move.fromIndex - partyIndex
+                    val relTo = move.toIndex - partyIndex
+                    movedSignatures.add(relTo, movedSignatures.removeAt(relFrom))
                     movedSignatures == localSignatures
                 }
             } else {
                 null
             }
 
-            if (singleMove != null && singleMove.fromIndex > trackIndex && singleMove.toIndex > trackIndex) {
+            if (singleMove != null && singleMove.fromIndex > partyIndex && singleMove.toIndex > partyIndex) {
                 ListenTogether.queueMove(singleMove.fromIndex, singleMove.toIndex, singleMove.videoId)
                 queueControls++
             } else {
-                val countToTake = clampedIds.size
-                val queue = (0 until countToTake)
-                    .map { localItems[it].toSong() }
+                val queue = localItems
+                    .map { it.toSong() }
                     .filterNot(Song::isDeviceFile)
-                    .map { it.toPartyTrack(0L) }
-                ListenTogether.setQueue(queue, trackIndex)
+                    .mapIndexed { idx, s -> s.toPartyTrack(if (idx == 0) exo.duration else 0L) }
+                ListenTogether.setQueue(queue, 0)
                 queueControls++
             }
         }
@@ -896,15 +885,11 @@ class PartySync(
         val song = exo.currentMediaItem?.toSong() ?: return
         if (song.isDeviceFile()) return
         Log.i(TAG, "seeding the new party with what this device is already playing")
-        val currentIndex = exo.currentMediaItemIndex
-        if (currentIndex >= 0 && currentIndex + 1 < exo.mediaItemCount) {
-            val toKeep = (currentIndex + 1 until exo.mediaItemCount)
-                .map { exo.getMediaItemAt(it) }
-                .filter { it.queueTier != QueueTier.CONTEXT }
-            if (toKeep.size != exo.mediaItemCount - (currentIndex + 1)) {
-                exo.replaceMediaItems(currentIndex + 1, exo.mediaItemCount, toKeep)
-            }
-        }
+        // Arm the quiet window before publishing so subsequent ticks / clockSynced updates
+        // do not repeatedly re-seed while waiting for the server echo.
+        reconcileQuietUntilMs = SystemClock.elapsedRealtime() + INTENT_QUIET_MS
+        awaitPlaybackSeq = Long.MAX_VALUE
+        awaitQueueSeq = Long.MAX_VALUE
         publish()
     }
 
@@ -993,7 +978,12 @@ class PartySync(
             val localIndex = currentIndex + 1 + index
             val item = exo.getMediaItemAt(localIndex)
             val tier = if (track.fromAutoplay) QueueTier.AUTOPLAY else QueueTier.USER_QUEUE
-            if (item.queueTier != tier) {
+            val matches = if (track.fromAutoplay) {
+                item.queueTier == QueueTier.AUTOPLAY
+            } else {
+                item.queueTier != QueueTier.AUTOPLAY
+            }
+            if (!matches) {
                 exo.replaceMediaItems(
                     localIndex,
                     localIndex + 1,
@@ -1019,6 +1009,7 @@ class PartySync(
         val queueSeq: Long,
         val code: String?,
         val clockSynced: Boolean,
+        val connection: ListenTogether.Connection,
     )
 
     private companion object {

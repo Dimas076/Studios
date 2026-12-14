@@ -13,6 +13,7 @@ import coil3.request.allowHardware
 import coil3.request.transformations
 import coil3.size.Size
 import coil3.transform.Transformation
+import com.music.bitchord.rust.StudiosRustBridge
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -39,6 +40,9 @@ class BackdropBlurTransformation(private val radiusPx: Int) : Transformation() {
 // three sliding-window box passes give a gaussian blur in o(w*h) regardless of radius, reusing one line buffer
 internal fun boxBlurPixels(pixels: IntArray, width: Int, height: Int, radius: Int) {
     if (radius <= 0 || width <= 1 || height <= 1) return
+    if (StudiosRustBridge.isAvailable && StudiosRustBridge.boxBlurPixels(pixels, width, height, radius, true)) {
+        return
+    }
     val r = radius.coerceAtMost(max(width, height) - 1)
     val scratch = IntArray(max(width, height))
     repeat(3) {

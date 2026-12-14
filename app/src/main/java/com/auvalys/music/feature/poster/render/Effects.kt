@@ -13,6 +13,7 @@ import android.graphics.RectF
 import android.graphics.Shader
 import com.auvalys.music.feature.poster.Grade
 import com.auvalys.music.feature.share.Gfx
+import com.music.bitchord.rust.StudiosRustBridge
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
@@ -210,9 +211,15 @@ object Effects {
             val curve = grade != Grade.ORIGINAL
             val gs = grainShift
             var y0 = 0
+            val useRust = StudiosRustBridge.isAvailable
             while (y0 < h) {
                 val n = min(rows, h - y0)
                 bmp.getPixels(buf, 0, w, 0, y0, w, n)
+                if (useRust && StudiosRustBridge.applyGradeMapRows(buf, w, y0, n, gain, lr, lg, lb, sat, curve, amp, gs, frame)) {
+                    bmp.setPixels(buf, 0, w, 0, y0, w, n)
+                    y0 += n
+                    continue
+                }
                 for (ry in 0 until n) {
                     val y = y0 + ry
                     val brow = (y and 3) * 4

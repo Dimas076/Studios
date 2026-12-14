@@ -1,6 +1,7 @@
 package com.music.bitchord.playback
 
 import com.music.bitchord.playback.audio.AudioBlock
+import com.music.bitchord.rust.StudiosRustBridge
 import kotlin.math.abs
 import kotlin.math.exp
 
@@ -89,6 +90,7 @@ class LoudnessProcessor {
     private var reduction = 1f
     private var glideCoef = 1f
     private var releaseCoef = 1f
+    private val rustState = FloatArray(3)
 
     /** Set by anything that breaks continuity, so the next block jumps rather than glides. */
     @Volatile
@@ -163,6 +165,27 @@ class LoudnessProcessor {
             return
         }
 
+        if (StudiosRustBridge.isAvailable) {
+            rustState[0] = currentGain
+            rustState[1] = currentTrim
+            rustState[2] = reduction
+            if (StudiosRustBridge.mainLoudnessProcess(
+                    block.samples,
+                    frames,
+                    channels,
+                    targetGain,
+                    targetTrim,
+                    glideCoef,
+                    releaseCoef,
+                    rustState,
+                )
+            ) {
+                currentGain = rustState[0]
+                currentTrim = rustState[1]
+                reduction = rustState[2]
+                return
+            }
+        }
         val samples = block.samples
         var gain = currentGain
         var trim = currentTrim

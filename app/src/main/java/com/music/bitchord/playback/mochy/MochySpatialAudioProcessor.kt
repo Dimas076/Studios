@@ -3,6 +3,7 @@ package com.music.bitchord.playback.mochy
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
+import com.music.bitchord.rust.StudiosRustBridge
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.PI
@@ -55,6 +56,8 @@ class MochySpatialAudioProcessor(private val service: AudioFxService) : AudioPro
     private var crossfeed: Crossfeed? = null
     private var head: HeadRenderer? = null
     private var headAngle = Float.NaN
+    private var rustHandle: Long = if (StudiosRustBridge.isAvailable) StudiosRustBridge.spatialCreate() else 0L
+    private val rustState = FloatArray(2)
 
     override fun configure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         val params = service.spatial
@@ -113,20 +116,24 @@ class MochySpatialAudioProcessor(private val service: AudioFxService) : AudioPro
             inputBuffer.asShortBuffer().get(inPcm, 0, inCount)
             inputBuffer.position(inputBuffer.position() + inCount * 2)
             val out = replaceOutputBuffer(frames * 4)
-            var inIdx = 0
-            var outIdx = 0
-            for (f in 0 until frames) {
-                for (c in 0 until inChannels) frame[c] = inPcm[inIdx++] * scale
-                renderer.render(frame)
-                var l = renderer.left * gain
-                var r = renderer.right * gain
-                if (mono) {
-                    val m = (l + r) * 0.5f
-                    l = m
-                    r = m
+            if (!StudiosRustBridge.isAvailable || rustHandle == 0L ||
+                !StudiosRustBridge.spatialProcessSurround(rustHandle, inPcm, outPcm, frames, inChannels, mono)
+            ) {
+                var inIdx = 0
+                var outIdx = 0
+                for (f in 0 until frames) {
+                    for (c in 0 until inChannels) frame[c] = inPcm[inIdx++] * scale
+                    renderer.render(frame)
+                    var l = renderer.left * gain
+                    var r = renderer.right * gain
+                    if (mono) {
+                        val m = (l + r) * 0.5f
+                        l = m
+                        r = m
+                    }
+                    outPcm[outIdx++] = toPcm(l)
+                    outPcm[outIdx++] = toPcm(r)
                 }
-                outPcm[outIdx++] = toPcm(l)
-                outPcm[outIdx++] = toPcm(r)
             }
             out.asShortBuffer().put(outPcm, 0, outCount)
             out.position(outCount * 2)
@@ -148,6 +155,31 @@ class MochySpatialAudioProcessor(private val service: AudioFxService) : AudioPro
         inputBuffer.order(ByteOrder.nativeOrder())
         inputBuffer.asShortBuffer().get(inPcm, 0, count)
         inputBuffer.position(inputBuffer.position() + count * 2)
+        if (StudiosRustBridge.isAvailable && rustHandle != 0L) {
+            rustState[0] = amount
+            rustState[1] = monoAmount
+            val modeInt = if (params.mode == SpatialMode.Crossfeed) 0 else 1
+            if (StudiosRustBridge.spatialProcessStereo(
+                    rustHandle,
+                    inPcm,
+                    frames,
+                    modeInt,
+                    params.cutoffHz,
+                    params.feedDb,
+                    params.speakerAngle,
+                    target,
+                    monoTarget,
+                    rustState,
+                )
+            ) {
+                amount = rustState[0]
+                monoAmount = rustState[1]
+                out.asShortBuffer().put(inPcm, 0, count)
+                out.position(count * 2)
+                out.flip()
+                return
+            }
+        }
         val step = 1f / (sampleRate * ToggleSeconds)
         var idx = 0
         when (params.mode) {
@@ -241,6 +273,13 @@ class MochySpatialAudioProcessor(private val service: AudioFxService) : AudioPro
         }
         crossfeed?.clear()
         head?.clear()
+        if (rustHandle != 0L) {
+            if (sampleRate > 0 && inChannels > 0) {
+                StudiosRustBridge.spatialConfigure(rustHandle, sampleRate, inChannels, surround)
+            } else {
+                StudiosRustBridge.spatialClear(rustHandle)
+            }
+        }
         val params = service.spatial
         amount = if (params.enabled) params.amount.coerceIn(0f, 1f) else 0f
         monoAmount = if (params.mono) 1f else 0f
@@ -252,6 +291,12 @@ class MochySpatialAudioProcessor(private val service: AudioFxService) : AudioPro
         sampleRate = 0
         inChannels = 0
         surround = false
+    }
+
+    protected fun finalize() {
+        val h = rustHandle
+        rustHandle = 0L
+        if (h != 0L) StudiosRustBridge.spatialDestroy(h)
     }
 
     /** bs2b, with its state carried over when the settings move so the sound doesn't jump */

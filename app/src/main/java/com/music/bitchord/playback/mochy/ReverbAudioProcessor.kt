@@ -3,6 +3,7 @@ package com.music.bitchord.playback.mochy
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
+import com.music.bitchord.rust.StudiosRustBridge
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.PI
@@ -54,6 +55,8 @@ class ReverbAudioProcessor(private val service: AudioFxService) : AudioProcessor
     private var dryGain = 1f
     private var mix = 0f
     private var roomEmpty = true
+    private var rustHandle: Long = if (StudiosRustBridge.isAvailable) StudiosRustBridge.reverbCreate() else 0L
+    private val rustGains = FloatArray(5)
 
     override fun configure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT || inputAudioFormat.channelCount !in 1..2) {
@@ -96,6 +99,41 @@ class ReverbAudioProcessor(private val service: AudioFxService) : AudioProcessor
         inputBuffer.order(ByteOrder.nativeOrder())
         inputBuffer.asShortBuffer().get(pcm, 0, count)
         inputBuffer.position(inputBuffer.position() + count * 2)
+
+        if (StudiosRustBridge.isAvailable && rustHandle != 0L) {
+            rustGains[0] = amount
+            rustGains[1] = wet1
+            rustGains[2] = wet2
+            rustGains[3] = dryGain
+            rustGains[4] = mix
+            if (StudiosRustBridge.reverbProcess(
+                    rustHandle,
+                    pcm,
+                    frames,
+                    channels,
+                    params.enabled,
+                    params.mix,
+                    params.roomSize,
+                    params.damping,
+                    params.wet,
+                    params.dry,
+                    params.width,
+                    params.preDelayMs,
+                    params.lowCutHz,
+                    rustGains,
+                )
+            ) {
+                amount = rustGains[0]
+                wet1 = rustGains[1]
+                wet2 = rustGains[2]
+                dryGain = rustGains[3]
+                mix = rustGains[4]
+                out.asShortBuffer().put(pcm, 0, count)
+                out.position(count * 2)
+                out.flip()
+                return
+            }
+        }
 
         // room size and damping set the combs once per buffer; they don't zip
         val feedback = params.roomSize.coerceIn(0f, 1f) * ScaleRoom + OffsetRoom
@@ -182,6 +220,7 @@ class ReverbAudioProcessor(private val service: AudioFxService) : AudioProcessor
         preDelay.fill(0f)
         lowCutState = 0f
         lowCutInput = 0f
+        if (rustHandle != 0L) StudiosRustBridge.reverbClear(rustHandle)
         roomEmpty = true
     }
 
@@ -193,6 +232,7 @@ class ReverbAudioProcessor(private val service: AudioFxService) : AudioProcessor
         allpassR = Array(AllpassTuning.size) { Allpass(((AllpassTuning[it] + StereoSpread) * k).roundToInt()) }
         preDelay = FloatArray((rate * MaxPreDelayMs / 1000f).roundToInt() + 2)
         preDelayIndex = 0
+        if (rustHandle != 0L) StudiosRustBridge.reverbConfigure(rustHandle, rate, channels)
         roomEmpty = false
         clearRoom()
     }
@@ -250,6 +290,12 @@ class ReverbAudioProcessor(private val service: AudioFxService) : AudioProcessor
         pendingFormat = AudioProcessor.AudioFormat.NOT_SET
         sampleRate = 0
         channels = 0
+    }
+
+    protected fun finalize() {
+        val h = rustHandle
+        rustHandle = 0L
+        if (h != 0L) StudiosRustBridge.reverbDestroy(h)
     }
 
     private class Comb(size: Int) {
