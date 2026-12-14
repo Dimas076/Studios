@@ -87,7 +87,6 @@ jobs:
           LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
           LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
           LISTEN_TOGETHER_SERVER: ${{ secrets.LISTEN_TOGETHER_SERVER }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           {
             echo "LASTFM_API_KEY=$LASTFM_API_KEY"
@@ -105,31 +104,19 @@ jobs:
             } > keystore.properties
             echo "SIGNING_MODE=repo-secrets" >> "$GITHUB_ENV"
             echo "Using repository keystore secrets."
-          elif [ -f studios-release.jks ] && [ -f keystore.properties ]; then
-            echo "SIGNING_MODE=repo-source" >> "$GITHUB_ENV"
-            echo "Using persistent studios-release.jks from repository source."
           else
-            keytool -genkeypair -v -keystore studios-release.jks -alias studios \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass studios2026 -keypass studios2026 \
-              -dname "CN=Studios, O=Fadiba21, C=ID"
+            keytool -genkeypair -v -keystore ci_release.jks -alias studios \
+              -keyalg RSA -keysize 2048 -validity 3650 \
+              -storepass studiosci -keypass studiosci \
+              -dname "CN=Studios CI, O=Studios, C=ID"
             {
-              echo "storeFile=studios-release.jks"
-              echo "storePassword=studios2026"
+              echo "storeFile=ci_release.jks"
+              echo "storePassword=studiosci"
               echo "keyAlias=studios"
-              echo "keyPassword=studios2026"
+              echo "keyPassword=studiosci"
             } > keystore.properties
-            echo "SIGNING_MODE=repo-source" >> "$GITHUB_ENV"
-            echo "Generated persistent studios-release.jks."
-
-            if [ "${{ github.event_name }}" != "pull_request" ] && [ "${{ github.ref }}" = "refs/heads/main" ]; then
-              git config user.name "github-actions[bot]"
-              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-              git add -f studios-release.jks keystore.properties
-              git commit -m "Add persistent Studios release keystore [skip ci]" || true
-              git pull --rebase origin main || true
-              git push origin main || true
-            fi
+            echo "SIGNING_MODE=ci-generated" >> "$GITHUB_ENV"
+            echo "No keystore secrets set; generated temporary CI signing key."
           fi
 
       - name: Ensure gradlew is executable
@@ -178,18 +165,15 @@ jobs:
               dist/Studios-arm64-aligned.apk
             rm -f release.jks keystore.properties
           else
-            STORE_FILE=$(grep '^storeFile=' keystore.properties | cut -d= -f2-)
-            STORE_PASS=$(grep '^storePassword=' keystore.properties | cut -d= -f2-)
-            SRC_ALIAS=$(grep '^keyAlias=' keystore.properties | cut -d= -f2-)
-            SRC_KEY_PASS=$(grep '^keyPassword=' keystore.properties | cut -d= -f2-)
             "$APKSIGNER" sign \
-              --ks "$STORE_FILE" \
-              --ks-key-alias "$SRC_ALIAS" \
-              --ks-pass "pass:$STORE_PASS" \
-              --key-pass "pass:$SRC_KEY_PASS" \
+              --ks ci_release.jks \
+              --ks-key-alias studios \
+              --ks-pass pass:studiosci \
+              --key-pass pass:studiosci \
               --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true \
               --out "$OUT_PATH" \
               dist/Studios-arm64-aligned.apk
+            rm -f ci_release.jks keystore.properties
           fi
 
           "$APKSIGNER" verify --verbose "$OUT_PATH"

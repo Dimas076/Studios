@@ -30,12 +30,10 @@ captures/
 .DS_Store
 Thumbs.db
 
-# Release signing — keep persistent studios-release.jks & keystore.properties in source per user request
+# Release signing — never commit the key or its passwords
 keystore.properties
 *.jks
 *.keystore
-!studios-release.jks
-!keystore.properties
 
 # Project scratch / debug artifacts
 .shots/
