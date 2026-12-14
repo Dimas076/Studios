@@ -6,15 +6,27 @@
 
 # Studios
 
-**An audiophile, Liquid Glass Android music client powered by Media3, real-time on-device DSP, synchronized Listen Together rooms, and expressive motion design.**
+**An audiophile, Liquid Glass Android music client powered by Media3, a 24-unit native Rust DSP & binary core (`libstudios_rust.so`), synchronized Listen Together rooms, and expressive motion design.**
 
-[![Release](https://img.shields.io/badge/Release-2.0.0-1ED760?style=for-the-badge)](https://github.com/Fadiba21/Studios/releases)
+[![Release](https://img.shields.io/badge/Release-2.5.0-1ED760?style=for-the-badge)](https://github.com/Fadiba21/Studios/releases/tag/v2.5.0)
 [![Android](https://img.shields.io/badge/Android-12%2B-1ED760?style=for-the-badge&logo=android&logoColor=white)](https://developer.android.com)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.x-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org)
+[![Rust Core](https://img.shields.io/badge/Rust%20Native-24%20Units-CE422B?style=for-the-badge&logo=rust&logoColor=white)](#native-rust-core-libstudios_rustso)
 [![Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
 [![16KB Aligned](https://img.shields.io/badge/16KB%20Page%20Aligned-Ready-00C853?style=for-the-badge)](#build-from-source)
 
 </div>
+
+---
+
+## What's New in v2.5.0
+
+See [RELEASE_NOTES_2.5.0.md](RELEASE_NOTES_2.5.0.md) for the full changelog (plus [v2.1.0](RELEASE_NOTES_2.1.0.md), [v2.2.0](RELEASE_NOTES_2.2.0.md), [v2.3.0](RELEASE_NOTES_2.3.0.md), and [v2.4.0](RELEASE_NOTES_2.4.0.md)):
+
+- **Wave 5 Native Rust Core (24 Verified Units Total)**: Added pure-Rust `Mp4Sidx` fragmented MP4 index builder (**59.90×**), `EmbeddedLyrics` multi-container parser for MP4/FLAC/WebM/ID3v2 (**12.77×**), `WebmTagger` EBML tag & cover appender (**4.39×**), and `BucketMath` FIPS 180-4 SHA-256 hash engine (**22.74×**).
+- **Waves 1–4 Native Rust Engines**: Complete Float32 DSP chain, Mochy Audio Lab, Automix transitions & waveforms, on-device Chord/Beat FFT + Viterbi recognition, SACD DST CRC-32, Version Audio Aligner, and Poster blur/color-grade/denoise-upscale filters (`0` pixel/LSB diff with automatic Kotlin fallback).
+- **Auvalys Live & Crossfade Sync Fixes**: Direct `PlaybackService` host broadcast hooks, race-free manual Next crossfade handoff with zero UI bounce-back, multi-source track IDs (Spotify, Tidal, Qobuz, Addon, YouTube), and 20-track queue sync.
+- **Cold-Start & Streaming Tuning**: Off-main-thread startup initialization and tuned ExoPlayer `DefaultLoadControl` (`350ms` start-to-play, `1500ms` resume-playback).
 
 ---
 
@@ -46,24 +58,30 @@
 - **Cinematic First-Install Onboarding**: Fullscreen video intro with direct Google / YouTube Music sign-in and a seamless cross-screen blur transition into Home.
 
 ### Audio Engine & DSP
-- **Mochy Audio Lab**: Real-time on-device DSP suite featuring 1-tap FX presets, **8D Binaural Audio**, **Spatial Sound** (Headphone Crossfeed & 3D Speakers), **Studio Reverb**, and **Loudness & Peak Limiter**.
-- **Audiophile Playback Pipeline**: 32-bit float audio processing, gapless playback, crossfade, parametric EQ, and USB DAC support powered by AndroidX Media3 / ExoPlayer.
+- **Mochy Audio Lab**: Real-time on-device DSP suite featuring 1-tap FX presets, **8D Binaural Audio**, **Spatial Sound** (BS2B Headphone Crossfeed & Brown-Duda HRTF 3D Speakers / Surround fold-down), **Studio Reverb**, and **Loudness & Peak Limiter**.
+- **Audiophile Playback Pipeline**: 32-bit float audio processing, gapless playback, equal-power crossfade, 10-band SVF/biquad parametric EQ, SACD/DSD playback, and USB DAC bit-perfect support powered by AndroidX Media3 / ExoPlayer.
+
+### Native Rust Core (`libstudios_rust.so`)
+- **24 Bit-Exact Verified Units** (`rust/studios-dsp-rs`, `arm64-v8a`, 16KB ELF page-aligned) bridged via `StudiosRustBridge` with transparent runtime fallback to Kotlin:
+  - **Audio & DSP**: `ColourStage`, `PeakLimiter`, `MochyParametricEqProcessor`, `EightDAudioProcessor`, `LoudnessAudioProcessor`, `ReverbAudioProcessor`, `MochySpatialAudioProcessor`, `EqualizerProcessor`, `LoudnessProcessor`, `SpatialAudioProcessor`, `TransitionFilterProcessor`, `MixWaveform`, `VersionAudioAligner`.
+  - **Analysis & Containers**: `FeatureExtractor`, `BeatTracker`, `ChordRecognizer` (Viterbi), `DstFrameCrc`, `Mp4Sidx`, `EmbeddedLyrics`, `WebmTagger`, `BucketMath.hash`.
+  - **Poster & Graphics**: `BackdropBlurTransformation` / `Gfx.blurInPlace`, `Effects.GradeMap.apply`, `EnhanceFilter` (Lee denoise + Catmull-Rom 4-tap upscale).
 
 ### Live Lyrics, Chords & System Integrations
 - **On-Device Real-Time Chord Detection**: Zero-network local DSP chord recognition synced directly to live lyrics with progressive active-chord tracking.
 - **Xiaomi Hyper Island & System HUDs**: Background live lyrics inside Xiaomi Hyper Island alongside iOS 26 / macOS-inspired punch-hole Volume, Bluetooth, and Update notification pills.
-- **Playlist Poster Studio**: Generate clean, shareable aesthetic posters from your favorite tracks and playlists.
+- **Playlist Poster Studio**: Generate clean, shareable aesthetic posters with hardware/Rust-accelerated blur, color grading, and enhancement.
 
 ### Social & Listen Together
-- **Auvalys Live Listening Rooms**: Create or join real-time synced rooms with bidirectional queue sync (up to 20 tracks), song suggestions, QR/code sharing, and live room + global chat with message replies.
+- **Auvalys Live Listening Rooms**: Create or join real-time synced rooms with bidirectional queue sync (up to 20 tracks across Spotify, Tidal, Qobuz, Addon, and YouTube), song suggestions, QR/code sharing, and live room + global chat with message replies.
 - **Full Host Controls**: Dedicated Room Settings (public/private visibility, playback control mode, song suggestions toggle, global chat invites), member moderation (transfer host / remove member), and Guest Mode or Google profile sync.
 
 ---
 
 ## Requirements
 
-- **Android 12+** (API 31+ recommended for full hardware `RenderEffect` Liquid Glass; `minSdk 26`)
-- **Architecture**: `arm64-v8a` (16KB page-aligned)
+- **Android 8.0+** (`minSdk 26`; **Android 12+ / API 31+** recommended for full hardware `RenderEffect` Liquid Glass)
+- **Architecture**: `arm64-v8a` (16KB page-aligned ELF & APK, v2 + v3 signed)
 
 ---
 
@@ -75,7 +93,7 @@ cd Studios
 ./gradlew :app:assembleProdRelease -x lintVitalProdRelease
 ```
 
-The release APK is generated at `app/build/outputs/apk/prod/release/`.
+Prebuilt `libstudios_rust.so` (`arm64-v8a`) is bundled under `app/src/main/jniLibs/arm64-v8a/` (source in `rust/studios-dsp-rs/`). The release APK is generated at `app/build/outputs/apk/prod/release/`.
 
 ---
 
