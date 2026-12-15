@@ -372,6 +372,7 @@ object XiaomiHyperIslandLyrics {
             }
             putString("android.shortCriticalText", cleanIsland)
             val brandNotifIconRes = when (activeBrand) {
+                com.music.bitchord.ui.BrandStyle.STUDIOS -> R.drawable.ic_brand_notif_studios
                 com.music.bitchord.ui.BrandStyle.SPOTIFY -> R.drawable.ic_spotify_island_white
                 com.music.bitchord.ui.BrandStyle.SOUNDCLOUD -> R.drawable.ic_brand_notif_soundcloud
                 com.music.bitchord.ui.BrandStyle.APPLE_MUSIC -> R.drawable.ic_brand_notif_apple_music
@@ -399,6 +400,7 @@ object XiaomiHyperIslandLyrics {
         builder
             .setSmallIcon(
                 when (activeBrand) {
+                    com.music.bitchord.ui.BrandStyle.STUDIOS -> R.drawable.ic_brand_notif_studios
                     com.music.bitchord.ui.BrandStyle.SPOTIFY -> R.drawable.ic_spotify_island_white
                     com.music.bitchord.ui.BrandStyle.SOUNDCLOUD -> R.drawable.ic_brand_notif_soundcloud
                     com.music.bitchord.ui.BrandStyle.APPLE_MUSIC -> R.drawable.ic_brand_notif_apple_music

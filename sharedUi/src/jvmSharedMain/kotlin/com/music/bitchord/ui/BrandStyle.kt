@@ -1,7 +1,7 @@
 package com.music.bitchord.ui
 
 /**
- * Dynamic platform identity switcher supporting Spotify, SoundCloud, and Apple Music.
+ * Dynamic platform identity switcher supporting Studios (Default), Spotify, SoundCloud, and Apple Music.
  * Drives launcher icon, app name, brand logo, accent color palette, and UI terminology system-wide.
  */
 enum class BrandStyle(
@@ -15,6 +15,17 @@ enum class BrandStyle(
     val rewrapLabel: String,
     val tagline: String,
 ) {
+    STUDIOS(
+        id = "studios",
+        displayName = "Studios",
+        studioTitle = "Studios",
+        accentHex = 0xFFFFFFFFL,
+        accentSecondaryHex = 0xFFD4D4D8L,
+        canvasLabel = "Studios Motion",
+        recapLabel = "Studios Monthly Recap",
+        rewrapLabel = "YEARLY RECAP",
+        tagline = "Monochrome · Default Studios Identity",
+    ),
     SPOTIFY(
         id = "spotify",
         displayName = "Spotify",
@@ -51,6 +62,6 @@ enum class BrandStyle(
     ;
 
     companion object {
-        fun fromId(id: String?): BrandStyle = entries.firstOrNull { it.id == id } ?: SPOTIFY
+        fun fromId(id: String?): BrandStyle = entries.firstOrNull { it.id == id } ?: STUDIOS
     }
 }

@@ -5,6 +5,7 @@ import android.graphics.Shader
 import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -64,6 +65,7 @@ fun SpotifySplashOverlay(
     onRevealStart: () -> Unit,
     onFinish: () -> Unit,
 ) {
+    val intro = remember { Animatable(0f) }
     val flight = remember { Animatable(0f) }
     var lockedTarget by remember { mutableStateOf<FloatArray?>(null) }
 
@@ -82,7 +84,8 @@ fun SpotifySplashOverlay(
     LaunchedEffect(Unit) {
         SpotifyModState.splashLanded.value = false
         onPreloadStart()
-        withTimeoutOrNull(1_600L) {
+        intro.animateTo(1f, tween(280, easing = FastOutSlowInEasing))
+        withTimeoutOrNull(1_400L) {
             snapshotFlow { SpotifyModState.homeLogoBounds.value != null }.first { it }
         }
         onRevealStart()
@@ -121,10 +124,12 @@ fun SpotifySplashOverlay(
 
         val activeBrand by SpotifyModState.brandStyle.collectAsState()
         val splashLogoRes = when (activeBrand) {
+            BrandStyle.STUDIOS -> R.drawable.ic_brand_notif_studios
             BrandStyle.SPOTIFY -> R.drawable.ic_spotify_mark
             BrandStyle.SOUNDCLOUD -> R.drawable.ic_brand_notif_soundcloud
             BrandStyle.APPLE_MUSIC -> R.drawable.ic_brand_notif_apple_music
         }
+        val introT = intro.value
 
         Image(
             painter = painterResource(id = splashLogoRes),
@@ -146,7 +151,8 @@ fun SpotifySplashOverlay(
                     }
 
                     val ratio = (endSizePx / startSizePx).coerceIn(0.05f, 1f)
-                    val currentScale = ratio.pow(ScaleEasing.transform(t))
+                    val introScale = 0.86f + 0.14f * introT
+                    val currentScale = introScale * ratio.pow(ScaleEasing.transform(t))
                     val currentCenter = lerp(startCenter, endCenter, MoveEasing.transform(t))
 
                     transformOrigin = TransformOrigin(0.5f, 0.5f)
@@ -154,7 +160,8 @@ fun SpotifySplashOverlay(
                     translationY = currentCenter.y - startSizePx / 2f
                     scaleX = currentScale
                     scaleY = currentScale
-                    alpha = if (target == null) 1f - smoothstep(0.60f, 1f, t) else 1f
+                    val flightAlpha = if (target == null) 1f - smoothstep(0.60f, 1f, t) else 1f
+                    alpha = introT * flightAlpha
 
                     if (blurCache.isNotEmpty()) {
                         val b = (BlurPeakPx * bell((t - 0.04f) / 0.76f)).roundToInt()

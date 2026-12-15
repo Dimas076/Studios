@@ -135,7 +135,7 @@ fun ReplaySummary.storyHeadline(context: Context, page: ReplayStoryPage): List<H
     ReplayStoryPage.INTRO -> runs(
         context.getString(R.string.replay_intro_start) to false,
         " " to false,
-        when (com.music.bitchord.ui.SpotifyModState.brandStyle.value) { com.music.bitchord.ui.BrandStyle.SPOTIFY -> "Wrapped"; com.music.bitchord.ui.BrandStyle.SOUNDCLOUD -> "Playback"; com.music.bitchord.ui.BrandStyle.APPLE_MUSIC -> "Replay" } to true,
+        when (com.music.bitchord.ui.SpotifyModState.brandStyle.value) { com.music.bitchord.ui.BrandStyle.STUDIOS -> "Recap"; com.music.bitchord.ui.BrandStyle.SPOTIFY -> "Wrapped"; com.music.bitchord.ui.BrandStyle.SOUNDCLOUD -> "Playback"; com.music.bitchord.ui.BrandStyle.APPLE_MUSIC -> "Replay" } to true,
         " " to false,
         context.getString(R.string.replay_intro_end) to false,
     )

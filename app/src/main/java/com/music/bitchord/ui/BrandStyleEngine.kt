@@ -83,6 +83,7 @@ object BrandStyleEngine {
     )
 
     private val BRAND_ALIASES = mapOf(
+        BrandStyle.STUDIOS to "com.music.bitchord.LauncherBrandStudios",
         BrandStyle.SPOTIFY to "com.music.bitchord.LauncherBrandSpotify",
         BrandStyle.SOUNDCLOUD to "com.music.bitchord.LauncherBrandSoundCloud",
         BrandStyle.APPLE_MUSIC to "com.music.bitchord.LauncherBrandAppleMusic",
@@ -94,7 +95,7 @@ object BrandStyleEngine {
         if (initialized) return
         initialized = true
         val sp = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val saved = sp.getString(KEY_STYLE, BrandStyle.SPOTIFY.id)
+        val saved = sp.getString(KEY_STYLE, BrandStyle.STUDIOS.id)
         SpotifyModState.brandStyle.value = BrandStyle.fromId(saved)
         SpotifyModState.uiStyleV2.value = sp.getBoolean(KEY_UI_STYLE_V2, false)
     }
@@ -161,11 +162,13 @@ fun BrandLogoMark(
     modifier: Modifier = Modifier,
 ) {
     val resId = when (style) {
+        BrandStyle.STUDIOS -> R.drawable.ic_brand_studios
         BrandStyle.SPOTIFY -> R.drawable.ic_brand_spotify
         BrandStyle.SOUNDCLOUD -> R.drawable.ic_brand_soundcloud
         BrandStyle.APPLE_MUSIC -> R.drawable.ic_brand_apple_music
     }
     val shape = when (style) {
+        BrandStyle.STUDIOS -> RoundedCornerShape(size * 0.24f)
         BrandStyle.SPOTIFY -> CircleShape
         BrandStyle.SOUNDCLOUD -> RoundedCornerShape(size * 0.24f)
         BrandStyle.APPLE_MUSIC -> RoundedCornerShape(size * 0.24f)
@@ -233,43 +236,50 @@ fun BrandStyleSelectorCard(
             }
         }
 
-        Row(
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            BrandStyle.entries.forEach { style ->
-                val selected = currentStyle == style
-                val sAccent = Color(style.accentHex)
-                val borderCol by animateColorAsState(
-                    targetValue = if (selected) sAccent else Color.White.copy(alpha = 0.08f),
-                    animationSpec = tween(200),
-                    label = "brandBorder",
-                )
-                val bgCol by animateColorAsState(
-                    targetValue = if (selected) sAccent.copy(alpha = 0.14f) else Color(0xFF1B1B21),
-                    animationSpec = tween(200),
-                    label = "brandBg",
-                )
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(bgCol)
-                        .border(if (selected) 1.5.dp else 1.dp, borderCol, RoundedCornerShape(16.dp))
-                        .clickable { BrandStyleEngine.applyBrandStyle(context, style) }
-                        .padding(vertical = 12.dp, horizontal = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(7.dp),
+            BrandStyle.entries.chunked(2).forEach { rowItems ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    BrandLogoMark(style = style, size = 38.dp)
-                    Text(
-                        text = style.displayName,
-                        fontSize = 12.5.sp,
-                        fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                        color = if (selected) Color.White else Color.White.copy(alpha = 0.78f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    rowItems.forEach { style ->
+                        val selected = currentStyle == style
+                        val sAccent = Color(style.accentHex)
+                        val borderCol by animateColorAsState(
+                            targetValue = if (selected) sAccent else Color.White.copy(alpha = 0.08f),
+                            animationSpec = tween(200),
+                            label = "brandBorder",
+                        )
+                        val bgCol by animateColorAsState(
+                            targetValue = if (selected) sAccent.copy(alpha = 0.14f) else Color(0xFF1B1B21),
+                            animationSpec = tween(200),
+                            label = "brandBg",
+                        )
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(bgCol)
+                                .border(if (selected) 1.5.dp else 1.dp, borderCol, RoundedCornerShape(16.dp))
+                                .clickable { BrandStyleEngine.applyBrandStyle(context, style) }
+                                .padding(vertical = 12.dp, horizontal = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            BrandLogoMark(style = style, size = 38.dp)
+                            Text(
+                                text = if (style == BrandStyle.STUDIOS) "${style.displayName} (Default)" else style.displayName,
+                                fontSize = 12.5.sp,
+                                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                color = if (selected) Color.White else Color.White.copy(alpha = 0.78f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                 }
             }
         }

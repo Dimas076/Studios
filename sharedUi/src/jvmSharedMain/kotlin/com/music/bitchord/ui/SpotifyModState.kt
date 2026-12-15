@@ -198,7 +198,7 @@ object SpotifyModState {
     val updatePopupEvents = MutableSharedFlow<UpdatePopupEvent>(extraBufferCapacity = 2)
     val listeningPillEvents = MutableSharedFlow<ListeningPillEvent>(extraBufferCapacity = 4)
     val pendingListeningPill = MutableStateFlow<ListeningPillEvent?>(null)
-    val brandStyle = MutableStateFlow(BrandStyle.SPOTIFY)
+    val brandStyle = MutableStateFlow(BrandStyle.STUDIOS)
     val uiStyleV2 = MutableStateFlow(false)
     val promoIgPillEvents = MutableSharedFlow<PromoIgPillEvent>(extraBufferCapacity = 4)
     val wiredJackPillEvents = MutableSharedFlow<WiredJackPillEvent>(extraBufferCapacity = 4)
