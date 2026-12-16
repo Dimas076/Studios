@@ -1,5 +1,3 @@
-@import "tailwindcss";
-
 :root {
       --bg: #050506;
       --bg-elevated: #0b0b0d;
@@ -1908,6 +1906,7 @@
     }
 
     .fusion-shockwave {
+      display: none;
       position: absolute;
       width: 76px;
       height: 76px;
@@ -1922,6 +1921,7 @@
     }
 
     .fusion-comic-flash {
+      display: none;
       position: absolute;
       width: 112px;
       height: 112px;
@@ -1936,6 +1936,7 @@
     }
 
     .fusion-graffiti-burst {
+      display: none;
       position: absolute;
       width: 320px;
       height: 210px;
@@ -3906,7 +3907,6 @@
       will-change: auto !important;
     }
 
-
     /* Inline Accordion-Split Interface Review (opens right beneath clicked item) */
     .dot-index-shell {
       display: block !important;
@@ -4051,6 +4051,25 @@
     }
 
 
+    .reel-grid {
+      grid-template-columns: minmax(0, 1fr) minmax(240px, 310px) !important;
+      max-width: 920px;
+      margin: 0 auto;
+      align-items: center;
+      gap: clamp(28px, 5vw, 64px);
+    }
+    @media (max-width: 860px) {
+      .reel-grid {
+        grid-template-columns: 1fr !important;
+        justify-items: center;
+        text-align: center;
+      }
+      .reel-left .media-btn-group {
+        justify-content: center;
+      }
+    }
+
+
     /* ─── VIEWPORT CULLING & OFF-SCREEN RENDER OPTIMIZATION ─────── */
     .cinema-section,
     .reel-section,
@@ -4077,7 +4096,7 @@
       content-visibility: hidden;
     }
 
-
+  
     /* =========================================================================
        V17 — TOP BAR BOTTOM BLACK-TO-TRANSPARENT FADE + SMOOTH GET APK MORPH
     ========================================================================= */
@@ -4257,6 +4276,7 @@
       100% { transform: scale(1); }
     }
 
+  
 
     /* Connected Thin Grid Squares: Moving Downward on Intro ONLY, Stationary on Main Page */
         @keyframes studiosGridDriftDown {
@@ -5939,6 +5959,9 @@ body.is-poster-page .mobile-drawer {
 }
 
 
+
+
+  
     /* =========================================================================
        BITCHORD FLOATING MINI-PLAYER PILL (UNDER 3-DOT MENU)
        Compact Vertical Pill (44x124) -> Smooth Lightweight Orb (40x40)
@@ -6209,8 +6232,6 @@ body.is-poster-page .mobile-drawer {
         top: 58px;
       }
     }
-
-
 
     /* Hide mini pill & pause ALL main-screen animations/effects while media player is open */
     body.bc-modal-open .bc-mini-pill {
@@ -6531,4 +6552,3 @@ body.is-poster-page .mobile-drawer {
       width: 34px;
       height: 34px;
     }
-
