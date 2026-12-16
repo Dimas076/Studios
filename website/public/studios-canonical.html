@@ -13,7 +13,7 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Bodoni+Moda:ital,wght@1,700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&family=Oswald:wght@600;700&family=Permanent+Marker&family=Playfair+Display:ital,wght@1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Rubik+Glitch&family=Syne:wght@700;800&family=Teko:wght@600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Bodoni+Moda:ital,wght@1,700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&family=Oswald:wght@600;700&family=Permanent+Marker&family=Playfair+Display:ital,wght@1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Rubik+Glitch&family=Sacramento&family=Syne:wght@700;800&family=Teko:wght@600;700&display=swap" rel="stylesheet" />
 
   <style>
     :root {
@@ -6871,23 +6871,210 @@ body.is-poster-page .mobile-drawer {
 
   
     /* =========================================================================
-       SAME-PAGE TOP STUDIOS FUSION STAGE (HELLO BOOT + SCROLL-SCRUBBED FUSION + CULLING)
+       SECTION 00A: AUTHENTIC APPLE MULTILINGUAL "hello" (EXACT SAME GRID BG AS STUDIOS)
+    ========================================================================= */
+    .apple-hello-section {
+      position: relative;
+      z-index: 5;
+      width: 100%;
+      height: 100svh;
+      min-height: 100svh;
+      background: #050506;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+      contain: layout paint style;
+    }
+
+    /* Exact same grid vignette seamlessly connecting into #introCurtain below */
+    .apple-hello-section .intro-grid-mesh::after {
+      background:
+        linear-gradient(180deg, rgba(5, 5, 6, 0.34) 0%, transparent 22%, transparent 78%, rgba(5, 5, 6, 0.45) 100%),
+        radial-gradient(ellipse 84% 76% at 50% 50%, transparent 18%, rgba(5, 5, 6, 0.56) 58%, #050506 94%) !important;
+    }
+
+    .apple-hello-stage {
+      position: relative;
+      z-index: 2;
+      width: min(920px, 92vw);
+      min-height: clamp(160px, 26vh, 260px);
+      display: grid;
+      place-items: center;
+      will-change: transform, opacity;
+    }
+
+    .apple-hello-svg-slot,
+    .apple-hello-word-slot {
+      grid-area: 1 / 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      will-change: transform, opacity;
+    }
+
+    .apple-hello-word-slot {
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    .apple-hello-draw-svg {
+      width: clamp(320px, 86vw, 720px);
+      height: auto;
+      overflow: visible;
+      filter: drop-shadow(0 0 24px rgba(255, 255, 255, 0.3));
+    }
+
+    .apple-hello-svg-text {
+      font-family: 'Sacramento', 'Instrument Serif', cursive;
+      font-size: 172px;
+      font-weight: 400;
+      letter-spacing: 0.01em;
+    }
+
+    .apple-hello-svg-text.is-long {
+      font-size: 146px;
+    }
+
+    .apple-hello-svg-text.is-non-latin {
+      font-family: 'Plus Jakarta Sans', 'Hiragino Sans', 'Apple SD Gothic Neo', 'Noto Sans', sans-serif;
+      font-size: 128px;
+      font-weight: 300;
+      letter-spacing: 0.025em;
+    }
+
+    .apple-hello-svg-text.is-non-latin.is-long {
+      font-size: 104px;
+    }
+
+    .apple-hello-svg-text.is-stroke {
+      fill: none;
+      stroke: #ffffff;
+      stroke-width: 3.4;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .apple-hello-svg-text.is-non-latin.is-stroke {
+      stroke-width: 2.6;
+    }
+
+    .apple-hello-svg-text.is-fill {
+      fill: #ffffff;
+      stroke: #ffffff;
+      stroke-width: 1.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .hello-scroll-cue {
+      position: absolute;
+      bottom: clamp(26px, 5vh, 48px);
+      left: 50%;
+      transform: translate3d(-50%, 0, 0);
+      z-index: 3;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.46);
+      animation: introScrollCueBob 2.2s ease-in-out infinite;
+      pointer-events: none;
+    }
+
+    /* Full stop & render cull of Apple Hello (including grid animation) when off-screen */
+    .apple-hello-section.is-hello-culled {
+      pointer-events: none !important;
+    }
+
+    .apple-hello-section.is-hello-culled > * {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+
+    .apple-hello-section.is-hello-culled,
+    .apple-hello-section.is-hello-culled *,
+    .apple-hello-section.is-hello-culled *::before,
+    .apple-hello-section.is-hello-culled *::after {
+      animation-play-state: paused !important;
+    }
+
+    /* =========================================================================
+       SCROLL-DRIVEN REVEAL FOR TOP CHROME (LOGO, NAV, TRY POSTER, 3-DOT & MINI-PLAYER)
+       Hidden throughout Hello & STUDIOS -> glides in smoothly -> 100% full at Get Started
+    ========================================================================= */
+    :root {
+      --chrome-reveal: 0;
+    }
+
+    .site-nav {
+      opacity: var(--chrome-reveal, 0);
+      pointer-events: none;
+      transition: background 0.25s ease;
+    }
+
+    .site-nav .nav-inner {
+      transform: translate3d(0, calc((1 - var(--chrome-reveal, 0)) * -18px), 0) scale(calc(0.96 + var(--chrome-reveal, 0) * 0.04));
+      will-change: transform;
+    }
+
+    body.is-chrome-interactive .site-nav {
+      pointer-events: auto;
+    }
+
+    body:not(.is-chrome-revealed) .bc-mini-pill {
+      opacity: var(--chrome-reveal, 0) !important;
+      pointer-events: none !important;
+      transform: translate3d(-50%, calc((1 - var(--chrome-reveal, 0)) * -16px), 0) scale(calc(0.86 + var(--chrome-reveal, 0) * 0.14)) !important;
+    }
+
+    body.is-chrome-interactive:not(.bc-modal-open):not(.poster-studio-open):not(.flip-modal-open) .bc-mini-pill {
+      pointer-events: auto !important;
+    }
+
+    body.bc-modal-open .bc-mini-pill,
+    body.poster-studio-open .bc-mini-pill,
+    body.flip-modal-open .bc-mini-pill {
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+
+    /* =========================================================================
+       SECTION 00B: STUDIOS MULTI-LAYER SCROLL-RUNWAY (KINETIC CHARS + GEO BG + BOUNCY FUSION)
     ========================================================================= */
     .intro-curtain.intro-fusion-section {
       position: relative !important;
       inset: auto !important;
       z-index: 4 !important;
       width: 100% !important;
-      height: 100svh !important;
-      min-height: 100svh !important;
-      background: linear-gradient(180deg, #050506 0%, #050506 76%, #070709 100%) !important;
-      display: flex !important;
-      flex-direction: column !important;
-      align-items: center !important;
-      justify-content: flex-end !important;
-      padding: 0 20px clamp(13vh, 17vh, 21vh) !important;
-      overflow: hidden !important;
+      height: 240svh !important;
+      min-height: 240svh !important;
+      background: linear-gradient(180deg, #050506 0%, #050506 84%, #070709 100%) !important;
+      display: block !important;
+      padding: 0 !important;
+      overflow: visible !important;
       pointer-events: auto !important;
+      contain: layout style;
+    }
+
+    .intro-sticky-viewport {
+      position: sticky;
+      top: 0;
+      width: 100%;
+      height: 100svh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding: 0 20px clamp(13vh, 17vh, 21vh);
       contain: layout paint style;
     }
 
@@ -6897,92 +7084,189 @@ body.is-poster-page .mobile-drawer {
         radial-gradient(ellipse 84% 76% at 50% 54%, transparent 18%, rgba(5, 5, 6, 0.56) 58%, #070709 94%) !important;
     }
 
-    .intro-curtain.intro-fusion-section .intro-stage {
-      position: relative;
-      width: min(760px, 92vw);
-      min-height: auto !important;
-      display: grid !important;
-      place-items: center !important;
-      z-index: 2;
+    /* Scroll-Following Geometric Background Elements (Rounded Boxes, Pills & Thin Lines) */
+    .intro-geo-float-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      overflow: hidden;
     }
 
-    /* Centered iOS "hello" cursive greeting inside top section */
-    .intro-curtain.intro-fusion-section .ios-hello-wrap {
-      grid-area: 1 / 1;
-      position: fixed;
-      inset: 0;
-      z-index: 20;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      pointer-events: none;
+    .geo-rounded-box,
+    .geo-rounded-pill,
+    .geo-line {
+      position: absolute;
       will-change: transform, opacity;
     }
 
-    .intro-curtain.intro-fusion-section .ios-hello-wrap.is-hello-done {
-      display: none !important;
+    .geo-rounded-box {
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      border-radius: 24px;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.03), transparent 72%);
+    }
+
+    .geo-rounded-box.box-1 { width: clamp(92px, 14vw, 190px); height: clamp(92px, 14vw, 190px); left: 6%; top: 18%; }
+    .geo-rounded-box.box-2 { width: clamp(110px, 16vw, 230px); height: clamp(78px, 11vw, 150px); right: 7%; top: 22%; border-radius: 28px; }
+    .geo-rounded-box.box-3 { width: clamp(82px, 12vw, 160px); height: clamp(82px, 12vw, 160px); left: 12%; bottom: 18%; border-radius: 20px; }
+
+    .geo-rounded-pill {
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .geo-rounded-pill.pill-1 { width: clamp(110px, 16vw, 220px); height: clamp(32px, 4vw, 48px); right: 11%; bottom: 24%; }
+    .geo-rounded-pill.pill-2 { width: clamp(72px, 10vw, 140px); height: clamp(24px, 3vw, 36px); left: 24%; top: 14%; }
+
+    .geo-line {
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent);
+    }
+
+    .geo-line.line-h-1 { width: clamp(120px, 24vw, 320px); height: 1px; left: 4%; top: 48%; }
+    .geo-line.line-h-2 { width: clamp(110px, 22vw, 290px); height: 1px; right: 4%; top: 64%; }
+    .geo-line.line-v-1 { width: 1px; height: clamp(110px, 22vh, 240px); left: 19%; top: 26%; background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.2), transparent); }
+    .geo-line.line-v-2 { width: 1px; height: clamp(120px, 24vh, 260px); right: 18%; top: 20%; background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.2), transparent); }
+
+    /* Depth Layer 2: Soft monochrome orbital bokeh */
+    .intro-depth-rings {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .intro-depth-orb {
+      position: absolute;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.045) 0%, transparent 70%);
+      will-change: transform, opacity;
+    }
+
+    .intro-depth-orb.orb-a { width: clamp(180px, 26vw, 340px); height: clamp(180px, 26vw, 340px); left: 8%; top: 16%; }
+    .intro-depth-orb.orb-b { width: clamp(220px, 30vw, 420px); height: clamp(220px, 30vw, 420px); right: 6%; bottom: 14%; }
+    .intro-depth-orb.orb-c { width: clamp(110px, 14vw, 190px); height: clamp(110px, 14vw, 190px); right: 22%; top: 22%; }
+
+    /* Depth Layer 5: Foreground fast-gliding monochrome streaks & telemetry */
+    .intro-fg-parallax {
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      pointer-events: none;
+      overflow: hidden;
+      will-change: transform, opacity;
+    }
+
+    .intro-fg-streak {
+      position: absolute;
+      width: 1px;
+      height: clamp(88px, 16vh, 160px);
+      background: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.28) 50%, transparent 100%);
+    }
+
+    .intro-fg-streak.streak-l { left: clamp(18px, 5vw, 68px); top: 28%; }
+    .intro-fg-streak.streak-r { right: clamp(18px, 5vw, 68px); top: 44%; }
+
+    .intro-fg-tag {
+      position: absolute;
+      font-family: var(--font-mono);
+      font-size: 0.62rem;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.26);
+    }
+
+    .intro-fg-tag.tag-l { left: clamp(18px, 4.5vw, 56px); bottom: 26px; }
+    .intro-fg-tag.tag-r { right: clamp(18px, 4.5vw, 56px); bottom: 26px; }
+
+    .intro-curtain.intro-fusion-section .intro-stage {
+      position: relative;
+      width: min(960px, 94vw);
+      min-height: auto !important;
+      display: grid !important;
+      place-items: center !important;
+      z-index: 3;
     }
 
     .intro-curtain.intro-fusion-section .intro-brand-wrap {
       grid-area: 1 / 1;
-      opacity: 0;
-      visibility: hidden;
+      opacity: 1 !important;
+      visibility: visible !important;
       will-change: transform, opacity;
     }
 
-    .intro-curtain.intro-fusion-section .intro-brand-wrap.is-brand-ready {
-      opacity: 1;
-      visibility: visible;
+    /* Enlarged Fusion Logos & Stage (Mobile baseline) */
+    .intro-curtain.intro-fusion-section .intro-fusion-stage {
+      width: min(320px, 86vw) !important;
+      height: 124px !important;
+      margin-bottom: 18px !important;
     }
 
-    /* Keep explosion elements mounted for smooth bidirectional GSAP scroll scrubbing */
+    .intro-curtain.intro-fusion-section .fusion-logo-piece {
+      width: 78px !important;
+      height: 78px !important;
+    }
+
+    .intro-curtain.intro-fusion-section .fusion-logo-piece.is-right {
+      width: 88px !important;
+      height: 88px !important;
+    }
+
+    .intro-curtain.intro-fusion-section .intro-brand-logo {
+      width: 108px !important;
+      height: 108px !important;
+    }
+
+    /* Kinetic letter-by-letter STUDIOS word */
+    .intro-curtain.intro-fusion-section .intro-studios-word {
+      display: inline-flex !important;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(3.35rem, 9.6vw, 7.6rem) !important;
+      letter-spacing: 0.08em !important;
+    }
+
+    .intro-curtain.intro-fusion-section .intro-studios-word .s-char {
+      display: inline-block;
+      will-change: transform, opacity;
+    }
+
+    /* Wide, Expressive Graffiti Shatter Explosion */
     .intro-curtain.intro-fusion-section .fusion-shockwave {
       display: block !important;
-      width: 68px !important;
-      height: 68px !important;
+      width: 96px !important;
+      height: 96px !important;
     }
 
     .intro-curtain.intro-fusion-section .fusion-comic-flash {
       display: block !important;
-      width: 92px !important;
-      height: 92px !important;
+      width: 136px !important;
+      height: 136px !important;
     }
 
     .intro-curtain.intro-fusion-section .fusion-graffiti-burst {
       display: block !important;
-      width: 196px !important;
-      height: 196px !important;
+      width: min(440px, 94vw) !important;
+      height: auto !important;
       left: 50% !important;
       top: 50% !important;
       transform: translate(-50%, -50%) !important;
       overflow: visible !important;
     }
 
-    .intro-scroll-cue {
-      margin-top: 24px;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-family: var(--font-mono);
-      font-size: 0.68rem;
-      letter-spacing: 0.22em;
-      text-transform: uppercase;
-      color: rgba(255, 255, 255, 0.44);
-      animation: introScrollCueBob 2.2s ease-in-out infinite;
-      will-change: transform, opacity;
-    }
-
     @keyframes introScrollCueBob {
-      0%, 100% { transform: translate3d(0, 0, 0); opacity: 0.44; }
-      50% { transform: translate3d(0, 5px, 0); opacity: 0.78; }
+      0%, 100% { transform: translate3d(-50%, 0, 0); opacity: 0.44; }
+      50% { transform: translate3d(-50%, 6px, 0); opacity: 0.84; }
     }
 
-    /* Full shutdown of ALL Studios Fusion effects & layers once scrolled to Get Started (#heroActions) */
+    /* Full shutdown of ALL Studios Fusion elements, geometric BG & effects once scrolled to Get Started (#heroActions) */
     .intro-curtain.intro-fusion-section.is-fusion-culled {
       pointer-events: none !important;
     }
 
-    .intro-curtain.intro-fusion-section.is-fusion-culled > * {
+    .intro-curtain.intro-fusion-section.is-fusion-culled .intro-sticky-viewport > * {
       opacity: 0 !important;
       visibility: hidden !important;
       pointer-events: none !important;
@@ -6995,16 +7279,146 @@ body.is-poster-page .mobile-drawer {
       animation-play-state: paused !important;
     }
 
-    @media (prefers-reduced-motion: reduce) {
+    /* =========================================================================
+       DESKTOP-ONLY SCALING & GAP TIGHTENING (>= 1024px) — ZERO IMPACT ON MOBILE (< 1024px)
+    ========================================================================= */
+    @media (min-width: 1024px) {
+      /* Scale Hello & STUDIOS Fusion proportionally to large desktop screens */
+      .apple-hello-section .ios-hello-svg {
+        width: clamp(380px, 38vw, 640px) !important;
+      }
+
+      .apple-hello-draw-svg {
+        width: clamp(540px, 56vw, 880px) !important;
+      }
+
       .intro-curtain.intro-fusion-section {
-        display: flex !important;
+        height: 260svh !important;
+        min-height: 260svh !important;
       }
-      .intro-curtain.intro-fusion-section .ios-hello-wrap {
-        display: none !important;
+
+      .intro-curtain.intro-fusion-section .intro-stage {
+        width: min(1240px, 92vw) !important;
       }
-      .intro-curtain.intro-fusion-section .intro-brand-wrap {
+
+      .intro-curtain.intro-fusion-section .intro-fusion-stage {
+        width: min(460px, 44vw) !important;
+        height: clamp(148px, 16vh, 192px) !important;
+        margin-bottom: 24px !important;
+      }
+
+      .intro-curtain.intro-fusion-section .fusion-logo-piece {
+        width: clamp(94px, 7.6vw, 124px) !important;
+        height: clamp(94px, 7.6vw, 124px) !important;
+      }
+
+      .intro-curtain.intro-fusion-section .fusion-logo-piece.is-right {
+        width: clamp(106px, 8.6vw, 138px) !important;
+        height: clamp(106px, 8.6vw, 138px) !important;
+      }
+
+      .intro-curtain.intro-fusion-section .intro-brand-logo {
+        width: clamp(132px, 10.4vw, 168px) !important;
+        height: clamp(132px, 10.4vw, 168px) !important;
+      }
+
+      .intro-curtain.intro-fusion-section .intro-studios-word {
+        font-size: clamp(5.2rem, 9.4vw, 9.8rem) !important;
+      }
+
+      .intro-curtain.intro-fusion-section .intro-made-by {
+        font-size: clamp(0.92rem, 1.08vw, 1.16rem) !important;
+        margin-top: 22px !important;
+      }
+
+      .intro-curtain.intro-fusion-section .fusion-shockwave {
+        width: clamp(120px, 10vw, 152px) !important;
+        height: clamp(120px, 10vw, 152px) !important;
+      }
+
+      .intro-curtain.intro-fusion-section .fusion-comic-flash {
+        width: clamp(164px, 13vw, 210px) !important;
+        height: clamp(164px, 13vw, 210px) !important;
+      }
+
+      .intro-curtain.intro-fusion-section .fusion-graffiti-burst {
+        width: min(640px, 66vw) !important;
+      }
+
+      /* Tighter, balanced desktop section spacing (no excess vertical voids) */
+      .hero-section,
+      .hero {
+        min-height: auto !important;
+        padding-top: clamp(92px, 8.5vh, 118px) !important;
+        padding-bottom: clamp(44px, 5vh, 66px) !important;
+      }
+
+      .hero-grid {
+        gap: clamp(28px, 3.6vw, 56px) !important;
+        align-items: center !important;
+      }
+
+      .hero-stage {
+        min-height: 430px !important;
+      }
+
+      .hero-tagline {
+        max-width: 560px !important;
+        margin-bottom: 26px !important;
+      }
+
+      .gallery-section,
+      .statement-section,
+      .cinema-section,
+      .reel-section,
+      .engine-section,
+      .download-section {
+        padding-top: clamp(40px, 4.2vw, 62px) !important;
+        padding-bottom: clamp(40px, 4.2vw, 62px) !important;
+      }
+
+      .experience-inner {
+        min-height: auto !important;
+        padding: clamp(44px, 4.8vh, 68px) 0 !important;
+      }
+
+      .featured-trio {
+        margin-top: 24px !important;
+      }
+
+      .gallery-header,
+      .cinema-header,
+      .engine-header {
+        margin-bottom: 22px !important;
+      }
+
+      .statement-wrap {
+        gap: clamp(24px, 3vw, 44px) !important;
+      }
+
+      .download-card {
+        padding: clamp(36px, 3.8vw, 56px) clamp(40px, 4.5vw, 68px) !important;
+      }
+
+      .site-footer,
+      footer {
+        padding-top: 40px !important;
+        padding-bottom: 40px !important;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      :root {
+        --chrome-reveal: 1;
+      }
+      .site-nav,
+      .bc-mini-pill {
         opacity: 1 !important;
-        visibility: visible !important;
+        pointer-events: auto !important;
+      }
+      .intro-curtain.intro-fusion-section {
+        height: 100svh !important;
+        min-height: 100svh !important;
       }
       .intro-curtain.intro-fusion-section .fusion-logo-piece {
         opacity: 0 !important;
@@ -7013,9 +7427,48 @@ body.is-poster-page .mobile-drawer {
         opacity: 1 !important;
         visibility: visible !important;
       }
-      .intro-scroll-cue {
+      .hello-scroll-cue {
         animation: none !important;
       }
+    }
+
+
+    /* =========================================================================
+       REMOVE BROWSER BLUE TAP HIGHLIGHT & FOCUS BOX ON ALL CLICKABLE UI
+    ========================================================================= */
+    *,
+    *::before,
+    *::after {
+      -webkit-tap-highlight-color: transparent !important;
+    }
+
+    button,
+    a,
+    input,
+    select,
+    textarea,
+    summary,
+    [role="button"],
+    [tabindex],
+    .nav-menu-btn,
+    .nav-cta,
+    .bc-mini-pill,
+    .ps-sheet-seg-btn,
+    .ps-sheet-cta,
+    .ps-sheet-chip {
+      -webkit-tap-highlight-color: transparent !important;
+      outline: none !important;
+    }
+
+    button:focus,
+    a:focus,
+    input:focus,
+    select:focus,
+    textarea:focus,
+    summary:focus,
+    [role="button"]:focus,
+    [tabindex]:focus {
+      outline: none !important;
     }
 
 </style>
@@ -7319,45 +7772,33 @@ body.is-poster-page .mobile-drawer {
   </div>
 
   <main id="top">
-    <!-- SECTION 00: STUDIOS SCROLL-DRIVEN LOGO FUSION (TOP OF SAME PAGE) -->
-    <section class="intro-curtain intro-fusion-section" id="introCurtain" aria-label="Welcome to STUDIOS">
-      <div class="intro-grid-mesh" aria-hidden="true"></div>
-      <div class="intro-ambient-glow" aria-hidden="true"></div>
+    <!-- SECTION 00A: AUTHENTIC APPLE MULTILINGUAL "hello" (CLEAN PARALLAX BG + LARGE STROKE-DRAW + 15S IDLE AUTO-SCROLL) -->
+    <section class="apple-hello-section" id="appleHelloSection" aria-label="Welcome Hello">
+      <!-- Same downward-moving thin grid & soft ambient glow as STUDIOS, kept clean & minimal -->
+      <div class="intro-grid-mesh" id="helloGridLayer" aria-hidden="true"></div>
+      <div class="intro-ambient-glow" id="appleHelloGlow" aria-hidden="true"></div>
 
-      <!-- Subtle kinetic background typography (scrubbed by scroll) -->
-      <div class="intro-bg-kinetic" aria-hidden="true">
-        <div class="intro-bg-row" id="introBgRow1">
-          <span>STUDIOS</span><span>LIQUID GLASS</span><span>PURE SOUND</span><span>MONOCHROME</span><span>STUDIOS</span><span>LIQUID GLASS</span>
-        </div>
-        <div class="intro-bg-row is-outline" id="introBgRow2">
-          <span>AUDIOPHILE</span><span>RUST DSP</span><span>MEDIA3 FLOAT</span><span>HYPER ISLAND</span><span>AUDIOPHILE</span><span>RUST DSP</span>
-        </div>
-        <div class="intro-bg-row" id="introBgRow3">
-          <span>LISTEN TOGETHER</span><span>LIVE CHORDS</span><span>SPATIAL 8D</span><span>BIT-PERFECT</span><span>LISTEN TOGETHER</span><span>LIVE CHORDS</span>
-        </div>
+      <!-- Minimal Scroll-Parallax Geometric Accents (just 2 clean elements: 1 rounded frame + 1 thin line) -->
+      <div class="intro-geo-float-layer" id="helloGeoFloatLayer" aria-hidden="true">
+        <div class="geo-rounded-box box-1"></div>
+        <div class="geo-line line-h-2"></div>
       </div>
 
-      <!-- Minimalist monochrome geometric vector accents -->
-      <svg class="intro-bg-vectors" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice" fill="none" aria-hidden="true">
-        <g class="intro-vector-ring">
-          <circle cx="600" cy="350" r="245" stroke="#ffffff" stroke-width="0.8" stroke-dasharray="6 12" opacity="0.55"/>
-          <circle cx="600" cy="350" r="320" stroke="#ffffff" stroke-width="0.6" stroke-dasharray="2 18" opacity="0.35"/>
-        </g>
-        <line x1="60" y1="60" x2="96" y2="60" stroke="#ffffff" stroke-width="1.2" opacity="0.6"/>
-        <line x1="60" y1="60" x2="60" y2="96" stroke="#ffffff" stroke-width="1.2" opacity="0.6"/>
-        <line x1="1140" y1="60" x2="1104" y2="60" stroke="#ffffff" stroke-width="1.2" opacity="0.6"/>
-        <line x1="1140" y1="60" x2="1140" y2="96" stroke="#ffffff" stroke-width="1.2" opacity="0.6"/>
-        <line x1="60" y1="640" x2="96" y2="640" stroke="#ffffff" stroke-width="1.2" opacity="0.6"/>
-        <line x1="60" y1="640" x2="60" y2="604" stroke="#ffffff" stroke-width="1.2" opacity="0.6"/>
-        <line x1="1140" y1="640" x2="1104" y2="640" stroke="#ffffff" stroke-width="1.2" opacity="0.6"/>
-        <line x1="1140" y1="640" x2="1140" y2="604" stroke="#ffffff" stroke-width="1.2" opacity="0.6"/>
-        <path d="M 140 595 Q 370 565, 600 595 T 1060 595" stroke="#ffffff" stroke-width="0.9" opacity="0.35"/>
-      </svg>
+      <!-- Single Soft Orbital Depth Bokeh -->
+      <div class="intro-depth-rings" id="helloDepthRings" aria-hidden="true">
+        <span class="intro-depth-orb orb-a"></span>
+      </div>
 
-      <div class="intro-stage">
-        <!-- Phase 0: Apple iOS Cursive "hello" Boot Greeting (plays once on initial load, then reveals STUDIOS + unmerged logos) -->
-        <div class="ios-hello-wrap" id="iosHelloWrap" aria-label="hello">
-          <svg class="ios-hello-svg" viewBox="0 0 560 190" aria-hidden="true">
+      <!-- Subtle Foreground Parallax Streaks -->
+      <div class="intro-fg-parallax" id="helloFgParallax" aria-hidden="true">
+        <span class="intro-fg-streak streak-l"></span>
+        <span class="intro-fg-streak streak-r"></span>
+      </div>
+
+      <div class="apple-hello-stage" id="appleHelloStage">
+        <!-- Iconic Apple iOS Cursive Single-Stroke SVG "hello" -->
+        <div class="apple-hello-svg-slot" id="appleHelloSvgSlot">
+          <svg class="ios-hello-svg" viewBox="0 0 560 190" aria-label="hello">
             <path class="ios-hello-path" id="iosHelloPath"
               d="M 38 134 C 60 116, 98 60, 102 30 C 104 14, 88 12, 82 30 C 72 58, 64 108, 60 144
                  C 65 112, 86 82, 106 82 C 122 82, 120 104, 114 126 C 110 140, 122 146, 138 134
@@ -7371,110 +7812,193 @@ body.is-poster-page .mobile-drawer {
           </svg>
         </div>
 
-        <!-- STUDIOS + Unmerged Logos (start slightly below center -> fuse & burst as scroll lifts them to center-slightly-up) -->
-        <div class="intro-brand-wrap" id="introBrandWrap">
-          <div class="intro-fusion-stage" id="introFusionStage">
-            <div class="fusion-logo-piece is-left" id="fusionLogoSpotify" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="#FFFFFF" xmlns="http://www.w3.org/2000/svg">
-                <path d="M12 2C6.477 2 2 6.477 2 12s4.477 10 10 10 10-4.477 10-10S17.523 2 12 2zm4.586 14.424c-.18.294-.564.386-.857.207-2.347-1.434-5.302-1.758-8.782-.963-.335.076-.668-.133-.744-.468-.076-.335.133-.668.468-.744 3.809-.87 7.077-.495 9.708 1.112.293.179.386.563.207.856zm1.224-2.724c-.226.367-.706.483-1.073.257-2.687-1.651-6.783-2.13-9.963-1.165-.412.125-.848-.108-.973-.52-.125-.412.108-.848.52-.973 3.633-1.102 8.146-.568 11.232 1.328.367.226.483.706.257 1.073zm.105-2.835C14.692 8.951 9.376 8.775 6.3 9.708c-.494.15-1.016-.129-1.166-.623-.15-.494.129-1.016.623-1.166 3.531-1.071 9.402-.865 13.113 1.338.444.264.59.838.326 1.282-.264.444-.837.59-1.281.326z"/>
+        <!-- Enlarged Calligraphic Pen Stroke-Draw SVG for ALL other Apple languages -->
+        <div class="apple-hello-word-slot" id="appleHelloWordSlot" aria-live="polite">
+          <svg class="apple-hello-draw-svg" id="appleHelloDrawSvg" viewBox="0 0 640 200" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+            <defs>
+              <clipPath id="helloPenSweepClip">
+                <rect id="helloPenSweepRect" x="0" y="0" width="0" height="200"></rect>
+              </clipPath>
+            </defs>
+            <text id="helloStrokeText" class="apple-hello-svg-text is-stroke" x="320" y="138" text-anchor="middle">hola</text>
+            <text id="helloFillText" class="apple-hello-svg-text is-fill" x="320" y="138" text-anchor="middle" clip-path="url(#helloPenSweepClip)">hola</text>
+          </svg>
+        </div>
+      </div>
+
+      <div class="hello-scroll-cue" id="helloScrollCue" aria-hidden="true">
+        <span>Scroll to explore</span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+      </div>
+    </section>
+
+    <!-- SECTION 00B: STUDIOS MULTI-LAYER SCROLL-RUNWAY LOGO FUSION (KINETIC ASSEMBLY + BOUNCY COLLISION + GEO BG) -->
+    <section class="intro-curtain intro-fusion-section" id="introCurtain" aria-label="Welcome to STUDIOS">
+      <div class="intro-sticky-viewport" id="introStickyViewport">
+        <!-- Depth Layer 1 (Far): Downward moving thin grid + ambient bloom -->
+        <div class="intro-grid-mesh" id="introGridLayer" aria-hidden="true"></div>
+        <div class="intro-ambient-glow" id="introAmbientGlow" aria-hidden="true"></div>
+
+        <!-- Depth Layer 1.5 (Scroll-Following Geometric Lines & Rounded Boxes — culled at Get Started) -->
+        <div class="intro-geo-float-layer" id="introGeoFloatLayer" aria-hidden="true">
+          <div class="geo-rounded-box box-1"></div>
+          <div class="geo-rounded-box box-2"></div>
+          <div class="geo-rounded-box box-3"></div>
+          <div class="geo-rounded-pill pill-1"></div>
+          <div class="geo-rounded-pill pill-2"></div>
+          <div class="geo-line line-h-1"></div>
+          <div class="geo-line line-h-2"></div>
+          <div class="geo-line line-v-1"></div>
+          <div class="geo-line line-v-2"></div>
+        </div>
+
+        <!-- Depth Layer 2 (Mid-Far): Multi-row kinetic typography + monochrome orbital depth bokeh -->
+        <div class="intro-bg-kinetic" aria-hidden="true">
+          <div class="intro-bg-row" id="introBgRow1">
+            <span>STUDIOS</span><span>LIQUID GLASS</span><span>PURE SOUND</span><span>MONOCHROME</span><span>STUDIOS</span><span>LIQUID GLASS</span>
+          </div>
+          <div class="intro-bg-row is-outline" id="introBgRow2">
+            <span>AUDIOPHILE</span><span>RUST DSP</span><span>MEDIA3 FLOAT</span><span>HYPER ISLAND</span><span>AUDIOPHILE</span><span>RUST DSP</span>
+          </div>
+          <div class="intro-bg-row" id="introBgRow3">
+            <span>LISTEN TOGETHER</span><span>LIVE CHORDS</span><span>SPATIAL 8D</span><span>BIT-PERFECT</span><span>LISTEN TOGETHER</span><span>LIVE CHORDS</span>
+          </div>
+        </div>
+
+        <div class="intro-depth-rings" id="introDepthRings" aria-hidden="true">
+          <span class="intro-depth-orb orb-a"></span>
+          <span class="intro-depth-orb orb-b"></span>
+          <span class="intro-depth-orb orb-c"></span>
+        </div>
+
+        <!-- Depth Layer 3 (Mid): Geometric HUD rings & corner reticles -->
+        <svg class="intro-bg-vectors" id="introBgVectors" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice" fill="none" aria-hidden="true">
+          <g class="intro-vector-ring" id="introVectorRing">
+            <circle cx="600" cy="350" r="245" stroke="#ffffff" stroke-width="0.9" stroke-dasharray="6 12" opacity="0.58"/>
+            <circle cx="600" cy="350" r="335" stroke="#ffffff" stroke-width="0.7" stroke-dasharray="2 18" opacity="0.38"/>
+            <circle cx="600" cy="350" r="420" stroke="#ffffff" stroke-width="0.5" stroke-dasharray="10 24" opacity="0.22"/>
+          </g>
+          <line x1="60" y1="60" x2="96" y2="60" stroke="#ffffff" stroke-width="1.2" opacity="0.6"/>
+          <line x1="60" y1="60" x2="60" y2="96" stroke="#ffffff" stroke-width="1.2" opacity="0.6"/>
+          <line x1="1140" y1="60" x2="1104" y2="60" stroke="#ffffff" stroke-width="1.2" opacity="0.6"/>
+          <line x1="1140" y1="60" x2="1140" y2="96" stroke="#ffffff" stroke-width="1.2" opacity="0.6"/>
+          <line x1="60" y1="640" x2="96" y2="640" stroke="#ffffff" stroke-width="1.2" opacity="0.6"/>
+          <line x1="60" y1="640" x2="60" y2="604" stroke="#ffffff" stroke-width="1.2" opacity="0.6"/>
+          <line x1="1140" y1="640" x2="1104" y2="640" stroke="#ffffff" stroke-width="1.2" opacity="0.6"/>
+          <line x1="1140" y1="640" x2="1140" y2="604" stroke="#ffffff" stroke-width="1.2" opacity="0.6"/>
+          <path d="M 140 595 Q 370 565, 600 595 T 1060 595" stroke="#ffffff" stroke-width="0.9" opacity="0.35"/>
+        </svg>
+
+        <!-- Depth Layer 4 (Focal Subject): Kinetic-Assembling STUDIOS + Edge-In Logos + Wide Graffiti Shatter Burst -->
+        <div class="intro-stage">
+          <div class="intro-brand-wrap is-brand-ready" id="introBrandWrap">
+            <div class="intro-fusion-stage" id="introFusionStage">
+              <div class="fusion-logo-piece is-left" id="fusionLogoSpotify" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="#FFFFFF" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M12 2C6.477 2 2 6.477 2 12s4.477 10 10 10 10-4.477 10-10S17.523 2 12 2zm4.586 14.424c-.18.294-.564.386-.857.207-2.347-1.434-5.302-1.758-8.782-.963-.335.076-.668-.133-.744-.468-.076-.335.133-.668.468-.744 3.809-.87 7.077-.495 9.708 1.112.293.179.386.563.207.856zm1.224-2.724c-.226.367-.706.483-1.073.257-2.687-1.651-6.783-2.13-9.963-1.165-.412.125-.848-.108-.973-.52-.125-.412.108-.848.52-.973 3.633-1.102 8.146-.568 11.232 1.328.367.226.483.706.257 1.073zm.105-2.835C14.692 8.951 9.376 8.775 6.3 9.708c-.494.15-1.016-.129-1.166-.623-.15-.494.129-1.016.623-1.166 3.531-1.071 9.402-.865 13.113 1.338.444.264.59.838.326 1.282-.264.444-.837.59-1.281.326z"/>
+                </svg>
+              </div>
+              <div class="fusion-logo-piece is-right" id="fusionLogoStudios" aria-hidden="true">
+                <img src="/assets/studios_solo_logo.png" alt="" decoding="async" />
+              </div>
+              <div class="fusion-shockwave" id="fusionShockwave" aria-hidden="true"></div>
+              <!-- Bold cel-shaded comic impact star core -->
+              <svg class="fusion-comic-flash" id="fusionComicFlash" viewBox="0 0 120 120" fill="none" aria-hidden="true">
+                <polygon points="60,4 70,38 106,18 82,50 116,60 82,70 104,102 70,82 60,116 50,82 16,102 38,70 4,60 38,50 14,18 50,38" fill="#FFFFFF" stroke="#070709" stroke-width="3.5" stroke-linejoin="round"/>
               </svg>
-            </div>
-            <div class="fusion-logo-piece is-right" id="fusionLogoStudios" aria-hidden="true">
-              <img src="/assets/studios_solo_logo.png" alt="" decoding="async" />
-            </div>
-            <div class="fusion-shockwave" id="fusionShockwave" aria-hidden="true"></div>
-            <!-- Tight cel-shaded comic impact star core right at collision center -->
-            <svg class="fusion-comic-flash" id="fusionComicFlash" viewBox="0 0 120 120" fill="none" aria-hidden="true">
-              <polygon points="60,8 69,40 100,22 80,50 112,60 80,70 100,98 69,80 60,112 51,80 20,98 40,70 8,60 40,50 20,22 51,40" fill="#FFFFFF" stroke="#070709" stroke-width="3.5" stroke-linejoin="round"/>
-            </svg>
-            <!-- Concentrated Collision-Core Shatter Burst (tight ±24..64px radius right at impact point) -->
-            <svg class="fusion-graffiti-burst" id="fusionGraffitiBurst" viewBox="0 0 220 220" fill="none" aria-hidden="true">
-              <!-- Wave 1: 6 Tight Black-Outlined White Street-Art Lightning Bolts -->
-              <g class="nfs-shard" data-dx="-42" data-dy="-34" data-rot="-22" data-delay="0">
-                <path d="M100 100 L82 84 L90 94 L68 82" stroke="#050506" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M100 100 L82 84 L90 94 L68 82" stroke="#FFFFFF" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"/>
-              </g>
-              <g class="nfs-shard" data-dx="44" data-dy="-32" data-rot="22" data-delay="0">
-                <path d="M120 100 L138 84 L130 94 L152 82" stroke="#050506" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M120 100 L138 84 L130 94 L152 82" stroke="#FFFFFF" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"/>
-              </g>
-              <g class="nfs-shard" data-dx="-40" data-dy="36" data-rot="-20" data-delay="0.008">
-                <path d="M100 120 L80 136 L90 126 L68 140" stroke="#050506" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M100 120 L80 136 L90 126 L68 140" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-              </g>
-              <g class="nfs-shard" data-dx="42" data-dy="34" data-rot="20" data-delay="0.008">
-                <path d="M120 120 L140 136 L130 126 L152 140" stroke="#050506" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M120 120 L140 136 L130 126 L152 140" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-              </g>
-              <g class="nfs-shard" data-dx="-8" data-dy="-48" data-rot="-12" data-delay="0.012">
-                <path d="M108 94 L102 74 L112 82 L106 60" stroke="#050506" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M108 94 L102 74 L112 82 L106 60" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-              </g>
-              <g class="nfs-shard" data-dx="8" data-dy="48" data-rot="14" data-delay="0.012">
-                <path d="M112 126 L118 146 L108 138 L114 160" stroke="#050506" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M112 126 L118 146 L108 138 L114 160" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-              </g>
+              <!-- Wide & Broad Cel-Shaded Street-Art Graffiti Shatter Burst -->
+              <svg class="fusion-graffiti-burst" id="fusionGraffitiBurst" viewBox="0 0 420 300" fill="none" aria-hidden="true">
+                <!-- Wave 1: 6 Bold Black-Outlined White Street-Art Lightning Bolts -->
+                <g class="nfs-shard" data-dx="-126" data-dy="-82" data-rot="-28" data-delay="0">
+                  <path d="M188 132 L134 94 L154 120 L84 92" stroke="#050506" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M188 132 L134 94 L154 120 L84 92" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                </g>
+                <g class="nfs-shard" data-dx="130" data-dy="-78" data-rot="28" data-delay="0">
+                  <path d="M232 132 L286 92 L266 120 L336 94" stroke="#050506" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M232 132 L286 92 L266 120 L336 94" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                </g>
+                <g class="nfs-shard" data-dx="-124" data-dy="86" data-rot="-26" data-delay="0.008">
+                  <path d="M188 168 L132 206 L154 180 L88 216" stroke="#050506" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M188 168 L132 206 L154 180 L88 216" stroke="#FFFFFF" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+                </g>
+                <g class="nfs-shard" data-dx="128" data-dy="84" data-rot="26" data-delay="0.008">
+                  <path d="M232 168 L288 208 L266 180 L332 214" stroke="#050506" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M232 168 L288 208 L266 180 L332 214" stroke="#FFFFFF" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+                </g>
+                <g class="nfs-shard" data-dx="-22" data-dy="-122" data-rot="-16" data-delay="0.012">
+                  <path d="M208 118 L194 70 L214 88 L202 36" stroke="#050506" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M208 118 L194 70 L214 88 L202 36" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+                </g>
+                <g class="nfs-shard" data-dx="24" data-dy="120" data-rot="18" data-delay="0.012">
+                  <path d="M212 182 L226 230 L206 212 L218 264" stroke="#050506" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M212 182 L226 230 L206 212 L218 264" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+                </g>
 
-              <!-- Wave 2: 8 Tight Jagged Glass/Crystal Shatter Shards Right Around Impact Core -->
-              <polygon class="nfs-shard" data-dx="-54" data-dy="-8" data-rot="-58" data-delay="0" points="92,104 72,96 78,114" fill="#FFFFFF" stroke="#050506" stroke-width="2.4"/>
-              <polygon class="nfs-shard" data-dx="54" data-dy="6" data-rot="62" data-delay="0" points="128,106 148,98 142,116" fill="#FFFFFF" stroke="#050506" stroke-width="2.4"/>
-              <polygon class="nfs-shard" data-dx="-34" data-dy="-46" data-rot="-72" data-delay="0.006" points="100,90 90,72 106,82" fill="#FFFFFF"/>
-              <polygon class="nfs-shard" data-dx="36" data-dy="-44" data-rot="70" data-delay="0.006" points="120,90 130,72 114,82" fill="#FFFFFF"/>
-              <polygon class="nfs-shard" data-dx="-36" data-dy="46" data-rot="-84" data-delay="0.01" points="100,130 90,148 106,138" fill="#FFFFFF"/>
-              <polygon class="nfs-shard" data-dx="36" data-dy="46" data-rot="82" data-delay="0.01" points="120,130 130,148 114,138" fill="#FFFFFF"/>
-              <polygon class="nfs-shard" data-dx="-52" data-dy="22" data-rot="-48" data-delay="0.014" points="90,118 74,126 84,130" fill="#E4E4E7"/>
-              <polygon class="nfs-shard" data-dx="52" data-dy="-22" data-rot="50" data-delay="0.014" points="130,102 146,94 136,90" fill="#E4E4E7"/>
+                <!-- Wave 2: 8 Wide Jagged Crystal/Glass Shatter Shards -->
+                <polygon class="nfs-shard" data-dx="-152" data-dy="-18" data-rot="-74" data-delay="0" points="164,142 116,124 132,158" fill="#FFFFFF" stroke="#050506" stroke-width="3.2"/>
+                <polygon class="nfs-shard" data-dx="156" data-dy="16" data-rot="78" data-delay="0" points="256,146 304,128 288,164" fill="#FFFFFF" stroke="#050506" stroke-width="3.2"/>
+                <polygon class="nfs-shard" data-dx="-94" data-dy="-114" data-rot="-92" data-delay="0.006" points="184,110 162,68 198,90" fill="#FFFFFF"/>
+                <polygon class="nfs-shard" data-dx="98" data-dy="-110" data-rot="88" data-delay="0.006" points="236,110 260,68 222,90" fill="#FFFFFF"/>
+                <polygon class="nfs-shard" data-dx="-96" data-dy="114" data-rot="-104" data-delay="0.01" points="182,190 158,232 198,210" fill="#FFFFFF"/>
+                <polygon class="nfs-shard" data-dx="100" data-dy="116" data-rot="102" data-delay="0.01" points="238,190 264,232 222,210" fill="#FFFFFF"/>
+                <polygon class="nfs-shard" data-dx="-158" data-dy="48" data-rot="-62" data-delay="0.014" points="158,166 118,184 142,192" fill="#E4E4E7"/>
+                <polygon class="nfs-shard" data-dx="158" data-dy="-46" data-rot="64" data-delay="0.014" points="262,134 302,116 278,108" fill="#E4E4E7"/>
 
-              <!-- Wave 3: 6 Crisp Short Radial Impact Streaks -->
-              <line class="nfs-shard" data-dx="-62" data-dy="1" data-rot="-5" data-delay="0.006" x1="94" y1="110" x2="66" y2="110" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
-              <line class="nfs-shard" data-dx="62" data-dy="-1" data-rot="5" data-delay="0.006" x1="126" y1="110" x2="154" y2="110" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
-              <line class="nfs-shard" data-dx="-48" data-dy="-40" data-rot="-10" data-delay="0.012" x1="98" y1="98" x2="76" y2="80" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/>
-              <line class="nfs-shard" data-dx="48" data-dy="-40" data-rot="10" data-delay="0.012" x1="122" y1="98" x2="144" y2="80" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/>
-              <line class="nfs-shard" data-dx="-48" data-dy="40" data-rot="10" data-delay="0.012" x1="98" y1="122" x2="76" y2="140" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/>
-              <line class="nfs-shard" data-dx="48" data-dy="40" data-rot="-10" data-delay="0.012" x1="122" y1="122" x2="144" y2="140" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/>
+                <!-- Wave 3: 6 Wide High-Velocity Radial Impact Streaks -->
+                <line class="nfs-shard" data-dx="-162" data-dy="2" data-rot="-7" data-delay="0.006" x1="168" y1="150" x2="94" y2="150" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/>
+                <line class="nfs-shard" data-dx="162" data-dy="-2" data-rot="7" data-delay="0.006" x1="252" y1="150" x2="326" y2="150" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/>
+                <line class="nfs-shard" data-dx="-134" data-dy="-102" data-rot="-14" data-delay="0.012" x1="176" y1="122" x2="122" y2="76" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round"/>
+                <line class="nfs-shard" data-dx="134" data-dy="-102" data-rot="14" data-delay="0.012" x1="244" y1="122" x2="298" y2="76" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round"/>
+                <line class="nfs-shard" data-dx="-134" data-dy="102" data-rot="14" data-delay="0.012" x1="176" y1="178" x2="122" y2="224" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round"/>
+                <line class="nfs-shard" data-dx="134" data-dy="102" data-rot="-14" data-delay="0.012" x1="244" y1="178" x2="298" y2="224" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round"/>
 
-              <!-- Wave 4: Compact Curved Graffiti Impact Swooshes Around Collision Ring -->
-              <path class="nfs-swoosh" data-dx="-18" data-dy="-22" data-rot="-28" data-delay="0.01" d="M84 90 Q110 62 138 84" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-dasharray="34 10"/>
-              <path class="nfs-swoosh" data-dx="18" data-dy="22" data-rot="28" data-delay="0.01" d="M136 130 Q110 158 82 136" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-dasharray="32 10"/>
-              <path class="nfs-swoosh" data-dx="-24" data-dy="10" data-rot="-20" data-delay="0.018" d="M78 96 Q62 110 78 126" stroke="#D4D4D8" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="18 7"/>
-              <path class="nfs-swoosh" data-dx="24" data-dy="-10" data-rot="20" data-delay="0.018" d="M142 124 Q158 110 142 94" stroke="#D4D4D8" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="18 7"/>
+                <!-- Wave 4: Broad Curved Graffiti Drift Swooshes -->
+                <path class="nfs-swoosh" data-dx="-46" data-dy="-52" data-rot="-36" data-delay="0.01" d="M142 104 Q210 30 282 86" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="64 16"/>
+                <path class="nfs-swoosh" data-dx="46" data-dy="52" data-rot="36" data-delay="0.01" d="M278 196 Q210 270 138 214" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="60 16"/>
+                <path class="nfs-swoosh" data-dx="-64" data-dy="26" data-rot="-28" data-delay="0.018" d="M126 120 Q84 152 122 188" stroke="#D4D4D8" stroke-width="3.6" stroke-linecap="round" stroke-dasharray="34 11"/>
+                <path class="nfs-swoosh" data-dx="64" data-dy="-26" data-rot="28" data-delay="0.018" d="M294 180 Q336 148 298 112" stroke="#D4D4D8" stroke-width="3.6" stroke-linecap="round" stroke-dasharray="34 11"/>
 
-              <!-- Wave 5: Tight Star Sparks & Micro-Shards -->
-              <path class="nfs-shard" data-dx="-50" data-dy="-28" data-rot="-48" data-delay="0.016" d="M84 86 L88 76 L92 86 L102 90 L92 94 L88 104 L84 94 L74 90 Z" fill="#FFFFFF"/>
-              <path class="nfs-shard" data-dx="50" data-dy="28" data-rot="48" data-delay="0.016" d="M128 126 L132 116 L136 126 L146 130 L136 134 L132 144 L128 134 L118 130 Z" fill="#FFFFFF"/>
-              <path class="nfs-shard" data-dx="44" data-dy="-38" data-rot="38" data-delay="0.02" d="M128 84 L138 94 M138 84 L128 94" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
-              <path class="nfs-shard" data-dx="-44" data-dy="38" data-rot="-38" data-delay="0.02" d="M82 126 L92 136 M92 126 L82 136" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
-              <circle class="nfs-shard" data-dx="-40" data-dy="-48" data-rot="0" data-delay="0.014" cx="96" cy="86" r="3.8" fill="#FFFFFF"/>
-              <circle class="nfs-shard" data-dx="42" data-dy="48" data-rot="0" data-delay="0.014" cx="124" cy="134" r="4" fill="#FFFFFF"/>
-              <circle class="nfs-shard" data-dx="-58" data-dy="24" data-rot="0" data-delay="0.022" cx="84" cy="118" r="3" fill="#D4D4D8"/>
-              <circle class="nfs-shard" data-dx="58" data-dy="-24" data-rot="0" data-delay="0.022" cx="136" cy="102" r="3" fill="#D4D4D8"/>
-              <circle class="nfs-shard" data-dx="8" data-dy="-58" data-rot="0" data-delay="0.018" cx="111" cy="82" r="3.4" fill="#FFFFFF"/>
-              <circle class="nfs-shard" data-dx="-8" data-dy="58" data-rot="0" data-delay="0.018" cx="109" cy="138" r="3.4" fill="#FFFFFF"/>
-            </svg>
-            <img src="/assets/user_logo.png" alt="STUDIOS emblem" class="intro-brand-logo" id="curtainLogo" decoding="async" />
-          </div>
-          <div class="intro-studios-slot">
-            <div class="glitch-word-wrap" id="introGlitchWrap">
-              <svg class="nfs-graffiti-fx" viewBox="0 0 420 150" fill="none" aria-hidden="true">
-                <path d="M22 46 L52 24 L42 54 L76 34" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
-                <path d="M350 28 L382 14 L368 44 L402 32" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>
-                <path d="M34 118 Q128 142 220 124 T392 114" stroke="#ffffff" stroke-width="2.4" stroke-dasharray="12 8" stroke-linecap="round" opacity="0.72"/>
-                <path d="M188 12 L198 28 L216 14 L208 32" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" opacity="0.82"/>
-                <circle cx="88" cy="22" r="3" fill="#ffffff" opacity="0.8"/>
-                <circle cx="332" cy="126" r="3.5" fill="#ffffff" opacity="0.8"/>
-                <line x1="14" y1="84" x2="54" y2="78" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.75"/>
-                <line x1="364" y1="74" x2="408" y2="68" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.75"/>
+                <!-- Wave 5: Bold Star Sparks & Scattering Micro-Shards -->
+                <path class="nfs-shard" data-dx="-142" data-dy="-68" data-rot="-64" data-delay="0.016" d="M148 96 L154 78 L160 96 L178 102 L160 108 L154 126 L148 108 L130 102 Z" fill="#FFFFFF"/>
+                <path class="nfs-shard" data-dx="146" data-dy="70" data-rot="64" data-delay="0.016" d="M260 192 L266 174 L272 192 L290 198 L272 204 L266 222 L260 204 L242 198 Z" fill="#FFFFFF"/>
+                <path class="nfs-shard" data-dx="122" data-dy="-98" data-rot="48" data-delay="0.02" d="M256 90 L274 108 M274 90 L256 108" stroke="#FFFFFF" stroke-width="4.2" stroke-linecap="round"/>
+                <path class="nfs-shard" data-dx="-122" data-dy="98" data-rot="-48" data-delay="0.02" d="M144 192 L162 210 M162 192 L144 210" stroke="#FFFFFF" stroke-width="4.2" stroke-linecap="round"/>
+                <circle class="nfs-shard" data-dx="-108" data-dy="-120" data-rot="0" data-delay="0.014" cx="168" cy="96" r="5.5" fill="#FFFFFF"/>
+                <circle class="nfs-shard" data-dx="112" data-dy="122" data-rot="0" data-delay="0.014" cx="252" cy="204" r="5.8" fill="#FFFFFF"/>
+                <circle class="nfs-shard" data-dx="-154" data-dy="64" data-rot="0" data-delay="0.022" cx="148" cy="170" r="4.2" fill="#D4D4D8"/>
+                <circle class="nfs-shard" data-dx="156" data-dy="-64" data-rot="0" data-delay="0.022" cx="272" cy="130" r="4.2" fill="#D4D4D8"/>
+                <circle class="nfs-shard" data-dx="18" data-dy="-136" data-rot="0" data-delay="0.018" cx="212" cy="86" r="4.6" fill="#FFFFFF"/>
+                <circle class="nfs-shard" data-dx="-18" data-dy="136" data-rot="0" data-delay="0.018" cx="208" cy="214" r="4.6" fill="#FFFFFF"/>
               </svg>
-              <span class="intro-studios-word dynamic-font-target" id="introStudiosWord" data-text="STUDIOS">STUDIOS</span>
+              <img src="/assets/user_logo.png" alt="STUDIOS emblem" class="intro-brand-logo" id="curtainLogo" decoding="async" />
             </div>
+            <div class="intro-studios-slot">
+              <div class="glitch-word-wrap" id="introGlitchWrap">
+                <svg class="nfs-graffiti-fx" viewBox="0 0 420 150" fill="none" aria-hidden="true">
+                  <path d="M22 46 L52 24 L42 54 L76 34" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+                  <path d="M350 28 L382 14 L368 44 L402 32" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>
+                  <path d="M34 118 Q128 142 220 124 T392 114" stroke="#ffffff" stroke-width="2.4" stroke-dasharray="12 8" stroke-linecap="round" opacity="0.72"/>
+                  <path d="M188 12 L198 28 L216 14 L208 32" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" opacity="0.82"/>
+                  <circle cx="88" cy="22" r="3" fill="#ffffff" opacity="0.8"/>
+                  <circle cx="332" cy="126" r="3.5" fill="#ffffff" opacity="0.8"/>
+                  <line x1="14" y1="84" x2="54" y2="78" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.75"/>
+                  <line x1="364" y1="74" x2="408" y2="68" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.75"/>
+                </svg>
+                <span class="intro-studios-word dynamic-font-target" id="introStudiosWord" data-text="STUDIOS" aria-label="STUDIOS"><span class="s-char" data-ch="0">S</span><span class="s-char" data-ch="1">T</span><span class="s-char" data-ch="2">U</span><span class="s-char" data-ch="3">D</span><span class="s-char" data-ch="4">I</span><span class="s-char" data-ch="5">O</span><span class="s-char" data-ch="6">S</span></span>
+              </div>
+            </div>
+            <div class="intro-made-by" id="introMadeBy">Made with <strong>@Fadiba</strong></div>
           </div>
-          <div class="intro-made-by" id="introMadeBy">Made with <strong>@Fadiba</strong></div>
-          <div class="intro-scroll-cue" id="introScrollCue" aria-hidden="true">
-            <span>Scroll</span>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="6 9 12 15 18 9"></polyline>
-            </svg>
-          </div>
+        </div>
+
+        <!-- Depth Layer 5 (Foreground): Fast-gliding monochrome speed lines & corner telemetry -->
+        <div class="intro-fg-parallax" id="introFgParallax" aria-hidden="true">
+          <span class="intro-fg-streak streak-l"></span>
+          <span class="intro-fg-streak streak-r"></span>
+          <span class="intro-fg-tag tag-l">AUDIO CORE // 24-BIT</span>
+          <span class="intro-fg-tag tag-r">SCROLL TO FUSE</span>
         </div>
       </div>
     </section>
@@ -9198,8 +9722,12 @@ body.is-poster-page .mobile-drawer {
           navRafPending = false;
           if (!nav) return;
           const y = window.scrollY || window.pageYOffset || 0;
-          nav.classList.toggle('is-scrolled', y > 36);
-          const shouldMorph = navMorphState ? y > 300 : y > 380;
+          const heroEl = document.querySelector('section.hero');
+          const heroTop = heroEl ? (heroEl.getBoundingClientRect().top + y) : 0;
+          const relY = y - heroTop;
+          nav.classList.toggle('is-scrolled', relY > 24);
+          // Keep Try Poster 100% visible throughout Get Started (Hero); morph only after scrolling past Hero
+          const shouldMorph = navMorphState ? relY > 300 : relY > 380;
           if (shouldMorph !== navMorphState) {
             navMorphState = shouldMorph;
             if (navUnmorphTimer) {
@@ -9324,243 +9852,571 @@ body.is-poster-page .mobile-drawer {
           gsap.ticker.lagSmoothing(0);
         }
 
-        // ── 1. iOS "hello" BOOT -> SAME-PAGE SCROLL-DRIVEN LOGO FUSION + HERO LIGHT MAGNET ──
-        document.body.classList.remove('is-intro-active', 'intro-active');
+        // ── 1. UNIFIED 1-PAGE: APPLE MULTILINGUAL HELLO (AUTO-CULLED) -> BOUNCY KINETIC STUDIOS FUSION -> PROGRESSIVE CHROME REVEAL + HERO MAGNET ──
+        document.body.classList.remove('is-intro-active', 'intro-active', 'is-hello-splash');
 
-        if (curtain) {
-          const helloWrap = document.getElementById('iosHelloWrap');
-          const helloPath = document.getElementById('iosHelloPath');
-          const helloDot = document.getElementById('iosHelloDot');
-          const brandWrap = document.getElementById('introBrandWrap');
-          const fusionShards = Array.from(curtain.querySelectorAll('#fusionGraffitiBurst .nfs-shard, #fusionGraffitiBurst .nfs-swoosh'));
+        // A. Authentic Apple Multilingual "hello" Section (exact Apple order + pen stroke-draw for EVERY language + auto-cull off-screen)
+        const helloSection = document.getElementById('appleHelloSection');
+        const helloSvgSlot = document.getElementById('appleHelloSvgSlot');
+        const helloPath = document.getElementById('iosHelloPath');
+        const helloDot = document.getElementById('iosHelloDot');
+        const helloWordSlot = document.getElementById('appleHelloWordSlot');
+        const helloStrokeText = document.getElementById('helloStrokeText');
+        const helloFillText = document.getElementById('helloFillText');
+        const helloPenSweepRect = document.getElementById('helloPenSweepRect');
 
-          // Initial resting state: separated logos visible once hello finishes, merged logo & burst strictly hidden
-          gsap.set('#fusionLogoSpotify', { x: -64, y: 0, opacity: 1, scale: 1, scaleX: 1, scaleY: 1, rotation: 0, force3D: true });
-          gsap.set('#fusionLogoStudios', { x: 64, y: 0, opacity: 1, scale: 1, scaleX: 1, scaleY: 1, rotation: 0, force3D: true });
-          gsap.set('#curtainLogo', { autoAlpha: 0, scale: 0.64, force3D: true });
-          gsap.set('#fusionShockwave', { autoAlpha: 0, scale: 0.2, force3D: true });
-          gsap.set('#fusionComicFlash', { autoAlpha: 0, scale: 0.2, rotation: -12, force3D: true });
-          gsap.set('#fusionGraffitiBurst', { autoAlpha: 0, scale: 0.36, force3D: true });
-          gsap.set(fusionShards, { x: 0, y: 0, rotation: 0, scale: 0.32, opacity: 0, force3D: true });
+        if (helloSection && helloPath) {
+          // Authentic Apple iOS / macOS "Hello" sequence order
+          const APPLE_GREETINGS = [
+            { isSvg: true, text: 'hello' },
+            { text: 'hola', latin: true },
+            { text: 'bonjour', latin: true },
+            { text: '你好', latin: false },
+            { text: 'こんにちは', latin: false },
+            { text: 'hallo', latin: true },
+            { text: 'ciao', latin: true },
+            { text: 'olá', latin: true },
+            { text: 'привет', latin: false },
+            { text: 'مرحبا', latin: false, rtl: true },
+            { text: '안녕하세요', latin: false },
+            { text: 'नमस्ते', latin: false },
+            { text: 'halo', latin: true },
+            { text: 'สวัสดี', latin: false },
+            { text: 'merhaba', latin: true },
+            { text: 'hej', latin: true },
+            { text: 'xin chào', latin: true },
+            { text: 'cześć', latin: true },
+            { text: 'γεια σας', latin: false },
+            { text: 'שלום', latin: false, rtl: true }
+          ];
 
-          // Phase 0: Play Apple iOS cursive "hello" once on initial load, then smoothly reveal STUDIOS + unmerged logos
-          let helloCompleted = false;
-          let helloTl = null;
-          const finishHelloToBrand = (instant) => {
-            if (helloCompleted) return;
-            helloCompleted = true;
-            if (helloTl) helloTl.kill();
-            if (helloWrap) {
-              if (instant) {
-                helloWrap.classList.add('is-hello-done');
-              } else {
-                gsap.to(helloWrap, {
-                  opacity: 0,
-                  scale: 0.92,
-                  y: -14,
-                  duration: 0.34,
-                  ease: 'power3.in',
-                  onComplete: () => helloWrap.classList.add('is-hello-done')
-                });
-              }
+          const pathLen = helloPath.getTotalLength();
+          let greetIdx = 0;
+          let helloActive = true;
+          let helloCycleTimer = null;
+          let helloActiveTl = null;
+
+          const stopHelloEngine = () => {
+            helloActive = false;
+            if (helloCycleTimer) {
+              clearTimeout(helloCycleTimer);
+              helloCycleTimer = null;
             }
-            if (brandWrap) {
-              brandWrap.classList.add('is-brand-ready');
-              if (instant) {
-                gsap.set(brandWrap, { autoAlpha: 1, scale: 1, y: 0 });
+            if (helloActiveTl) {
+              helloActiveTl.kill();
+              helloActiveTl = null;
+            }
+            helloSection.classList.add('is-hello-culled');
+            helloSection.setAttribute('aria-hidden', 'true');
+          };
+
+          const playNextGreeting = () => {
+            if (!helloActive) return;
+            const item = APPLE_GREETINGS[greetIdx];
+            greetIdx = (greetIdx + 1) % APPLE_GREETINGS.length;
+
+            if (helloActiveTl) helloActiveTl.kill();
+
+            if (item.isSvg) {
+              gsap.set(helloWordSlot, { autoAlpha: 0 });
+              gsap.set(helloSvgSlot, { autoAlpha: 1, y: 0, scale: 1 });
+              gsap.set(helloPath, { strokeDasharray: pathLen, strokeDashoffset: pathLen });
+              gsap.set(helloDot, { opacity: 0, scale: 0.6 });
+
+              helloActiveTl = gsap.timeline({
+                onComplete: () => {
+                  if (!helloActive) return;
+                  helloCycleTimer = setTimeout(() => {
+                    if (!helloActive) return;
+                    helloActiveTl = gsap.timeline({ onComplete: playNextGreeting });
+                    helloActiveTl
+                      .to(helloDot, { opacity: 0, scale: 0.6, duration: 0.2 }, 0)
+                      .to(helloPath, { strokeDashoffset: -pathLen, duration: 0.62, ease: 'power2.in' }, 0)
+                      .to(helloSvgSlot, { autoAlpha: 0, duration: 0.32, ease: 'power1.in' }, 0.34);
+                  }, 1100);
+                }
+              });
+
+              helloActiveTl
+                .to(helloPath, { strokeDashoffset: 0, duration: 2.15, ease: 'power2.inOut' })
+                .to(helloDot, { opacity: 1, scale: 1.15, duration: 0.28, ease: 'back.out(2)' }, '-=0.18');
+            } else {
+              gsap.set(helloSvgSlot, { autoAlpha: 0 });
+              const isNonLatin = !item.latin;
+              const isLong = item.text.length >= 7;
+              helloStrokeText.textContent = item.text;
+              helloFillText.textContent = item.text;
+              helloStrokeText.classList.toggle('is-non-latin', isNonLatin);
+              helloFillText.classList.toggle('is-non-latin', isNonLatin);
+              helloStrokeText.classList.toggle('is-long', isLong);
+              helloFillText.classList.toggle('is-long', isLong);
+
+              // Measure rendered glyph bounding box for exact pen-sweep bounds (640x200 viewBox)
+              let bx = 40, bw = 560;
+              try {
+                const bb = helloFillText.getBBox();
+                if (bb && bb.width > 10) {
+                  bx = Math.max(0, bb.x - 18);
+                  bw = Math.min(640 - bx, bb.width + 36);
+                }
+              } catch (e) {}
+
+              const dashLen = 1500;
+              gsap.set(helloWordSlot, { autoAlpha: 1, y: 0, scale: 1 });
+              gsap.set(helloStrokeText, { strokeDasharray: dashLen, strokeDashoffset: dashLen, opacity: 1 });
+
+              if (item.rtl) {
+                helloPenSweepRect.setAttribute('x', String(bx + bw));
+                helloPenSweepRect.setAttribute('width', '0');
               } else {
-                gsap.fromTo(brandWrap,
-                  { autoAlpha: 0, scale: 1.03, y: 14 },
-                  { autoAlpha: 1, scale: 1, y: 0, duration: 0.48, ease: 'power3.out', force3D: true }
-                );
+                helloPenSweepRect.setAttribute('x', String(bx));
+                helloPenSweepRect.setAttribute('width', '0');
               }
+
+              const sweepProxy = { p: 0 };
+              const updateSweep = () => {
+                const curW = bw * sweepProxy.p;
+                if (item.rtl) {
+                  helloPenSweepRect.setAttribute('x', String(bx + bw - curW));
+                  helloPenSweepRect.setAttribute('width', String(curW));
+                } else {
+                  helloPenSweepRect.setAttribute('x', String(bx));
+                  helloPenSweepRect.setAttribute('width', String(curW));
+                }
+              };
+
+              helloActiveTl = gsap.timeline({
+                onComplete: () => {
+                  if (!helloActive) return;
+                  helloCycleTimer = setTimeout(() => {
+                    if (!helloActive) return;
+                    helloActiveTl = gsap.to(helloWordSlot, {
+                      autoAlpha: 0,
+                      y: -10,
+                      scale: 0.97,
+                      duration: 0.48,
+                      ease: 'power2.in',
+                      onComplete: playNextGreeting
+                    });
+                  }, 1050);
+                }
+              });
+
+              // Smooth calligraphic outline pen-draw + liquid ink sweep following right behind
+              helloActiveTl
+                .to(helloStrokeText, { strokeDashoffset: 0, duration: 1.75, ease: 'power2.inOut' }, 0)
+                .to(sweepProxy, { p: 1, duration: 1.85, ease: 'power2.inOut', onUpdate: updateSweep }, 0.14)
+                .to(helloStrokeText, { opacity: 0.25, duration: 0.35, ease: 'power1.out' }, 1.65);
             }
           };
 
-          if (helloPath && helloWrap && window.scrollY < 24) {
-            const pathLen = helloPath.getTotalLength();
-            gsap.set(helloPath, { strokeDasharray: pathLen, strokeDashoffset: pathLen });
-            gsap.set(helloDot, { opacity: 0, scale: 0.6 });
-            gsap.set(brandWrap, { autoAlpha: 0 });
+          const startHelloEngine = () => {
+            if (helloActive && (helloActiveTl || helloCycleTimer)) return;
+            helloActive = true;
+            helloSection.classList.remove('is-hello-culled');
+            helloSection.setAttribute('aria-hidden', 'false');
+            playNextGreeting();
+          };
 
-            const startHelloDraw = () => {
-              if (helloCompleted) return;
-              helloTl = gsap.timeline({ onComplete: () => finishHelloToBrand(false) });
-              helloTl
-                .to(helloPath, { strokeDashoffset: 0, duration: 1.55, ease: 'power2.inOut' })
-                .to(helloDot, { opacity: 1, scale: 1.15, duration: 0.22, ease: 'back.out(2)' }, '-=0.18')
-                .to(helloWrap, { y: -6, duration: 0.28, ease: 'sine.inOut' }, '-=0.16');
-            };
+          // Scroll parallax exit on Apple Hello as user scrolls down into STUDIOS
+          gsap.to('#appleHelloStage', {
+            y: -90,
+            scale: 0.92,
+            opacity: 0.08,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: '#appleHelloSection',
+              start: 'top top',
+              end: 'bottom top',
+              scrub: 0.35
+            }
+          });
+          gsap.to('#helloScrollCue', {
+            opacity: 0,
+            y: 12,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: '#appleHelloSection',
+              start: 'top top',
+              end: '25% top',
+              scrub: 0.3
+            }
+          });
 
-            // If user starts scrolling early during "hello", immediately hand off to STUDIOS fusion
-            const earlyScrollUnlock = () => {
-              if (window.scrollY > 18 && !helloCompleted) {
-                finishHelloToBrand(true);
-                window.removeEventListener('scroll', earlyScrollUnlock);
+          // Crisp multi-speed scroll parallax on Hello's clean background elements
+          const helloBgTl = gsap.timeline({
+            scrollTrigger: {
+              trigger: '#appleHelloSection',
+              start: 'top top',
+              end: 'bottom top',
+              scrub: 0.35
+            }
+          });
+          helloBgTl
+            .to('#appleHelloGlow', { y: -55, scale: 1.14, ease: 'none', duration: 1 }, 0)
+            .to('#helloDepthRings .orb-a', { y: -120, x: 24, scale: 1.12, ease: 'none', duration: 1 }, 0)
+            .to('#helloGeoFloatLayer .box-1', { y: -160, rotation: 16, ease: 'none', duration: 1 }, 0)
+            .to('#helloGeoFloatLayer .line-h-2', { x: -95, y: -85, ease: 'none', duration: 1 }, 0)
+            .to('#helloFgParallax .streak-l', { y: -220, opacity: 0.12, ease: 'none', duration: 1 }, 0)
+            .to('#helloFgParallax .streak-r', { y: -250, opacity: 0.12, ease: 'none', duration: 1 }, 0);
+
+          // ── 15-SECOND IDLE AUTO-SCROLL: If no user movement/interaction on Hello for 15s,
+          //    gently auto-scrolls through STUDIOS Fusion all the way to Get Started (Hero) and stops! ──
+          let helloIdleTimer = null;
+          let helloAutoScrollTween = null;
+          let helloAutoScrollActive = false;
+          window.__studiosIdleAutoScrolling = false;
+
+          const cancelHelloAutoScroll = () => {
+            if (helloAutoScrollTween) {
+              helloAutoScrollTween.kill();
+              helloAutoScrollTween = null;
+            }
+            if (helloAutoScrollActive) {
+              helloAutoScrollActive = false;
+              window.__studiosIdleAutoScrolling = false;
+            }
+          };
+
+          const startSlowScrollToGetStarted = () => {
+            const heroTarget = document.querySelector('section.hero');
+            if (!heroTarget || window.scrollY > window.innerHeight * 0.45) return;
+            if (window.__studiosIdleAutoScrolling || document.body.classList.contains('bc-modal-open') || document.body.classList.contains('poster-studio-open') || document.body.classList.contains('flip-modal-open')) return;
+
+            const targetY = Math.max(0, Math.round(heroTarget.getBoundingClientRect().top + window.scrollY));
+            if (targetY <= window.scrollY + 20) return;
+
+            helloAutoScrollActive = true;
+            window.__studiosIdleAutoScrolling = true;
+            const scrollProxy = { y: window.scrollY };
+            helloAutoScrollTween = gsap.to(scrollProxy, {
+              y: targetY,
+              duration: 7.8,
+              ease: 'power1.inOut',
+              onUpdate: () => {
+                if (!helloAutoScrollActive) return;
+                if (lenisInstance) {
+                  lenisInstance.scrollTo(scrollProxy.y, { immediate: true, force: true });
+                } else {
+                  window.scrollTo(0, scrollProxy.y);
+                }
+              },
+              onComplete: () => {
+                helloAutoScrollActive = false;
+                helloAutoScrollTween = null;
+                window.__studiosIdleAutoScrolling = false;
               }
-            };
-            window.addEventListener('scroll', earlyScrollUnlock, { passive: true });
+            });
+          };
 
-            Promise.race([
-              document.fonts ? document.fonts.ready.catch(() => {}) : Promise.resolve(),
-              new Promise((r) => setTimeout(r, 700))
-            ]).then(startHelloDraw);
-          } else {
-            finishHelloToBrand(true);
-          }
+          const resetHelloIdleTimer = () => {
+            if (helloIdleTimer) {
+              clearTimeout(helloIdleTimer);
+              helloIdleTimer = null;
+            }
+            if (helloAutoScrollActive) {
+              cancelHelloAutoScroll();
+            }
+            // Only arm the 15s idle timer while user is resting on the Hello screen
+            if (helloActive && window.scrollY < window.innerHeight * 0.45) {
+              helloIdleTimer = setTimeout(startSlowScrollToGetStarted, 15000);
+            }
+          };
 
-          // Scroll-scrubbed fusion timeline tuned so merged logo lands right at CENTER-SLIGHTLY-UP (~40-44% from top)
+          ['wheel', 'touchstart', 'touchmove', 'pointerdown', 'mousemove', 'keydown'].forEach((ev) => {
+            window.addEventListener(ev, resetHelloIdleTimer, { passive: true });
+          });
+
+          // Auto-stop rendering, grid animation & timers when Hello leaves viewport; auto-resume on scroll back up
+          const helloObserver = new IntersectionObserver((entries) => {
+            entries.forEach((entry) => {
+              if (entry.isIntersecting) {
+                startHelloEngine();
+                if (!helloAutoScrollActive) resetHelloIdleTimer();
+              } else {
+                stopHelloEngine();
+                if (helloIdleTimer) {
+                  clearTimeout(helloIdleTimer);
+                  helloIdleTimer = null;
+                }
+              }
+            });
+          }, { threshold: 0.02 });
+          helloObserver.observe(helloSection);
+        }
+
+        // B. STUDIOS Multi-Layer Scroll-Runway: Kinetic Letter Assembly + Edge-In Logos + Clear Bouncy Collision + Geo BG
+        if (curtain) {
+          const isDesktopView = window.innerWidth >= 1024;
+          const fusionShards = Array.from(curtain.querySelectorAll('#fusionGraffitiBurst .nfs-shard, #fusionGraffitiBurst .nfs-swoosh'));
+          const studioChars = Array.from(curtain.querySelectorAll('#introStudiosWord .s-char'));
+
+          // Scattered off-canvas entry vectors for each letter of S-T-U-D-I-O-S (assembles smoothly with scroll)
+          const charEntryVectors = [
+            { x: -170, y: -46, rot: -16 }, // S (far left-up)
+            { x: -76,  y: 132, rot: 12  }, // T (bottom-left)
+            { x: -18,  y: -124, rot: -10 }, // U (top)
+            { x: 0,    y: 148, rot: 8   }, // D (bottom)
+            { x: 38,   y: -120, rot: 14 }, // I (top-right)
+            { x: 96,   y: 124, rot: -12 }, // O (bottom-right)
+            { x: 174,  y: -44, rot: 18  }  // S (far right-up)
+          ];
+
+          const edgeOffset = isDesktopView ? Math.min(420, window.innerWidth * 0.34) : Math.min(220, window.innerWidth * 0.44);
+          const restSep = isDesktopView ? 126 : 94;
+          const pullbackSep = isDesktopView ? 148 : 112;
+
+          // Initial empty/pre-entry state at top of #introCurtain (smooth transition from Hello)
+          studioChars.forEach((ch, idx) => {
+            const v = charEntryVectors[idx] || { x: 0, y: 80, rot: 0 };
+            gsap.set(ch, { x: v.x, y: v.y, rotation: v.rot, scale: 0.72, opacity: 0, force3D: true });
+          });
+          gsap.set('#introMadeBy', { y: 30, opacity: 0, scale: 0.92, force3D: true });
+          gsap.set('#fusionLogoSpotify', { x: -edgeOffset, y: 12, opacity: 0, scale: 0.76, rotation: -14, force3D: true });
+          gsap.set('#fusionLogoStudios', { x: edgeOffset, y: 12, opacity: 0, scale: 0.76, rotation: 14, force3D: true });
+          gsap.set('#curtainLogo', { autoAlpha: 0, scale: 0.58, force3D: true });
+          gsap.set('#fusionShockwave', { autoAlpha: 0, scale: 0.2, force3D: true });
+          gsap.set('#fusionComicFlash', { autoAlpha: 0, scale: 0.2, rotation: -14, force3D: true });
+          gsap.set('#fusionGraffitiBurst', { autoAlpha: 0, scale: 0.36, force3D: true });
+          gsap.set(fusionShards, { x: 0, y: 0, rotation: 0, scale: 0.34, opacity: 0, force3D: true });
+
           const fusionScrollTl = gsap.timeline({
             scrollTrigger: {
               trigger: '#introCurtain',
-              start: 'top top',
+              start: 'top 62%',
               end: 'bottom top',
-              scrub: 0.32,
+              scrub: 0.38,
               invalidateOnRefresh: true
             }
           });
 
-          // Subtle background kinetic rows synced to scroll
+          // Layer 1 & 2 (Far & Mid-Far): Grid Glow, Kinetic Rows, Depth Orbs
           fusionScrollTl
-            .fromTo('#introBgRow1', { xPercent: 8 }, { xPercent: -16, ease: 'none', duration: 1 }, 0)
-            .fromTo('#introBgRow2', { xPercent: -12 }, { xPercent: 10, ease: 'none', duration: 1 }, 0)
-            .fromTo('#introBgRow3', { xPercent: 6 }, { xPercent: -14, ease: 'none', duration: 1 }, 0);
+            .fromTo('#introAmbientGlow', { y: 50, scale: 0.88 }, { y: -110, scale: 1.28, ease: 'none', duration: 1 }, 0)
+            .fromTo('#introBgRow1', { xPercent: 14 }, { xPercent: -26, ease: 'none', duration: 1 }, 0)
+            .fromTo('#introBgRow2', { xPercent: -20 }, { xPercent: 18, ease: 'none', duration: 1 }, 0)
+            .fromTo('#introBgRow3', { xPercent: 12 }, { xPercent: -24, ease: 'none', duration: 1 }, 0)
+            .to('#introDepthRings .orb-a', { y: -135, x: 26, scale: 1.16, ease: 'none', duration: 1 }, 0)
+            .to('#introDepthRings .orb-b', { y: -180, x: -30, scale: 1.24, ease: 'none', duration: 1 }, 0)
+            .to('#introDepthRings .orb-c', { y: -105, x: -18, scale: 0.88, ease: 'none', duration: 1 }, 0);
 
-          // Phase A (0.00 -> 0.07): Scroll cue fades out; subtle pull-back as logos rise toward center
+          // Layer 1.5 (Scroll-Following Geometric Background: Rounded Boxes, Pills & Thin Lines)
           fusionScrollTl
-            .to('#introScrollCue', { autoAlpha: 0, y: 10, duration: 0.06, ease: 'power1.out' }, 0.005)
-            .to('#fusionLogoSpotify', { x: -70, rotation: -6, duration: 0.07, ease: 'sine.inOut' }, 0)
-            .to('#fusionLogoStudios', { x: 70, rotation: 6, duration: 0.07, ease: 'sine.inOut' }, 0);
+            .fromTo('#introGeoFloatLayer .box-1', { y: 90, rotation: -8, opacity: 0 }, { y: -140, rotation: 14, opacity: 1, ease: 'none', duration: 0.72 }, 0.04)
+            .fromTo('#introGeoFloatLayer .box-2', { y: 120, rotation: 10, opacity: 0 }, { y: -165, rotation: -12, opacity: 1, ease: 'none', duration: 0.76 }, 0.06)
+            .fromTo('#introGeoFloatLayer .box-3', { y: 80, rotation: 6, opacity: 0 }, { y: -125, rotation: -16, opacity: 1, ease: 'none', duration: 0.74 }, 0.08)
+            .fromTo('#introGeoFloatLayer .pill-1', { x: 70, y: 70, opacity: 0 }, { x: -42, y: -130, opacity: 1, ease: 'none', duration: 0.74 }, 0.05)
+            .fromTo('#introGeoFloatLayer .pill-2', { x: -64, y: 60, opacity: 0 }, { x: 46, y: -115, opacity: 1, ease: 'none', duration: 0.72 }, 0.07)
+            .fromTo('#introGeoFloatLayer .line-h-1', { x: -90, opacity: 0 }, { x: 80, opacity: 1, ease: 'none', duration: 0.78 }, 0.04)
+            .fromTo('#introGeoFloatLayer .line-h-2', { x: 90, opacity: 0 }, { x: -85, opacity: 1, ease: 'none', duration: 0.78 }, 0.06)
+            .fromTo('#introGeoFloatLayer .line-v-1', { y: 100, opacity: 0 }, { y: -150, opacity: 1, ease: 'none', duration: 0.78 }, 0.05)
+            .fromTo('#introGeoFloatLayer .line-v-2', { y: 130, opacity: 0 }, { y: -175, opacity: 1, ease: 'none', duration: 0.78 }, 0.05);
 
-          // Phase B (0.07 -> 0.14): Magnetic collision right as logo reaches center / slightly above center
+          // Layer 3 & 5 (Mid HUD Rings + Foreground Speed Streaks)
           fusionScrollTl
-            .to('#fusionLogoSpotify', { x: 0, scaleX: 1.15, scaleY: 0.88, rotation: 4, duration: 0.07, ease: 'power3.in' }, 0.07)
-            .to('#fusionLogoStudios', { x: 0, scaleX: 1.15, scaleY: 0.88, rotation: -4, duration: 0.07, ease: 'power3.in' }, 0.07);
+            .to('#introVectorRing', { rotation: 28, scale: 1.15, transformOrigin: '50% 50%', ease: 'none', duration: 1 }, 0)
+            .to('#introFgParallax .streak-l', { y: -240, opacity: 0.12, ease: 'none', duration: 1 }, 0)
+            .to('#introFgParallax .streak-r', { y: -280, opacity: 0.12, ease: 'none', duration: 1 }, 0)
+            .to('#introFgParallax .intro-fg-tag', { y: -70, opacity: 0, ease: 'none', duration: 0.45 }, 0.12);
 
-          // Phase C (0.14 -> 0.36): EXACT IMPACT AT COLLISION CORE — merged logo sits right at center-slightly-up (~40-44% from top!)
-          fusionScrollTl.addLabel('fusionImpact', 0.14);
+          // ── PHASE 1 (0.00 -> 0.24): Smooth Bouncy Entrance from Screen Edges + Kinetic S-T-U-D-I-O-S Assembly ──
+          studioChars.forEach((ch, idx) => {
+            fusionScrollTl.to(ch, {
+              x: 0,
+              y: 0,
+              rotation: 0,
+              scale: 1,
+              opacity: 1,
+              duration: 0.19,
+              ease: 'back.out(1.55)'
+            }, 0.02 + idx * 0.012);
+          });
 
           fusionScrollTl
-            // Soft counter-drift so merged logo lingers right at center-slightly-up while explosion completes
-            .to('#introBrandWrap', { y: 26, duration: 0.16, ease: 'sine.out' }, 'fusionImpact')
-            .to('#introBrandWrap', { y: -12, duration: 0.70, ease: 'none' }, 'fusionImpact+=0.16')
-            .to('#introFusionStage', { scale: 1.09, duration: 0.03, ease: 'power2.out' }, 'fusionImpact')
-            .to('#introFusionStage', { scale: 0.97, duration: 0.035, ease: 'power2.inOut' }, 'fusionImpact+=0.03')
-            .to('#introFusionStage', { scale: 1, duration: 0.065, ease: 'power2.out' }, 'fusionImpact+=0.065')
-            // Separated logos collapse cleanly into center
+            .to('#introMadeBy', { y: 0, opacity: 1, scale: 1, duration: 0.17, ease: 'back.out(1.4)' }, 0.10)
+            // Unmerged logos glide in smoothly from far left & right edges with fade + bouncy settle
+            .to('#fusionLogoSpotify', { x: -restSep, y: 0, opacity: 1, scale: 1, rotation: 0, duration: 0.22, ease: 'back.out(1.38)' }, 0.04)
+            .to('#fusionLogoStudios', { x: restSep, y: 0, opacity: 1, scale: 1, rotation: 0, duration: 0.22, ease: 'back.out(1.38)' }, 0.04);
+
+          // ── PHASE 2 (0.24 -> 0.42): Clear Separated Showcase & Wind-Up as Lockup Rises to Center-Slightly-Up ──
+          fusionScrollTl
+            .fromTo('#introBrandWrap',
+              { y: 12 },
+              { y: isDesktopView ? -136 : -118, ease: 'power1.inOut', duration: 0.34 },
+              0.16
+            )
+            // Distinct bouncy anticipation pull-back (0.33 -> 0.42) so collision is unmistakably clear!
+            .to('#fusionLogoSpotify', { x: -pullbackSep, rotation: -9, scale: 1.06, duration: 0.09, ease: 'back.out(1.4)' }, 0.33)
+            .to('#fusionLogoStudios', { x: pullbackSep, rotation: 9, scale: 1.06, duration: 0.09, ease: 'back.out(1.4)' }, 0.33);
+
+          // ── PHASE 3 (0.42 -> 0.76): High-Speed Magnetic Crash + Bouncy Merge + Wide Graffiti Shatter ──
+          fusionScrollTl
+            .to('#fusionLogoSpotify', { x: 0, scaleX: 1.22, scaleY: 0.84, rotation: 6, duration: 0.08, ease: 'power4.in' }, 0.42)
+            .to('#fusionLogoStudios', { x: 0, scaleX: 1.22, scaleY: 0.84, rotation: -6, duration: 0.08, ease: 'power4.in' }, 0.42);
+
+          fusionScrollTl.addLabel('fusionImpact', 0.50);
+
+          fusionScrollTl
+            // Bouncy impact squash & rebound on stage + STUDIOS text micro-bounce
+            .to('#introFusionStage', { scale: 1.16, duration: 0.035, ease: 'power2.out' }, 'fusionImpact')
+            .to('#introFusionStage', { scale: 0.93, duration: 0.04, ease: 'power2.inOut' }, 'fusionImpact+=0.035')
+            .to('#introFusionStage', { scale: 1.04, duration: 0.045, ease: 'power2.out' }, 'fusionImpact+=0.075')
+            .to('#introFusionStage', { scale: 1, duration: 0.055, ease: 'power2.out' }, 'fusionImpact+=0.12')
+            .to('#introGlitchWrap', { scale: 1.05, y: 4, duration: 0.04, ease: 'power2.out' }, 'fusionImpact')
+            .to('#introGlitchWrap', { scale: 1, y: 0, duration: 0.11, ease: 'back.out(2.2)' }, 'fusionImpact+=0.04')
+            // Separated logos collapse into impact point
             .to(['#fusionLogoSpotify', '#fusionLogoStudios'], {
               x: 0,
-              scale: 0.66,
+              scale: 0.6,
               opacity: 0,
-              duration: 0.045,
+              duration: 0.05,
               ease: 'power2.out'
             }, 'fusionImpact')
-            // Merged STUDIOS emblem pops in cleanly at center-slightly-up
+            // Merged STUDIOS emblem pops in with crisp bouncy overshoot
             .to('#curtainLogo', {
               autoAlpha: 1,
-              scale: 1.11,
-              duration: 0.055,
-              ease: 'expo.out'
+              scale: 1.18,
+              duration: 0.065,
+              ease: 'back.out(2.1)'
             }, 'fusionImpact+=0.01')
             .to('#curtainLogo', {
               scale: 1,
-              duration: 0.075,
+              duration: 0.095,
               ease: 'power2.out'
-            }, 'fusionImpact+=0.065')
-            // Tight cel-shaded comic star core flash
+            }, 'fusionImpact+=0.075')
+            // Comic star core flash
             .to('#fusionComicFlash', {
-              autoAlpha: 0.96,
-              scale: 0.92,
-              rotation: 6,
-              duration: 0.03,
-              ease: 'power2.out'
-            }, 'fusionImpact')
-            .to('#fusionComicFlash', {
-              autoAlpha: 0,
-              scale: 1.18,
-              rotation: 16,
-              duration: 0.065,
-              ease: 'power2.in'
-            }, 'fusionImpact+=0.03')
-            // Tight shockwave ring around collision point
-            .to('#fusionShockwave', {
-              autoAlpha: 0.92,
-              scale: 0.72,
+              autoAlpha: 0.98,
+              scale: 1.06,
+              rotation: 8,
               duration: 0.04,
               ease: 'power2.out'
             }, 'fusionImpact')
+            .to('#fusionComicFlash', {
+              autoAlpha: 0,
+              scale: 1.48,
+              rotation: 18,
+              duration: 0.09,
+              ease: 'power2.in'
+            }, 'fusionImpact+=0.04')
+            // Wide shockwave ring
+            .to('#fusionShockwave', {
+              autoAlpha: 0.94,
+              scale: 0.9,
+              duration: 0.055,
+              ease: 'power2.out'
+            }, 'fusionImpact')
             .to('#fusionShockwave', {
               autoAlpha: 0,
-              scale: 1.65,
-              duration: 0.15,
+              scale: 2.38,
+              duration: 0.22,
               ease: 'expo.out'
-            }, 'fusionImpact+=0.04')
-            // Concentrated shatter burst container
+            }, 'fusionImpact+=0.055')
+            // Wide graffiti shatter burst container
             .to('#fusionGraffitiBurst', {
               autoAlpha: 1,
-              scale: 0.78,
-              duration: 0.035,
+              scale: 0.88,
+              duration: 0.05,
               ease: 'power2.out'
             }, 'fusionImpact')
             .to('#fusionGraffitiBurst', {
               autoAlpha: 0,
-              scale: 1.16,
-              duration: 0.18,
+              scale: 1.44,
+              duration: 0.25,
               ease: 'power2.out'
-            }, 'fusionImpact+=0.045');
+            }, 'fusionImpact+=0.06');
 
-          // Every single shard/swoosh directly on the scrubbed timeline so reverse scroll pulls them back smoothly
+          // Every wide shard & swoosh directly on scrubbed timeline (bidirectional forward & reverse)
           fusionShards.forEach((el) => {
             const dx = parseFloat(el.getAttribute('data-dx') || '0');
             const dy = parseFloat(el.getAttribute('data-dy') || '0');
             const rot = parseFloat(el.getAttribute('data-rot') || '0');
-            const dly = parseFloat(el.getAttribute('data-delay') || '0') * 0.65;
-            const startAt = 0.14 + dly;
+            const dly = parseFloat(el.getAttribute('data-delay') || '0');
+            const startAt = 0.50 + dly;
 
             fusionScrollTl
               .to(el, {
                 opacity: 1,
-                scale: 0.88,
-                x: dx * 0.22,
-                y: dy * 0.22,
-                rotation: rot * 0.25,
-                duration: 0.035,
+                scale: 0.96,
+                x: dx * 0.26,
+                y: dy * 0.26,
+                rotation: rot * 0.28,
+                duration: 0.05,
                 ease: 'power2.out'
               }, startAt)
               .to(el, {
                 x: dx,
                 y: dy,
                 rotation: rot,
-                scale: 1.16,
+                scale: 1.28,
                 opacity: 0,
-                duration: 0.17,
+                duration: 0.23,
                 ease: 'expo.out'
-              }, startAt + 0.035);
+              }, startAt + 0.05);
           });
 
-          // Full shutdown / culling of ALL Studios Fusion elements & effects once scrolled to Get Started (#heroActions)
-          // Automatically restores when scrolling back up so reverse scroll animation plays seamlessly
+          // ── PHASE 4 (0.76 -> 1.00): Smooth Parallax Exit into Hero (Get Started) ──
+          fusionScrollTl.to('#introBrandWrap', {
+            y: isDesktopView ? -235 : -205,
+            opacity: 0.12,
+            scale: 0.94,
+            ease: 'power1.in',
+            duration: 0.24
+          }, 0.76);
+
+          // ── C. PROGRESSIVE SCROLL-DRIVEN REVEAL FOR TOP CHROME (LOGO, NAV, TRY POSTER, 3-DOT MENU, MINI-PLAYER) ──
           const heroActionsEl = document.getElementById('heroActions') || document.getElementById('heroDownloadBtn');
-          let isFusionCulled = false;
-          const setFusionCulled = (culled) => {
-            if (isFusionCulled === culled) return;
-            isFusionCulled = culled;
-            curtain.classList.toggle('is-fusion-culled', culled);
-            curtain.setAttribute('aria-hidden', culled ? 'true' : 'false');
+          let lastChromeFull = false;
+          const applyChromeReveal = (p) => {
+            const clamped = Math.max(0, Math.min(1, p));
+            const eased = 1 - Math.pow(1 - clamped, 2.2);
+            document.documentElement.style.setProperty('--chrome-reveal', eased.toFixed(4));
+            document.body.classList.toggle('is-chrome-interactive', clamped > 0.35);
+            const isFull = clamped >= 0.97;
+            document.body.classList.toggle('is-chrome-revealed', isFull);
+            if (isFull && !lastChromeFull) {
+              lastChromeFull = true;
+              window.dispatchEvent(new Event('resize'));
+            } else if (!isFull) {
+              lastChromeFull = false;
+            }
           };
 
+          applyChromeReveal(0);
+
           if (heroActionsEl) {
+            ScrollTrigger.create({
+              trigger: '#introCurtain',
+              start: '70% top',
+              endTrigger: heroActionsEl,
+              end: 'top 74%',
+              scrub: true,
+              onUpdate: (self) => applyChromeReveal(self.progress),
+              onLeave: () => applyChromeReveal(1),
+              onEnterBack: (self) => applyChromeReveal(self.progress),
+              onLeaveBack: () => applyChromeReveal(0)
+            });
+
+            // Full shutdown / culling of ALL Studios Fusion elements, geometric BG & effects once scrolled to Get Started
+            let isFusionCulled = false;
+            const setFusionCulled = (culled) => {
+              if (isFusionCulled === culled) return;
+              isFusionCulled = culled;
+              curtain.classList.toggle('is-fusion-culled', culled);
+              curtain.setAttribute('aria-hidden', culled ? 'true' : 'false');
+            };
+
             ScrollTrigger.create({
               trigger: heroActionsEl,
               start: 'top 72%',
               onEnter: () => setFusionCulled(true),
               onLeaveBack: () => setFusionCulled(false)
             });
+          } else {
+            applyChromeReveal(1);
           }
 
-          // ── LIGHTWEIGHT BREAKABLE MAGNETIC SNAP ON HERO (GET STARTED SECTION) ──
-          // Gently aligns Hero top neatly when user scrolls into it and eases off,
-          // while any continued wheel/touch push immediately breaks through with zero stickiness.
+          // ── D. LIGHTWEIGHT BREAKABLE MAGNETIC SNAP ON HERO (GET STARTED SECTION) ──
           const heroSectionEl = document.querySelector('section.hero');
           if (heroSectionEl) {
             let magnetTimer = null;
@@ -9584,11 +10440,8 @@ body.is-poster-page .mobile-drawer {
               }
             };
 
-            // Any deliberate user push/touch immediately breaks the magnet
             window.addEventListener('wheel', (e) => {
-              if (Math.abs(e.deltaY) > 26 || isMagnetSnapping) {
-                cancelMagnet(true);
-              }
+              if (Math.abs(e.deltaY) > 26 || isMagnetSnapping) cancelMagnet(true);
             }, { passive: true });
             window.addEventListener('touchstart', () => {
               isPointerDown = true;
@@ -9615,13 +10468,11 @@ body.is-poster-page .mobile-drawer {
               magnetTimer = setTimeout(() => {
                 magnetTimer = null;
                 if (isPointerDown || performance.now() < magnetCooldownUntil) return;
-                // Only engage if scroll velocity has gently eased (not fast-flicking past)
                 if (Math.abs(lastScrollVel) > 1.35) return;
 
                 const heroTop = heroSectionEl.getBoundingClientRect().top + window.scrollY;
-                const dist = window.scrollY - heroTop; // negative = slightly above heroTop, positive = slightly below heroTop
+                const dist = window.scrollY - heroTop;
 
-                // Lightweight magnetic zone: from 180px above heroTop to 110px below heroTop (skip if already aligned within 10px)
                 if (dist >= -180 && dist <= 110 && Math.abs(dist) > 10) {
                   isMagnetSnapping = true;
                   const targetY = Math.max(0, Math.round(heroTop));
@@ -13140,11 +13991,16 @@ body.is-poster-page .mobile-drawer {
         renderShareSheet();
         await new Promise(r => setTimeout(r, 40));
         const expCanvas = document.createElement('canvas');
+        const expCtx = expCanvas.getContext('2d');
+        if (expCtx) {
+          expCtx.imageSmoothingEnabled = true;
+          expCtx.imageSmoothingQuality = 'high';
+        }
         E.renderPosterToCanvas(expCanvas, d, state.assets, { outScale: 1.0, selection: null });
         const isJpg = d.format === 'JPEG';
         const mime = isJpg ? 'image/jpeg' : 'image/png';
         const ext = isJpg ? 'jpg' : 'png';
-        const quality = isJpg ? (d.jpegQuality / 100) : 1;
+        const quality = isJpg ? Math.max(0.92, (d.jpegQuality || 96) / 100) : 1;
         expCanvas.toBlob((blob) => {
           if (!blob) {
             resetExportJob();
@@ -13162,7 +14018,80 @@ body.is-poster-page .mobile-drawer {
         return;
       }
 
-      // VIDEO or MOVING_PHOTO real browser canvas video recording
+      // Authentic Motion Photo 1.0 (.MP.jpg) packager — exact byte-level port of native Studios MotionPhoto.kt
+      // Embeds Adobe XMP APP1 (Camera:MotionPhoto=1, Camera:MotionPhotoVersion=1, Container:Directory) + raw MP4 bytes
+      // Recognized natively by Android/Xiaomi/Samsung Gallery, Google Photos, TikTok, Instagram, and iOS Live Photo importers.
+      function buildMotionPhotoJpegBlob(jpegBytes, videoBytes, videoMime, presentationTimestampUs) {
+        if (jpegBytes.length < 4 || jpegBytes[0] !== 0xFF || jpegBytes[1] !== 0xD8) {
+          throw new Error('Invalid JPEG header');
+        }
+        const xmpHeaderStr = 'http://ns.adobe.com/xap/1.0/\0';
+        const enc = new TextEncoder();
+        const xmpHeaderBytes = new Uint8Array(xmpHeaderStr.length);
+        for (let i = 0; i < xmpHeaderStr.length; i++) xmpHeaderBytes[i] = xmpHeaderStr.charCodeAt(i) & 0xFF;
+
+        const cleanVideoMime = (videoMime || 'video/mp4').split(';')[0].trim() || 'video/mp4';
+        const xmpXml =
+          '<?xpacket begin="\uFEFF" id="W5M0MpCehiHzreSzNTczkc9d"?>\n' +
+          '<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="STUDIOS">\n' +
+          ' <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">\n' +
+          '  <rdf:Description rdf:about=""\n' +
+          '    xmlns:Camera="http://ns.google.com/photos/1.0/camera/"\n' +
+          '    xmlns:Container="http://ns.google.com/photos/1.0/container/"\n' +
+          '    xmlns:Item="http://ns.google.com/photos/1.0/container/item/"\n' +
+          '   Camera:MotionPhoto="1"\n' +
+          '   Camera:MotionPhotoVersion="1"\n' +
+          '   Camera:MotionPhotoPresentationTimestampUs="' + (presentationTimestampUs || 0) + '">\n' +
+          '   <Container:Directory>\n' +
+          '    <rdf:Seq>\n' +
+          '     <rdf:li rdf:parseType="Resource">\n' +
+          '      <Container:Item\n' +
+          '       Item:Mime="image/jpeg"\n' +
+          '       Item:Semantic="Primary"\n' +
+          '       Item:Length="0"/>\n' +
+          '     </rdf:li>\n' +
+          '     <rdf:li rdf:parseType="Resource">\n' +
+          '      <Container:Item\n' +
+          '       Item:Mime="' + cleanVideoMime + '"\n' +
+          '       Item:Semantic="MotionPhoto"\n' +
+          '       Item:Length="' + videoBytes.length + '"/>\n' +
+          '     </rdf:li>\n' +
+          '    </rdf:Seq>\n' +
+          '   </Container:Directory>\n' +
+          '  </rdf:Description>\n' +
+          ' </rdf:RDF>\n' +
+          '</x:xmpmeta>\n' +
+          '<?xpacket end="w"?>';
+
+        const xmpXmlBytes = enc.encode(xmpXml);
+        const payloadLen = xmpHeaderBytes.length + xmpXmlBytes.length;
+        const segLen = payloadLen + 2;
+        const app1Seg = new Uint8Array(4 + payloadLen);
+        app1Seg[0] = 0xFF;
+        app1Seg[1] = 0xE1;
+        app1Seg[2] = (segLen >>> 8) & 0xFF;
+        app1Seg[3] = segLen & 0xFF;
+        app1Seg.set(xmpHeaderBytes, 4);
+        app1Seg.set(xmpXmlBytes, 4 + xmpHeaderBytes.length);
+
+        // Find insertion offset right after SOI and APP0/APP1 Exif segments (exact MotionPhoto.kt logic)
+        let at = 2;
+        while (at + 4 <= jpegBytes.length && jpegBytes[at] === 0xFF) {
+          const marker = jpegBytes[at + 1];
+          if (marker !== 0xE0 && marker !== 0xE1) break;
+          const len = (jpegBytes[at + 2] << 8) | jpegBytes[at + 3];
+          at += 2 + len;
+        }
+
+        const out = new Uint8Array(jpegBytes.length + app1Seg.length + videoBytes.length);
+        out.set(jpegBytes.subarray(0, at), 0);
+        out.set(app1Seg, at);
+        out.set(jpegBytes.subarray(at), at + app1Seg.length);
+        out.set(videoBytes, jpegBytes.length + app1Seg.length);
+        return new Blob([out], { type: 'image/jpeg' });
+      }
+
+      // VIDEO or MOTION_PHOTO smooth high-bitrate VSync-locked canvas recording (supports 24 / 30 / 60 fps)
       if (typeof MediaRecorder === 'undefined') {
         showToast('Video recording not supported in this browser — saving Picture instead');
         d.motion.output = 'PICTURE';
@@ -13172,20 +14101,76 @@ body.is-poster-page .mobile-drawer {
 
       const dims = getVideoDimensions(d);
       const fps = m.fps || 30;
-      const durationSec = m.output === 'MOTION_PHOTO' ? Math.min(m.lengthSec || 8, 8) : (m.lengthSec || 10);
+      const isMotionPhoto = m.output === 'MOTION_PHOTO';
+      const durationSec = isMotionPhoto ? Math.min(m.lengthSec || 4, 8) : (m.lengthSec || 10);
       const recCanvas = document.createElement('canvas');
       recCanvas.width = dims.w;
       recCanvas.height = dims.h;
+      const recCtx = recCanvas.getContext('2d', { alpha: false, desynchronized: true }) || recCanvas.getContext('2d');
+      if (recCtx) {
+        recCtx.imageSmoothingEnabled = true;
+        recCtx.imageSmoothingQuality = 'high';
+      }
 
-      const mimeCandidates = ['video/mp4;codecs=avc1', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+      // Prioritize H.264 MP4 (required for native Motion Photo / Live Photo compatibility across Gallery, TikTok & iOS)
+      const mimeCandidates = [
+        'video/mp4;codecs=avc1.640028,mp4a.40.2',
+        'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+        'video/mp4;codecs=avc1',
+        'video/mp4',
+        'video/webm;codecs=vp9,opus',
+        'video/webm;codecs=vp8,opus',
+        'video/webm'
+      ];
       const chosenMime = mimeCandidates.find(mt => { try { return MediaRecorder.isTypeSupported(mt); } catch (e) { return false; } }) || '';
-      const ext = chosenMime.includes('mp4') ? 'mp4' : 'webm';
+      const videoExt = chosenMime.includes('mp4') ? 'mp4' : 'webm';
+
+      // High-clarity bitrate scaled by both long-edge resolution AND frame rate (fixes blurry/burik exports!)
+      const longEdge = Math.max(dims.w, dims.h);
+      const fpsFactor = fps >= 60 ? 1.45 : (fps >= 30 ? 1.0 : 0.85);
+      const baseBps = longEdge >= 1440 ? 18000000 : (longEdge >= 1080 ? 12000000 : 8000000);
+      const targetBps = Math.round(baseBps * fpsFactor);
 
       let cancelled = false;
-      state.exportJob = { status: 'RUNNING', progress: 0.02, output: m.output, blobUrl: null, blob: null, filename: '', mime: chosenMime || 'video/webm' };
+      state.exportJob = {
+        status: 'RUNNING',
+        progress: 0.02,
+        output: m.output,
+        blobUrl: null,
+        blob: null,
+        filename: '',
+        mime: isMotionPhoto ? 'image/jpeg' : (chosenMime || 'video/webm')
+      };
       renderShareSheet();
 
-      const stream = recCanvas.captureStream(fps);
+      // Pre-warm frame 0 BEFORE recording starts so background cache is hot & zero initial stutter occurs
+      E.renderPosterToCanvas(recCanvas, d, state.assets, { outScale: dims.scale, selection: null, motionPhase: 0 });
+
+      // Capture high-clarity still JPEG of frame 0 for Motion Photo primary image (96% quality)
+      let stillJpegBytes = null;
+      if (isMotionPhoto) {
+        const stillBlob = await new Promise((res) => recCanvas.toBlob(res, 'image/jpeg', 0.96));
+        if (stillBlob) {
+          stillJpegBytes = new Uint8Array(await stillBlob.arrayBuffer());
+        }
+      }
+
+      // Use captureStream(0) + explicit videoTrack.requestFrame() when available for tear-free VSync-locked 60fps
+      let stream = null;
+      let videoTrack = null;
+      let useManualFrameRequest = false;
+      try {
+        stream = recCanvas.captureStream(0);
+        videoTrack = stream.getVideoTracks()[0];
+        if (videoTrack && typeof videoTrack.requestFrame === 'function') {
+          useManualFrameRequest = true;
+        } else {
+          stream = recCanvas.captureStream(fps);
+        }
+      } catch (e) {
+        stream = recCanvas.captureStream(fps);
+      }
+
       let audioEl = null;
       let audioCtx = null;
 
@@ -13221,12 +14206,20 @@ body.is-poster-page .mobile-drawer {
       const chunks = [];
       let recorder;
       try {
-        recorder = new MediaRecorder(stream, chosenMime ? { mimeType: chosenMime, videoBitsPerSecond: dims.w >= 1440 ? 9000000 : dims.w >= 1080 ? 6000000 : 3500000 } : undefined);
+        const recOpts = { videoBitsPerSecond: targetBps, audioBitsPerSecond: 192000 };
+        if (chosenMime) recOpts.mimeType = chosenMime;
+        recorder = new MediaRecorder(stream, recOpts);
       } catch (e) {
-        recorder = new MediaRecorder(stream);
+        try {
+          recorder = new MediaRecorder(stream, chosenMime ? { mimeType: chosenMime } : undefined);
+        } catch (e2) {
+          recorder = new MediaRecorder(stream);
+        }
       }
 
+      let exportRafId = 0;
       const cleanupAudio = () => {
+        if (exportRafId) { cancelAnimationFrame(exportRafId); exportRafId = 0; }
         if (audioEl) { try { audioEl.pause(); audioEl.src = ''; } catch (e) {} audioEl = null; }
         if (audioCtx) { try { audioCtx.close(); } catch (e) {} audioCtx = null; }
       };
@@ -13238,7 +14231,7 @@ body.is-poster-page .mobile-drawer {
       };
 
       recorder.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
-      recorder.onstop = () => {
+      recorder.onstop = async () => {
         cleanupAudio();
         activeExportCancel = null;
         if (cancelled) {
@@ -13247,37 +14240,65 @@ body.is-poster-page .mobile-drawer {
           showToast('Export cancelled');
           return;
         }
-        const blob = new Blob(chunks, { type: chosenMime || 'video/webm' });
-        const url = URL.createObjectURL(blob);
-        const fn = 'STUDIOS-Poster-' + dims.w + 'x' + dims.h + '-' + durationSec + 's.' + ext;
-        state.exportJob = { status: 'DONE', progress: 1, output: m.output, blobUrl: url, blob, filename: fn, mime: blob.type };
+
+        const rawVideoBlob = new Blob(chunks, { type: chosenMime || 'video/webm' });
+        let finalBlob = rawVideoBlob;
+        let fn = 'STUDIOS-Poster-' + dims.w + 'x' + dims.h + '-' + fps + 'fps-' + durationSec + 's.' + videoExt;
+
+        // Package authentic Google/Apple-compatible Motion Photo 1.0 (.MP.jpg) container
+        if (isMotionPhoto && stillJpegBytes) {
+          try {
+            const videoBytes = new Uint8Array(await rawVideoBlob.arrayBuffer());
+            finalBlob = buildMotionPhotoJpegBlob(stillJpegBytes, videoBytes, rawVideoBlob.type, 0);
+            fn = 'STUDIOS-Poster-' + dims.w + 'x' + dims.h + '-' + fps + 'fps.MP.jpg';
+          } catch (mpErr) {
+            finalBlob = rawVideoBlob;
+          }
+        }
+
+        const url = URL.createObjectURL(finalBlob);
+        state.exportJob = { status: 'DONE', progress: 1, output: m.output, blobUrl: url, blob: finalBlob, filename: fn, mime: finalBlob.type };
         renderShareSheet();
         triggerDownloadBlob(url, fn);
-        showToast((m.output === 'MOTION_PHOTO' ? 'Moving photo' : 'Video') + ' ready (' + dims.w + ' × ' + dims.h + ')');
+        showToast((isMotionPhoto ? 'Live Motion Photo (.MP.jpg)' : 'Video (' + fps + ' fps)') + ' ready · ' + dims.w + ' × ' + dims.h);
       };
 
-      recorder.start(250);
+      // Use larger timeslice (1000ms) to avoid 250ms encoder flush micro-stutters on mobile
+      recorder.start(1000);
       const totalMs = durationSec * 1000;
+      const frameInterval = 1000 / fps;
       const startTs = performance.now();
+      let lastFrameTs = startTs - frameInterval;
+      let lastUiUpdateTs = 0;
 
-      const stepFrame = () => {
+      const stepFrame = (now) => {
         if (cancelled) return;
-        const elapsed = performance.now() - startTs;
-        const frac = Math.min(1, elapsed / totalMs);
-        const phase = (elapsed % 6000) / 6000;
-        E.renderPosterToCanvas(recCanvas, d, state.assets, { outScale: dims.scale, selection: null, motionPhase: phase });
-        state.exportJob.progress = Math.max(0.02, frac);
-        const bar = document.getElementById('psSheetBarFill');
-        const lbl = document.getElementById('psSheetProgLbl');
-        if (bar) bar.style.width = Math.round(frac * 100) + '%';
-        if (lbl) lbl.textContent = (m.output === 'MOTION_PHOTO' ? 'Making moving photo… ' : 'Making video… ') + Math.round(frac * 100) + '%';
-        if (elapsed < totalMs) {
-          setTimeout(stepFrame, Math.round(1000 / fps));
-        } else {
+        const elapsed = now - startTs;
+        if (elapsed >= totalMs) {
           try { if (recorder.state !== 'inactive') recorder.stop(); } catch (e) {}
+          return;
         }
+        if (now - lastFrameTs >= frameInterval - 1.5) {
+          lastFrameTs = now;
+          const phase = (elapsed % 6000) / 6000;
+          E.renderPosterToCanvas(recCanvas, d, state.assets, { outScale: dims.scale, selection: null, motionPhase: phase });
+          if (useManualFrameRequest && videoTrack) {
+            try { videoTrack.requestFrame(); } catch (e) {}
+          }
+          // Throttle DOM progress bar updates (~12Hz) so DOM repaints never steal frame budget from 60fps canvas!
+          if (now - lastUiUpdateTs >= 85) {
+            lastUiUpdateTs = now;
+            const frac = Math.min(0.99, elapsed / totalMs);
+            state.exportJob.progress = Math.max(0.02, frac);
+            const bar = document.getElementById('psSheetBarFill');
+            const lbl = document.getElementById('psSheetProgLbl');
+            if (bar) bar.style.width = Math.round(frac * 100) + '%';
+            if (lbl) lbl.textContent = (isMotionPhoto ? 'Making Live Motion Photo… ' : 'Making ' + fps + 'fps video… ') + Math.round(frac * 100) + '%';
+          }
+        }
+        exportRafId = requestAnimationFrame(stepFrame);
       };
-      stepFrame();
+      exportRafId = requestAnimationFrame(stepFrame);
     }
 
     function renderShareSheet() {
@@ -13362,8 +14383,8 @@ body.is-poster-page .mobile-drawer {
           '</div>' +
           '<div class="ps-sheet-label">Frame rate</div>' +
           '<div class="ps-sheet-seg">' +
-            [24, 30].map(f =>
-              '<button type="button" class="ps-sheet-seg-btn' + (m.fps === f ? ' is-selected' : '') + '" data-sh-fps="' + f + '"' + dis + '>' + f + '</button>'
+            [24, 30, 60].map(f =>
+              '<button type="button" class="ps-sheet-seg-btn' + (m.fps === f ? ' is-selected' : '') + '" data-sh-fps="' + f + '"' + dis + '>' + f + ' fps</button>'
             ).join('') +
           '</div>' +
           '<div class="ps-sheet-info">' + dims.w + ' × ' + dims.h + ' px · ' + m.fps + ' fps · ' + m.lengthSec + ' s</div>';
