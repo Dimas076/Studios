@@ -6552,3 +6552,450 @@ body.is-poster-page .mobile-drawer {
       width: 34px;
       height: 34px;
     }
+
+
+  
+    /* =========================================================================
+       LARGER 3-DOT MENU BUTTON (46px) & PROPORTIONAL MINI PLAYER (54x154 / 50x50)
+       ========================================================================= */
+    .nav-menu-btn {
+      width: 46px !important;
+      height: 46px !important;
+    }
+
+    .nav-menu-btn svg {
+      width: 22px !important;
+      height: 22px !important;
+    }
+
+    .bc-mini-pill {
+      width: 54px !important;
+      height: 154px !important;
+      padding: 9px 0 10px !important;
+      gap: 9px !important;
+    }
+
+    .bc-mini-pill.is-collapsed {
+      width: 50px !important;
+      height: 50px !important;
+      padding: 7px 0 !important;
+      gap: 0 !important;
+    }
+
+    .bc-ring-track {
+      stroke-width: 1 !important;
+    }
+
+    .bc-ring-progress {
+      stroke-width: 1.35 !important;
+    }
+
+    .bc-art-wrap {
+      width: 36px !important;
+      height: 36px !important;
+      border-radius: 11px !important;
+    }
+
+    .bc-mini-pill.is-collapsed .bc-art-wrap {
+      border-radius: 999px !important;
+    }
+
+    .bc-controls {
+      gap: 6px !important;
+      max-height: 92px !important;
+    }
+
+    .bc-ctrl-btn {
+      width: 38px !important;
+      height: 38px !important;
+    }
+
+    .bc-ctrl-btn svg {
+      width: 19px !important;
+      height: 19px !important;
+    }
+
+    /* =========================================================================
+       MULTI-LAYER PARALLAX + DEPTH OF FIELD (DOF) + KINETIC TYPOGRAPHY + FLIP
+       ========================================================================= */
+    .dof-depth-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+      contain: strict;
+    }
+
+    .dof-orb {
+      position: absolute;
+      border-radius: 999px;
+      will-change: transform;
+      transform: translate3d(0, 0, 0);
+      pointer-events: none;
+    }
+
+    .dof-orb-1 {
+      width: min(620px, 78vw);
+      height: min(620px, 78vw);
+      top: 12vh;
+      left: -14vw;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0.018) 38%, transparent 72%);
+    }
+
+    .dof-orb-2 {
+      width: min(540px, 72vw);
+      height: min(540px, 72vw);
+      top: 52vh;
+      right: -16vw;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.048) 0%, rgba(255, 255, 255, 0.014) 42%, transparent 74%);
+    }
+
+    .dof-orb-3 {
+      width: min(440px, 64vw);
+      height: min(440px, 64vw);
+      top: 86vh;
+      left: 24vw;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.042) 0%, rgba(255, 255, 255, 0.01) 40%, transparent 72%);
+    }
+
+    body.intro-active .dof-depth-layer,
+    body.bc-modal-open .dof-depth-layer,
+    body.poster-studio-open .dof-depth-layer {
+      opacity: 0;
+    }
+
+    /* Coverflow Progressive Optical Depth-of-Field Bokeh on Flanking Slides */
+    .vault-cf-slide {
+      transition:
+        transform 0.52s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.44s ease,
+        filter 0.44s ease !important;
+    }
+
+    .vault-cf-slide[data-dof="0"] {
+      filter: none;
+    }
+
+    .vault-cf-slide[data-dof="1"] {
+      filter: blur(1.4px) brightness(0.88);
+    }
+
+    .vault-cf-slide[data-dof="2"] {
+      filter: blur(3.2px) brightness(0.72);
+    }
+
+    .vault-cf-slide[data-dof="3"] {
+      filter: blur(5.2px) brightness(0.56);
+    }
+
+    /* Section Focal-Plane Depth-of-Field Rack Focus */
+    .dof-rack-target {
+      transition:
+        filter 0.72s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.65s ease,
+        transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .dof-rack-target.is-dof-out {
+      filter: blur(7px);
+      opacity: 0.52;
+    }
+
+    .dof-rack-target.is-dof-in {
+      filter: none;
+      opacity: 1;
+    }
+
+    /* Blur-to-Sharp Optical Image Reveal */
+    .img-blur-reveal {
+      filter: blur(14px);
+      transform: scale(1.06);
+      opacity: 0.28;
+      transition:
+        filter 0.78s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.82s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.68s ease;
+    }
+
+    .img-blur-reveal.is-revealed {
+      filter: none;
+      transform: scale(1);
+      opacity: 1;
+    }
+
+    .flip-expandable {
+      cursor: zoom-in;
+    }
+
+    /* Kinetic Typography Split Mask */
+    .kt-word-mask {
+      display: inline-block;
+      overflow: hidden;
+      vertical-align: bottom;
+      padding-bottom: 0.08em;
+      margin-bottom: -0.08em;
+    }
+
+    .kt-char,
+    .kt-word {
+      display: inline-block;
+      will-change: transform, opacity;
+      transform-origin: 50% 100%;
+    }
+
+    /* Smooth FLIP Fullscreen Image Overlay */
+    .studios-flip-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 155;
+      background: radial-gradient(circle at 50% 45%, rgba(16, 16, 22, 0.76) 0%, rgba(5, 5, 7, 0.94) 75%, rgba(3, 3, 5, 0.98) 100%);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.34s ease, visibility 0.34s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .studios-flip-backdrop.is-open {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    .studios-flip-close {
+      position: fixed;
+      top: max(18px, env(safe-area-inset-top));
+      right: max(18px, env(safe-area-inset-right));
+      z-index: 162;
+      width: 44px;
+      height: 44px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(18, 18, 22, 0.85);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      opacity: 0;
+      transform: scale(0.85);
+      transition: opacity 0.28s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease;
+    }
+
+    .studios-flip-backdrop.is-open .studios-flip-close {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .studios-flip-close:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .studios-flip-caption {
+      position: fixed;
+      left: 50%;
+      bottom: max(22px, env(safe-area-inset-bottom));
+      transform: translate3d(-50%, 14px, 0);
+      z-index: 162;
+      max-width: min(560px, 88vw);
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: rgba(16, 16, 20, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: rgba(255, 255, 255, 0.9);
+      font-size: 0.84rem;
+      letter-spacing: 0.01em;
+      text-align: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.32s ease, transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .studios-flip-backdrop.is-open .studios-flip-caption.has-text {
+      opacity: 1;
+      transform: translate3d(-50%, 0, 0);
+    }
+
+    .studios-flip-clone {
+      position: fixed;
+      z-index: 160;
+      object-fit: contain;
+      border-radius: 22px;
+      box-shadow: 0 34px 90px rgba(0, 0, 0, 0.82);
+      pointer-events: auto;
+      cursor: zoom-out;
+      will-change: transform, border-radius;
+      transform-origin: top left;
+    }
+
+    body.flip-modal-open main,
+    body.flip-modal-open .site-nav,
+    body.flip-modal-open .bc-mini-pill {
+      transition: opacity 0.28s ease;
+    }
+
+    body.flip-modal-open .bc-mini-pill {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .dof-rack-target.is-dof-out,
+      .img-blur-reveal {
+        filter: none !important;
+        opacity: 1 !important;
+        transform: none !important;
+      }
+    }
+
+  
+    /* =========================================================================
+       SAME-PAGE TOP STUDIOS FUSION STAGE (HELLO BOOT + SCROLL-SCRUBBED FUSION + CULLING)
+    ========================================================================= */
+    .intro-curtain.intro-fusion-section {
+      position: relative !important;
+      inset: auto !important;
+      z-index: 4 !important;
+      width: 100% !important;
+      height: 100svh !important;
+      min-height: 100svh !important;
+      background: linear-gradient(180deg, #050506 0%, #050506 76%, #070709 100%) !important;
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: center !important;
+      justify-content: flex-end !important;
+      padding: 0 20px clamp(13vh, 17vh, 21vh) !important;
+      overflow: hidden !important;
+      pointer-events: auto !important;
+      contain: layout paint style;
+    }
+
+    .intro-curtain.intro-fusion-section .intro-grid-mesh::after {
+      background:
+        linear-gradient(180deg, rgba(5, 5, 6, 0.25) 0%, transparent 24%, transparent 74%, #070709 100%),
+        radial-gradient(ellipse 84% 76% at 50% 54%, transparent 18%, rgba(5, 5, 6, 0.56) 58%, #070709 94%) !important;
+    }
+
+    .intro-curtain.intro-fusion-section .intro-stage {
+      position: relative;
+      width: min(760px, 92vw);
+      min-height: auto !important;
+      display: grid !important;
+      place-items: center !important;
+      z-index: 2;
+    }
+
+    /* Centered iOS "hello" cursive greeting inside top section */
+    .intro-curtain.intro-fusion-section .ios-hello-wrap {
+      grid-area: 1 / 1;
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      will-change: transform, opacity;
+    }
+
+    .intro-curtain.intro-fusion-section .ios-hello-wrap.is-hello-done {
+      display: none !important;
+    }
+
+    .intro-curtain.intro-fusion-section .intro-brand-wrap {
+      grid-area: 1 / 1;
+      opacity: 0;
+      visibility: hidden;
+      will-change: transform, opacity;
+    }
+
+    .intro-curtain.intro-fusion-section .intro-brand-wrap.is-brand-ready {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    /* Keep explosion elements mounted for smooth bidirectional GSAP scroll scrubbing */
+    .intro-curtain.intro-fusion-section .fusion-shockwave {
+      display: block !important;
+      width: 68px !important;
+      height: 68px !important;
+    }
+
+    .intro-curtain.intro-fusion-section .fusion-comic-flash {
+      display: block !important;
+      width: 92px !important;
+      height: 92px !important;
+    }
+
+    .intro-curtain.intro-fusion-section .fusion-graffiti-burst {
+      display: block !important;
+      width: 196px !important;
+      height: 196px !important;
+      left: 50% !important;
+      top: 50% !important;
+      transform: translate(-50%, -50%) !important;
+      overflow: visible !important;
+    }
+
+    .intro-scroll-cue {
+      margin-top: 24px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.44);
+      animation: introScrollCueBob 2.2s ease-in-out infinite;
+      will-change: transform, opacity;
+    }
+
+    @keyframes introScrollCueBob {
+      0%, 100% { transform: translate3d(0, 0, 0); opacity: 0.44; }
+      50% { transform: translate3d(0, 5px, 0); opacity: 0.78; }
+    }
+
+    /* Full shutdown of ALL Studios Fusion effects & layers once scrolled to Get Started (#heroActions) */
+    .intro-curtain.intro-fusion-section.is-fusion-culled {
+      pointer-events: none !important;
+    }
+
+    .intro-curtain.intro-fusion-section.is-fusion-culled > * {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+
+    .intro-curtain.intro-fusion-section.is-fusion-culled,
+    .intro-curtain.intro-fusion-section.is-fusion-culled *,
+    .intro-curtain.intro-fusion-section.is-fusion-culled *::before,
+    .intro-curtain.intro-fusion-section.is-fusion-culled *::after {
+      animation-play-state: paused !important;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .intro-curtain.intro-fusion-section {
+        display: flex !important;
+      }
+      .intro-curtain.intro-fusion-section .ios-hello-wrap {
+        display: none !important;
+      }
+      .intro-curtain.intro-fusion-section .intro-brand-wrap {
+        opacity: 1 !important;
+        visibility: visible !important;
+      }
+      .intro-curtain.intro-fusion-section .fusion-logo-piece {
+        opacity: 0 !important;
+      }
+      .intro-curtain.intro-fusion-section #curtainLogo {
+        opacity: 1 !important;
+        visibility: visible !important;
+      }
+      .intro-scroll-cue {
+        animation: none !important;
+      }
+    }

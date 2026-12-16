@@ -6572,7 +6572,453 @@ body.is-poster-page .mobile-drawer {
     }
 
 
-  </style>
+  
+    /* =========================================================================
+       LARGER 3-DOT MENU BUTTON (46px) & PROPORTIONAL MINI PLAYER (54x154 / 50x50)
+       ========================================================================= */
+    .nav-menu-btn {
+      width: 46px !important;
+      height: 46px !important;
+    }
+
+    .nav-menu-btn svg {
+      width: 22px !important;
+      height: 22px !important;
+    }
+
+    .bc-mini-pill {
+      width: 54px !important;
+      height: 154px !important;
+      padding: 9px 0 10px !important;
+      gap: 9px !important;
+    }
+
+    .bc-mini-pill.is-collapsed {
+      width: 50px !important;
+      height: 50px !important;
+      padding: 7px 0 !important;
+      gap: 0 !important;
+    }
+
+    .bc-ring-track {
+      stroke-width: 1 !important;
+    }
+
+    .bc-ring-progress {
+      stroke-width: 1.35 !important;
+    }
+
+    .bc-art-wrap {
+      width: 36px !important;
+      height: 36px !important;
+      border-radius: 11px !important;
+    }
+
+    .bc-mini-pill.is-collapsed .bc-art-wrap {
+      border-radius: 999px !important;
+    }
+
+    .bc-controls {
+      gap: 6px !important;
+      max-height: 92px !important;
+    }
+
+    .bc-ctrl-btn {
+      width: 38px !important;
+      height: 38px !important;
+    }
+
+    .bc-ctrl-btn svg {
+      width: 19px !important;
+      height: 19px !important;
+    }
+
+    /* =========================================================================
+       MULTI-LAYER PARALLAX + DEPTH OF FIELD (DOF) + KINETIC TYPOGRAPHY + FLIP
+       ========================================================================= */
+    .dof-depth-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+      contain: strict;
+    }
+
+    .dof-orb {
+      position: absolute;
+      border-radius: 999px;
+      will-change: transform;
+      transform: translate3d(0, 0, 0);
+      pointer-events: none;
+    }
+
+    .dof-orb-1 {
+      width: min(620px, 78vw);
+      height: min(620px, 78vw);
+      top: 12vh;
+      left: -14vw;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0.018) 38%, transparent 72%);
+    }
+
+    .dof-orb-2 {
+      width: min(540px, 72vw);
+      height: min(540px, 72vw);
+      top: 52vh;
+      right: -16vw;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.048) 0%, rgba(255, 255, 255, 0.014) 42%, transparent 74%);
+    }
+
+    .dof-orb-3 {
+      width: min(440px, 64vw);
+      height: min(440px, 64vw);
+      top: 86vh;
+      left: 24vw;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.042) 0%, rgba(255, 255, 255, 0.01) 40%, transparent 72%);
+    }
+
+    body.intro-active .dof-depth-layer,
+    body.bc-modal-open .dof-depth-layer,
+    body.poster-studio-open .dof-depth-layer {
+      opacity: 0;
+    }
+
+    /* Coverflow Progressive Optical Depth-of-Field Bokeh on Flanking Slides */
+    .vault-cf-slide {
+      transition:
+        transform 0.52s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.44s ease,
+        filter 0.44s ease !important;
+    }
+
+    .vault-cf-slide[data-dof="0"] {
+      filter: none;
+    }
+
+    .vault-cf-slide[data-dof="1"] {
+      filter: blur(1.4px) brightness(0.88);
+    }
+
+    .vault-cf-slide[data-dof="2"] {
+      filter: blur(3.2px) brightness(0.72);
+    }
+
+    .vault-cf-slide[data-dof="3"] {
+      filter: blur(5.2px) brightness(0.56);
+    }
+
+    /* Section Focal-Plane Depth-of-Field Rack Focus */
+    .dof-rack-target {
+      transition:
+        filter 0.72s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.65s ease,
+        transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .dof-rack-target.is-dof-out {
+      filter: blur(7px);
+      opacity: 0.52;
+    }
+
+    .dof-rack-target.is-dof-in {
+      filter: none;
+      opacity: 1;
+    }
+
+    /* Blur-to-Sharp Optical Image Reveal */
+    .img-blur-reveal {
+      filter: blur(14px);
+      transform: scale(1.06);
+      opacity: 0.28;
+      transition:
+        filter 0.78s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.82s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.68s ease;
+    }
+
+    .img-blur-reveal.is-revealed {
+      filter: none;
+      transform: scale(1);
+      opacity: 1;
+    }
+
+    .flip-expandable {
+      cursor: zoom-in;
+    }
+
+    /* Kinetic Typography Split Mask */
+    .kt-word-mask {
+      display: inline-block;
+      overflow: hidden;
+      vertical-align: bottom;
+      padding-bottom: 0.08em;
+      margin-bottom: -0.08em;
+    }
+
+    .kt-char,
+    .kt-word {
+      display: inline-block;
+      will-change: transform, opacity;
+      transform-origin: 50% 100%;
+    }
+
+    /* Smooth FLIP Fullscreen Image Overlay */
+    .studios-flip-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 155;
+      background: radial-gradient(circle at 50% 45%, rgba(16, 16, 22, 0.76) 0%, rgba(5, 5, 7, 0.94) 75%, rgba(3, 3, 5, 0.98) 100%);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.34s ease, visibility 0.34s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .studios-flip-backdrop.is-open {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    .studios-flip-close {
+      position: fixed;
+      top: max(18px, env(safe-area-inset-top));
+      right: max(18px, env(safe-area-inset-right));
+      z-index: 162;
+      width: 44px;
+      height: 44px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(18, 18, 22, 0.85);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      opacity: 0;
+      transform: scale(0.85);
+      transition: opacity 0.28s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease;
+    }
+
+    .studios-flip-backdrop.is-open .studios-flip-close {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .studios-flip-close:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .studios-flip-caption {
+      position: fixed;
+      left: 50%;
+      bottom: max(22px, env(safe-area-inset-bottom));
+      transform: translate3d(-50%, 14px, 0);
+      z-index: 162;
+      max-width: min(560px, 88vw);
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: rgba(16, 16, 20, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: rgba(255, 255, 255, 0.9);
+      font-size: 0.84rem;
+      letter-spacing: 0.01em;
+      text-align: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.32s ease, transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .studios-flip-backdrop.is-open .studios-flip-caption.has-text {
+      opacity: 1;
+      transform: translate3d(-50%, 0, 0);
+    }
+
+    .studios-flip-clone {
+      position: fixed;
+      z-index: 160;
+      object-fit: contain;
+      border-radius: 22px;
+      box-shadow: 0 34px 90px rgba(0, 0, 0, 0.82);
+      pointer-events: auto;
+      cursor: zoom-out;
+      will-change: transform, border-radius;
+      transform-origin: top left;
+    }
+
+    body.flip-modal-open main,
+    body.flip-modal-open .site-nav,
+    body.flip-modal-open .bc-mini-pill {
+      transition: opacity 0.28s ease;
+    }
+
+    body.flip-modal-open .bc-mini-pill {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .dof-rack-target.is-dof-out,
+      .img-blur-reveal {
+        filter: none !important;
+        opacity: 1 !important;
+        transform: none !important;
+      }
+    }
+
+  
+    /* =========================================================================
+       SAME-PAGE TOP STUDIOS FUSION STAGE (HELLO BOOT + SCROLL-SCRUBBED FUSION + CULLING)
+    ========================================================================= */
+    .intro-curtain.intro-fusion-section {
+      position: relative !important;
+      inset: auto !important;
+      z-index: 4 !important;
+      width: 100% !important;
+      height: 100svh !important;
+      min-height: 100svh !important;
+      background: linear-gradient(180deg, #050506 0%, #050506 76%, #070709 100%) !important;
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: center !important;
+      justify-content: flex-end !important;
+      padding: 0 20px clamp(13vh, 17vh, 21vh) !important;
+      overflow: hidden !important;
+      pointer-events: auto !important;
+      contain: layout paint style;
+    }
+
+    .intro-curtain.intro-fusion-section .intro-grid-mesh::after {
+      background:
+        linear-gradient(180deg, rgba(5, 5, 6, 0.25) 0%, transparent 24%, transparent 74%, #070709 100%),
+        radial-gradient(ellipse 84% 76% at 50% 54%, transparent 18%, rgba(5, 5, 6, 0.56) 58%, #070709 94%) !important;
+    }
+
+    .intro-curtain.intro-fusion-section .intro-stage {
+      position: relative;
+      width: min(760px, 92vw);
+      min-height: auto !important;
+      display: grid !important;
+      place-items: center !important;
+      z-index: 2;
+    }
+
+    /* Centered iOS "hello" cursive greeting inside top section */
+    .intro-curtain.intro-fusion-section .ios-hello-wrap {
+      grid-area: 1 / 1;
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      will-change: transform, opacity;
+    }
+
+    .intro-curtain.intro-fusion-section .ios-hello-wrap.is-hello-done {
+      display: none !important;
+    }
+
+    .intro-curtain.intro-fusion-section .intro-brand-wrap {
+      grid-area: 1 / 1;
+      opacity: 0;
+      visibility: hidden;
+      will-change: transform, opacity;
+    }
+
+    .intro-curtain.intro-fusion-section .intro-brand-wrap.is-brand-ready {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    /* Keep explosion elements mounted for smooth bidirectional GSAP scroll scrubbing */
+    .intro-curtain.intro-fusion-section .fusion-shockwave {
+      display: block !important;
+      width: 68px !important;
+      height: 68px !important;
+    }
+
+    .intro-curtain.intro-fusion-section .fusion-comic-flash {
+      display: block !important;
+      width: 92px !important;
+      height: 92px !important;
+    }
+
+    .intro-curtain.intro-fusion-section .fusion-graffiti-burst {
+      display: block !important;
+      width: 196px !important;
+      height: 196px !important;
+      left: 50% !important;
+      top: 50% !important;
+      transform: translate(-50%, -50%) !important;
+      overflow: visible !important;
+    }
+
+    .intro-scroll-cue {
+      margin-top: 24px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.44);
+      animation: introScrollCueBob 2.2s ease-in-out infinite;
+      will-change: transform, opacity;
+    }
+
+    @keyframes introScrollCueBob {
+      0%, 100% { transform: translate3d(0, 0, 0); opacity: 0.44; }
+      50% { transform: translate3d(0, 5px, 0); opacity: 0.78; }
+    }
+
+    /* Full shutdown of ALL Studios Fusion effects & layers once scrolled to Get Started (#heroActions) */
+    .intro-curtain.intro-fusion-section.is-fusion-culled {
+      pointer-events: none !important;
+    }
+
+    .intro-curtain.intro-fusion-section.is-fusion-culled > * {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+
+    .intro-curtain.intro-fusion-section.is-fusion-culled,
+    .intro-curtain.intro-fusion-section.is-fusion-culled *,
+    .intro-curtain.intro-fusion-section.is-fusion-culled *::before,
+    .intro-curtain.intro-fusion-section.is-fusion-culled *::after {
+      animation-play-state: paused !important;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .intro-curtain.intro-fusion-section {
+        display: flex !important;
+      }
+      .intro-curtain.intro-fusion-section .ios-hello-wrap {
+        display: none !important;
+      }
+      .intro-curtain.intro-fusion-section .intro-brand-wrap {
+        opacity: 1 !important;
+        visibility: visible !important;
+      }
+      .intro-curtain.intro-fusion-section .fusion-logo-piece {
+        opacity: 0 !important;
+      }
+      .intro-curtain.intro-fusion-section #curtainLogo {
+        opacity: 1 !important;
+        visibility: visible !important;
+      }
+      .intro-scroll-cue {
+        animation: none !important;
+      }
+    }
+
+</style>
 </head>
 <body>
   <!-- TOP SCROLL PROGRESS -->
@@ -6610,134 +7056,7 @@ body.is-poster-page .mobile-drawer {
 
       </div>
 
-  <!-- iOS HELLO BOOT INTRO (BOLD CALLIGRAPHY + FAST-TO-SLOW BG + VECTORS, NO SKIP) -->
-  <div class="intro-curtain" id="introCurtain" aria-label="Welcome to STUDIOS">
-    <div class="intro-grid-mesh" aria-hidden="true"></div>
-    <div class="intro-ambient-glow" aria-hidden="true"></div>
-
-    <!-- Fast-to-slow moving kinetic background typography -->
-    <div class="intro-bg-kinetic" aria-hidden="true">
-      <div class="intro-bg-row" id="introBgRow1">
-        <span>STUDIOS</span><span>LIQUID GLASS</span><span>PURE SOUND</span><span>MONOCHROME</span><span>STUDIOS</span><span>LIQUID GLASS</span>
-      </div>
-      <div class="intro-bg-row is-outline" id="introBgRow2">
-        <span>AUDIOPHILE</span><span>RUST DSP</span><span>MEDIA3 FLOAT</span><span>HYPER ISLAND</span><span>AUDIOPHILE</span><span>RUST DSP</span>
-      </div>
-      <div class="intro-bg-row" id="introBgRow3">
-        <span>LISTEN TOGETHER</span><span>LIVE CHORDS</span><span>SPATIAL 8D</span><span>BIT-PERFECT</span><span>LISTEN TOGETHER</span><span>LIVE CHORDS</span>
-      </div>
-    </div>
-
-    <!-- Minimalist monochrome geometric vector accents -->
-    <svg class="intro-bg-vectors" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice" fill="none" aria-hidden="true">
-      <g class="intro-vector-ring">
-        <circle cx="600" cy="350" r="245" stroke="#ffffff" stroke-width="0.8" stroke-dasharray="6 12" opacity="0.55"/>
-        <circle cx="600" cy="350" r="320" stroke="#ffffff" stroke-width="0.6" stroke-dasharray="2 18" opacity="0.35"/>
-      </g>
-      <line x1="60" y1="60" x2="96" y2="60" stroke="#ffffff" stroke-width="1.2" opacity="0.6"/>
-      <line x1="60" y1="60" x2="60" y2="96" stroke="#ffffff" stroke-width="1.2" opacity="0.6"/>
-      <line x1="1140" y1="60" x2="1104" y2="60" stroke="#ffffff" stroke-width="1.2" opacity="0.6"/>
-      <line x1="1140" y1="60" x2="1140" y2="96" stroke="#ffffff" stroke-width="1.2" opacity="0.6"/>
-      <line x1="60" y1="640" x2="96" y2="640" stroke="#ffffff" stroke-width="1.2" opacity="0.6"/>
-      <line x1="60" y1="640" x2="60" y2="604" stroke="#ffffff" stroke-width="1.2" opacity="0.6"/>
-      <line x1="1140" y1="640" x2="1104" y2="640" stroke="#ffffff" stroke-width="1.2" opacity="0.6"/>
-      <line x1="1140" y1="640" x2="1140" y2="604" stroke="#ffffff" stroke-width="1.2" opacity="0.6"/>
-      <path d="M 140 595 Q 370 565, 600 595 T 1060 595" stroke="#ffffff" stroke-width="0.9" opacity="0.35"/>
-    </svg>
-
-    <div class="intro-stage">
-      <!-- Phase 1: Bold, Large Apple iOS Setup "hello" -->
-      <div class="ios-hello-wrap" id="iosHelloWrap">
-        <svg class="ios-hello-svg" viewBox="0 0 560 190" aria-label="hello">
-          <path class="ios-hello-path" id="iosHelloPath"
-            d="M 38 134 C 60 116, 98 60, 102 30 C 104 14, 88 12, 82 30 C 72 58, 64 108, 60 144
-               C 65 112, 86 82, 106 82 C 122 82, 120 104, 114 126 C 110 140, 122 146, 138 134
-               C 160 118, 186 94, 188 80 C 189 68, 174 68, 162 82 C 148 100, 146 134, 168 140
-               C 192 146, 222 118, 244 80 C 264 46, 270 22, 258 18 C 246 14, 234 38, 226 78
-               C 218 116, 224 142, 248 140 C 272 138, 298 108, 318 74 C 338 42, 344 22, 332 18
-               C 320 14, 308 38, 300 78 C 292 116, 298 142, 324 140 C 346 138, 370 112, 388 90
-               C 402 74, 430 74, 440 94 C 450 114, 436 142, 410 142 C 384 142, 374 118, 386 96
-               C 396 74, 430 74, 448 96 C 460 110, 486 112, 512 94" />
-          <circle class="ios-hello-dot" id="iosHelloDot" cx="526" cy="88" r="6" />
-        </svg>
-      </div>
-
-      <!-- Phase 2: STUDIOS (Fixed slot, NFS Unbound Graffiti Glitch) + Made with @Fadiba -->
-      <div class="intro-brand-wrap" id="introBrandWrap">
-        <div class="intro-fusion-stage" id="introFusionStage">
-          <div class="fusion-logo-piece is-left" id="fusionLogoSpotify" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="#FFFFFF" xmlns="http://www.w3.org/2000/svg">
-              <path d="M12 2C6.477 2 2 6.477 2 12s4.477 10 10 10 10-4.477 10-10S17.523 2 12 2zm4.586 14.424c-.18.294-.564.386-.857.207-2.347-1.434-5.302-1.758-8.782-.963-.335.076-.668-.133-.744-.468-.076-.335.133-.668.468-.744 3.809-.87 7.077-.495 9.708 1.112.293.179.386.563.207.856zm1.224-2.724c-.226.367-.706.483-1.073.257-2.687-1.651-6.783-2.13-9.963-1.165-.412.125-.848-.108-.973-.52-.125-.412.108-.848.52-.973 3.633-1.102 8.146-.568 11.232 1.328.367.226.483.706.257 1.073zm.105-2.835C14.692 8.951 9.376 8.775 6.3 9.708c-.494.15-1.016-.129-1.166-.623-.15-.494.129-1.016.623-1.166 3.531-1.071 9.402-.865 13.113 1.338.444.264.59.838.326 1.282-.264.444-.837.59-1.281.326z"/>
-            </svg>
-          </div>
-          <div class="fusion-logo-piece is-right" id="fusionLogoStudios" aria-hidden="true">
-            <img src="/assets/studios_solo_logo.png" alt=""  decoding="async" />
-          </div>
-          <div class="fusion-shockwave" id="fusionShockwave" aria-hidden="true"></div>
-          <!-- Cel-shaded comic impact star core (hidden until exact collision) -->
-          <svg class="fusion-comic-flash" id="fusionComicFlash" viewBox="0 0 120 120" fill="none" aria-hidden="true">
-            <polygon points="60,4 70,38 106,18 82,50 116,60 82,70 104,102 70,82 60,116 50,82 16,102 38,70 4,60 38,50 14,18 50,38" fill="#FFFFFF" stroke="#070709" stroke-width="3.5" stroke-linejoin="round"/>
-          </svg>
-          <!-- Authentic Need for Speed Unbound Cel-Shaded Street-Art Graffiti Burst (hidden until exact collision) -->
-          <svg class="fusion-graffiti-burst" id="fusionGraffitiBurst" viewBox="0 0 320 210" fill="none" aria-hidden="true">
-            <!-- Wave 1: Thick black-outlined white street-art lightning bolts -->
-            <g class="nfs-shard" data-dx="-64" data-dy="-42" data-rot="-22" data-delay="0">
-              <path d="M138 92 L96 64 L112 84 L62 66" stroke="#070709" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
-              <path d="M138 92 L96 64 L112 84 L62 66" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
-            </g>
-            <g class="nfs-shard" data-dx="68" data-dy="-38" data-rot="24" data-delay="0">
-              <path d="M182 92 L226 62 L210 84 L262 68" stroke="#070709" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
-              <path d="M182 92 L226 62 L210 84 L262 68" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
-            </g>
-            <g class="nfs-shard" data-dx="-62" data-dy="46" data-rot="-20" data-delay="0.02">
-              <path d="M138 118 L92 146 L112 128 L66 156" stroke="#070709" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
-              <path d="M138 118 L92 146 L112 128 L66 156" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-            </g>
-            <g class="nfs-shard" data-dx="64" data-dy="44" data-rot="22" data-delay="0.02">
-              <path d="M182 118 L228 148 L208 128 L256 154" stroke="#070709" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
-              <path d="M182 118 L228 148 L208 128 L256 154" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-            </g>
-            <!-- Kinetic curved graffiti drift swooshes -->
-            <path class="nfs-swoosh" data-dx="-24" data-dy="-28" data-rot="-32" data-delay="0.03" d="M116 74 Q160 22 214 58" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="48 14"/>
-            <path class="nfs-swoosh" data-dx="24" data-dy="28" data-rot="30" data-delay="0.03" d="M204 136 Q160 188 106 152" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="44 12"/>
-            <!-- Comic angular shatter shards (outlined for NFS Unbound cel-shaded pop) -->
-            <polygon class="nfs-shard" data-dx="-78" data-dy="-10" data-rot="-44" data-delay="0" points="124,100 94,88 102,108" fill="#FFFFFF" stroke="#070709" stroke-width="2.2"/>
-            <polygon class="nfs-shard" data-dx="80" data-dy="8" data-rot="42" data-delay="0" points="196,104 226,92 218,116" fill="#FFFFFF" stroke="#070709" stroke-width="2.2"/>
-            <polygon class="nfs-shard" data-dx="-10" data-dy="-68" data-rot="-18" data-delay="0.01" points="154,74 162,38 172,68" fill="#FFFFFF" stroke="#070709" stroke-width="2.2"/>
-            <polygon class="nfs-shard" data-dx="12" data-dy="68" data-rot="20" data-delay="0.01" points="164,136 156,172 146,142" fill="#FFFFFF" stroke="#070709" stroke-width="2.2"/>
-            <!-- Street-tag graffiti doodles: hollow 4-pt stars, bold X marks, speed chevrons, ink drops -->
-            <path class="nfs-shard" data-dx="-84" data-dy="-48" data-rot="-55" data-delay="0.04" d="M108 62 L113 50 L118 62 L130 67 L118 72 L113 84 L108 72 L96 67 Z" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linejoin="round"/>
-            <path class="nfs-shard" data-dx="86" data-dy="46" data-rot="55" data-delay="0.04" d="M208 142 L212 132 L216 142 L226 146 L216 150 L212 160 L208 150 L198 146 Z" fill="#FFFFFF"/>
-            <path class="nfs-shard" data-dx="72" data-dy="-60" data-rot="38" data-delay="0.05" d="M204 54 L218 68 M218 54 L204 68" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round"/>
-            <path class="nfs-shard" data-dx="-74" data-dy="58" data-rot="-38" data-delay="0.05" d="M102 142 L116 156 M116 142 L102 156" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round"/>
-            <path class="nfs-shard" data-dx="-94" data-dy="12" data-rot="-10" data-delay="0.03" d="M98 98 L88 106 L98 114 M86 98 L76 106 L86 114" stroke="#E4E4E7" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-            <path class="nfs-shard" data-dx="94" data-dy="-12" data-rot="10" data-delay="0.03" d="M222 96 L232 104 L222 112 M234 96 L244 104 L234 112" stroke="#E4E4E7" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle class="nfs-shard" data-dx="-52" data-dy="-62" data-rot="0" data-delay="0.02" cx="126" cy="68" r="4" fill="#FFFFFF"/>
-            <circle class="nfs-shard" data-dx="54" data-dy="60" data-rot="0" data-delay="0.02" cx="194" cy="142" r="4.2" fill="#FFFFFF"/>
-            <circle class="nfs-shard" data-dx="44" data-dy="-68" data-rot="0" data-delay="0.04" cx="182" cy="58" r="3" fill="#D4D4D8"/>
-            <circle class="nfs-shard" data-dx="-46" data-dy="66" data-rot="0" data-delay="0.04" cx="136" cy="150" r="3.2" fill="#D4D4D8"/>
-          </svg>
-          <img src="/assets/user_logo.png" alt="STUDIOS emblem" class="intro-brand-logo" id="curtainLogo"  decoding="async" />
-        </div>
-        <div class="intro-studios-slot">
-          <div class="glitch-word-wrap" id="introGlitchWrap">
-            <svg class="nfs-graffiti-fx" viewBox="0 0 420 150" fill="none" aria-hidden="true">
-          <path d="M22 46 L52 24 L42 54 L76 34" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
-          <path d="M350 28 L382 14 L368 44 L402 32" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>
-          <path d="M34 118 Q128 142 220 124 T392 114" stroke="#ffffff" stroke-width="2.4" stroke-dasharray="12 8" stroke-linecap="round" opacity="0.72"/>
-          <path d="M188 12 L198 28 L216 14 L208 32" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" opacity="0.82"/>
-          <circle cx="88" cy="22" r="3" fill="#ffffff" opacity="0.8"/>
-          <circle cx="332" cy="126" r="3.5" fill="#ffffff" opacity="0.8"/>
-          <line x1="14" y1="84" x2="54" y2="78" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.75"/>
-          <line x1="364" y1="74" x2="408" y2="68" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.75"/>
-        </svg>
-            <span class="intro-studios-word dynamic-font-target" id="introStudiosWord" data-text="STUDIOS">STUDIOS</span>
-          </div>
-        </div>
-        <div class="intro-made-by" id="introMadeBy">Made with <strong>@Fadiba</strong></div>
-      </div>
-    </div>
-  </div>
+  
 
   <!-- NAVIGATION (SINGLE LOGO + SMALL MONOCHROME IG & TELEGRAM BUTTONS) -->
   <header class="site-nav" id="siteNav">
@@ -6792,30 +7111,30 @@ body.is-poster-page .mobile-drawer {
     aria-label="BitChord Mini Music Player"
   >
     <!-- Expanded Pill Razor-Thin Outline Timeline -->
-    <svg class="bc-ring bc-ring-pill" viewBox="0 0 44 124" aria-hidden="true">
-      <rect class="bc-ring-track" x="0.85" y="0.85" width="42.3" height="122.3" rx="21.15" ry="21.15" />
+    <svg class="bc-ring bc-ring-pill" viewBox="0 0 54 154" aria-hidden="true">
+      <rect class="bc-ring-track" x="0.9" y="0.9" width="52.2" height="152.2" rx="26.1" ry="26.1" />
       <rect
         class="bc-ring-progress"
         id="bcPillProgress"
-        x="0.85"
-        y="0.85"
-        width="42.3"
-        height="122.3"
-        rx="21.15"
-        ry="21.15"
+        x="0.9"
+        y="0.9"
+        width="52.2"
+        height="152.2"
+        rx="26.1"
+        ry="26.1"
       />
     </svg>
 
     <!-- Collapsed Circle Orb Razor-Thin Outline Timeline -->
-    <svg class="bc-ring bc-ring-orb" viewBox="0 0 40 40" aria-hidden="true">
-      <circle class="bc-ring-track" cx="20" cy="20" r="19" />
+    <svg class="bc-ring bc-ring-orb" viewBox="0 0 50 50" aria-hidden="true">
+      <circle class="bc-ring-track" cx="25" cy="25" r="24" />
       <circle
         class="bc-ring-progress"
         id="bcOrbProgress"
-        cx="20"
-        cy="20"
-        r="19"
-        transform="rotate(-90 20 20)"
+        cx="25"
+        cy="25"
+        r="24"
+        transform="rotate(-90 25 25)"
       />
     </svg>
 
@@ -7000,6 +7319,166 @@ body.is-poster-page .mobile-drawer {
   </div>
 
   <main id="top">
+    <!-- SECTION 00: STUDIOS SCROLL-DRIVEN LOGO FUSION (TOP OF SAME PAGE) -->
+    <section class="intro-curtain intro-fusion-section" id="introCurtain" aria-label="Welcome to STUDIOS">
+      <div class="intro-grid-mesh" aria-hidden="true"></div>
+      <div class="intro-ambient-glow" aria-hidden="true"></div>
+
+      <!-- Subtle kinetic background typography (scrubbed by scroll) -->
+      <div class="intro-bg-kinetic" aria-hidden="true">
+        <div class="intro-bg-row" id="introBgRow1">
+          <span>STUDIOS</span><span>LIQUID GLASS</span><span>PURE SOUND</span><span>MONOCHROME</span><span>STUDIOS</span><span>LIQUID GLASS</span>
+        </div>
+        <div class="intro-bg-row is-outline" id="introBgRow2">
+          <span>AUDIOPHILE</span><span>RUST DSP</span><span>MEDIA3 FLOAT</span><span>HYPER ISLAND</span><span>AUDIOPHILE</span><span>RUST DSP</span>
+        </div>
+        <div class="intro-bg-row" id="introBgRow3">
+          <span>LISTEN TOGETHER</span><span>LIVE CHORDS</span><span>SPATIAL 8D</span><span>BIT-PERFECT</span><span>LISTEN TOGETHER</span><span>LIVE CHORDS</span>
+        </div>
+      </div>
+
+      <!-- Minimalist monochrome geometric vector accents -->
+      <svg class="intro-bg-vectors" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice" fill="none" aria-hidden="true">
+        <g class="intro-vector-ring">
+          <circle cx="600" cy="350" r="245" stroke="#ffffff" stroke-width="0.8" stroke-dasharray="6 12" opacity="0.55"/>
+          <circle cx="600" cy="350" r="320" stroke="#ffffff" stroke-width="0.6" stroke-dasharray="2 18" opacity="0.35"/>
+        </g>
+        <line x1="60" y1="60" x2="96" y2="60" stroke="#ffffff" stroke-width="1.2" opacity="0.6"/>
+        <line x1="60" y1="60" x2="60" y2="96" stroke="#ffffff" stroke-width="1.2" opacity="0.6"/>
+        <line x1="1140" y1="60" x2="1104" y2="60" stroke="#ffffff" stroke-width="1.2" opacity="0.6"/>
+        <line x1="1140" y1="60" x2="1140" y2="96" stroke="#ffffff" stroke-width="1.2" opacity="0.6"/>
+        <line x1="60" y1="640" x2="96" y2="640" stroke="#ffffff" stroke-width="1.2" opacity="0.6"/>
+        <line x1="60" y1="640" x2="60" y2="604" stroke="#ffffff" stroke-width="1.2" opacity="0.6"/>
+        <line x1="1140" y1="640" x2="1104" y2="640" stroke="#ffffff" stroke-width="1.2" opacity="0.6"/>
+        <line x1="1140" y1="640" x2="1140" y2="604" stroke="#ffffff" stroke-width="1.2" opacity="0.6"/>
+        <path d="M 140 595 Q 370 565, 600 595 T 1060 595" stroke="#ffffff" stroke-width="0.9" opacity="0.35"/>
+      </svg>
+
+      <div class="intro-stage">
+        <!-- Phase 0: Apple iOS Cursive "hello" Boot Greeting (plays once on initial load, then reveals STUDIOS + unmerged logos) -->
+        <div class="ios-hello-wrap" id="iosHelloWrap" aria-label="hello">
+          <svg class="ios-hello-svg" viewBox="0 0 560 190" aria-hidden="true">
+            <path class="ios-hello-path" id="iosHelloPath"
+              d="M 38 134 C 60 116, 98 60, 102 30 C 104 14, 88 12, 82 30 C 72 58, 64 108, 60 144
+                 C 65 112, 86 82, 106 82 C 122 82, 120 104, 114 126 C 110 140, 122 146, 138 134
+                 C 160 118, 186 94, 188 80 C 189 68, 174 68, 162 82 C 148 100, 146 134, 168 140
+                 C 192 146, 222 118, 244 80 C 264 46, 270 22, 258 18 C 246 14, 234 38, 226 78
+                 C 218 116, 224 142, 248 140 C 272 138, 298 108, 318 74 C 338 42, 344 22, 332 18
+                 C 320 14, 308 38, 300 78 C 292 116, 298 142, 324 140 C 346 138, 370 112, 388 90
+                 C 402 74, 430 74, 440 94 C 450 114, 436 142, 410 142 C 384 142, 374 118, 386 96
+                 C 396 74, 430 74, 448 96 C 460 110, 486 112, 512 94" />
+            <circle class="ios-hello-dot" id="iosHelloDot" cx="526" cy="88" r="6" />
+          </svg>
+        </div>
+
+        <!-- STUDIOS + Unmerged Logos (start slightly below center -> fuse & burst as scroll lifts them to center-slightly-up) -->
+        <div class="intro-brand-wrap" id="introBrandWrap">
+          <div class="intro-fusion-stage" id="introFusionStage">
+            <div class="fusion-logo-piece is-left" id="fusionLogoSpotify" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="#FFFFFF" xmlns="http://www.w3.org/2000/svg">
+                <path d="M12 2C6.477 2 2 6.477 2 12s4.477 10 10 10 10-4.477 10-10S17.523 2 12 2zm4.586 14.424c-.18.294-.564.386-.857.207-2.347-1.434-5.302-1.758-8.782-.963-.335.076-.668-.133-.744-.468-.076-.335.133-.668.468-.744 3.809-.87 7.077-.495 9.708 1.112.293.179.386.563.207.856zm1.224-2.724c-.226.367-.706.483-1.073.257-2.687-1.651-6.783-2.13-9.963-1.165-.412.125-.848-.108-.973-.52-.125-.412.108-.848.52-.973 3.633-1.102 8.146-.568 11.232 1.328.367.226.483.706.257 1.073zm.105-2.835C14.692 8.951 9.376 8.775 6.3 9.708c-.494.15-1.016-.129-1.166-.623-.15-.494.129-1.016.623-1.166 3.531-1.071 9.402-.865 13.113 1.338.444.264.59.838.326 1.282-.264.444-.837.59-1.281.326z"/>
+              </svg>
+            </div>
+            <div class="fusion-logo-piece is-right" id="fusionLogoStudios" aria-hidden="true">
+              <img src="/assets/studios_solo_logo.png" alt="" decoding="async" />
+            </div>
+            <div class="fusion-shockwave" id="fusionShockwave" aria-hidden="true"></div>
+            <!-- Tight cel-shaded comic impact star core right at collision center -->
+            <svg class="fusion-comic-flash" id="fusionComicFlash" viewBox="0 0 120 120" fill="none" aria-hidden="true">
+              <polygon points="60,8 69,40 100,22 80,50 112,60 80,70 100,98 69,80 60,112 51,80 20,98 40,70 8,60 40,50 20,22 51,40" fill="#FFFFFF" stroke="#070709" stroke-width="3.5" stroke-linejoin="round"/>
+            </svg>
+            <!-- Concentrated Collision-Core Shatter Burst (tight ±24..64px radius right at impact point) -->
+            <svg class="fusion-graffiti-burst" id="fusionGraffitiBurst" viewBox="0 0 220 220" fill="none" aria-hidden="true">
+              <!-- Wave 1: 6 Tight Black-Outlined White Street-Art Lightning Bolts -->
+              <g class="nfs-shard" data-dx="-42" data-dy="-34" data-rot="-22" data-delay="0">
+                <path d="M100 100 L82 84 L90 94 L68 82" stroke="#050506" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M100 100 L82 84 L90 94 L68 82" stroke="#FFFFFF" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"/>
+              </g>
+              <g class="nfs-shard" data-dx="44" data-dy="-32" data-rot="22" data-delay="0">
+                <path d="M120 100 L138 84 L130 94 L152 82" stroke="#050506" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M120 100 L138 84 L130 94 L152 82" stroke="#FFFFFF" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"/>
+              </g>
+              <g class="nfs-shard" data-dx="-40" data-dy="36" data-rot="-20" data-delay="0.008">
+                <path d="M100 120 L80 136 L90 126 L68 140" stroke="#050506" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M100 120 L80 136 L90 126 L68 140" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </g>
+              <g class="nfs-shard" data-dx="42" data-dy="34" data-rot="20" data-delay="0.008">
+                <path d="M120 120 L140 136 L130 126 L152 140" stroke="#050506" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M120 120 L140 136 L130 126 L152 140" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </g>
+              <g class="nfs-shard" data-dx="-8" data-dy="-48" data-rot="-12" data-delay="0.012">
+                <path d="M108 94 L102 74 L112 82 L106 60" stroke="#050506" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M108 94 L102 74 L112 82 L106 60" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+              </g>
+              <g class="nfs-shard" data-dx="8" data-dy="48" data-rot="14" data-delay="0.012">
+                <path d="M112 126 L118 146 L108 138 L114 160" stroke="#050506" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M112 126 L118 146 L108 138 L114 160" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+              </g>
+
+              <!-- Wave 2: 8 Tight Jagged Glass/Crystal Shatter Shards Right Around Impact Core -->
+              <polygon class="nfs-shard" data-dx="-54" data-dy="-8" data-rot="-58" data-delay="0" points="92,104 72,96 78,114" fill="#FFFFFF" stroke="#050506" stroke-width="2.4"/>
+              <polygon class="nfs-shard" data-dx="54" data-dy="6" data-rot="62" data-delay="0" points="128,106 148,98 142,116" fill="#FFFFFF" stroke="#050506" stroke-width="2.4"/>
+              <polygon class="nfs-shard" data-dx="-34" data-dy="-46" data-rot="-72" data-delay="0.006" points="100,90 90,72 106,82" fill="#FFFFFF"/>
+              <polygon class="nfs-shard" data-dx="36" data-dy="-44" data-rot="70" data-delay="0.006" points="120,90 130,72 114,82" fill="#FFFFFF"/>
+              <polygon class="nfs-shard" data-dx="-36" data-dy="46" data-rot="-84" data-delay="0.01" points="100,130 90,148 106,138" fill="#FFFFFF"/>
+              <polygon class="nfs-shard" data-dx="36" data-dy="46" data-rot="82" data-delay="0.01" points="120,130 130,148 114,138" fill="#FFFFFF"/>
+              <polygon class="nfs-shard" data-dx="-52" data-dy="22" data-rot="-48" data-delay="0.014" points="90,118 74,126 84,130" fill="#E4E4E7"/>
+              <polygon class="nfs-shard" data-dx="52" data-dy="-22" data-rot="50" data-delay="0.014" points="130,102 146,94 136,90" fill="#E4E4E7"/>
+
+              <!-- Wave 3: 6 Crisp Short Radial Impact Streaks -->
+              <line class="nfs-shard" data-dx="-62" data-dy="1" data-rot="-5" data-delay="0.006" x1="94" y1="110" x2="66" y2="110" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+              <line class="nfs-shard" data-dx="62" data-dy="-1" data-rot="5" data-delay="0.006" x1="126" y1="110" x2="154" y2="110" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+              <line class="nfs-shard" data-dx="-48" data-dy="-40" data-rot="-10" data-delay="0.012" x1="98" y1="98" x2="76" y2="80" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/>
+              <line class="nfs-shard" data-dx="48" data-dy="-40" data-rot="10" data-delay="0.012" x1="122" y1="98" x2="144" y2="80" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/>
+              <line class="nfs-shard" data-dx="-48" data-dy="40" data-rot="10" data-delay="0.012" x1="98" y1="122" x2="76" y2="140" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/>
+              <line class="nfs-shard" data-dx="48" data-dy="40" data-rot="-10" data-delay="0.012" x1="122" y1="122" x2="144" y2="140" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/>
+
+              <!-- Wave 4: Compact Curved Graffiti Impact Swooshes Around Collision Ring -->
+              <path class="nfs-swoosh" data-dx="-18" data-dy="-22" data-rot="-28" data-delay="0.01" d="M84 90 Q110 62 138 84" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-dasharray="34 10"/>
+              <path class="nfs-swoosh" data-dx="18" data-dy="22" data-rot="28" data-delay="0.01" d="M136 130 Q110 158 82 136" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-dasharray="32 10"/>
+              <path class="nfs-swoosh" data-dx="-24" data-dy="10" data-rot="-20" data-delay="0.018" d="M78 96 Q62 110 78 126" stroke="#D4D4D8" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="18 7"/>
+              <path class="nfs-swoosh" data-dx="24" data-dy="-10" data-rot="20" data-delay="0.018" d="M142 124 Q158 110 142 94" stroke="#D4D4D8" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="18 7"/>
+
+              <!-- Wave 5: Tight Star Sparks & Micro-Shards -->
+              <path class="nfs-shard" data-dx="-50" data-dy="-28" data-rot="-48" data-delay="0.016" d="M84 86 L88 76 L92 86 L102 90 L92 94 L88 104 L84 94 L74 90 Z" fill="#FFFFFF"/>
+              <path class="nfs-shard" data-dx="50" data-dy="28" data-rot="48" data-delay="0.016" d="M128 126 L132 116 L136 126 L146 130 L136 134 L132 144 L128 134 L118 130 Z" fill="#FFFFFF"/>
+              <path class="nfs-shard" data-dx="44" data-dy="-38" data-rot="38" data-delay="0.02" d="M128 84 L138 94 M138 84 L128 94" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+              <path class="nfs-shard" data-dx="-44" data-dy="38" data-rot="-38" data-delay="0.02" d="M82 126 L92 136 M92 126 L82 136" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+              <circle class="nfs-shard" data-dx="-40" data-dy="-48" data-rot="0" data-delay="0.014" cx="96" cy="86" r="3.8" fill="#FFFFFF"/>
+              <circle class="nfs-shard" data-dx="42" data-dy="48" data-rot="0" data-delay="0.014" cx="124" cy="134" r="4" fill="#FFFFFF"/>
+              <circle class="nfs-shard" data-dx="-58" data-dy="24" data-rot="0" data-delay="0.022" cx="84" cy="118" r="3" fill="#D4D4D8"/>
+              <circle class="nfs-shard" data-dx="58" data-dy="-24" data-rot="0" data-delay="0.022" cx="136" cy="102" r="3" fill="#D4D4D8"/>
+              <circle class="nfs-shard" data-dx="8" data-dy="-58" data-rot="0" data-delay="0.018" cx="111" cy="82" r="3.4" fill="#FFFFFF"/>
+              <circle class="nfs-shard" data-dx="-8" data-dy="58" data-rot="0" data-delay="0.018" cx="109" cy="138" r="3.4" fill="#FFFFFF"/>
+            </svg>
+            <img src="/assets/user_logo.png" alt="STUDIOS emblem" class="intro-brand-logo" id="curtainLogo" decoding="async" />
+          </div>
+          <div class="intro-studios-slot">
+            <div class="glitch-word-wrap" id="introGlitchWrap">
+              <svg class="nfs-graffiti-fx" viewBox="0 0 420 150" fill="none" aria-hidden="true">
+                <path d="M22 46 L52 24 L42 54 L76 34" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+                <path d="M350 28 L382 14 L368 44 L402 32" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>
+                <path d="M34 118 Q128 142 220 124 T392 114" stroke="#ffffff" stroke-width="2.4" stroke-dasharray="12 8" stroke-linecap="round" opacity="0.72"/>
+                <path d="M188 12 L198 28 L216 14 L208 32" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" opacity="0.82"/>
+                <circle cx="88" cy="22" r="3" fill="#ffffff" opacity="0.8"/>
+                <circle cx="332" cy="126" r="3.5" fill="#ffffff" opacity="0.8"/>
+                <line x1="14" y1="84" x2="54" y2="78" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.75"/>
+                <line x1="364" y1="74" x2="408" y2="68" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.75"/>
+              </svg>
+              <span class="intro-studios-word dynamic-font-target" id="introStudiosWord" data-text="STUDIOS">STUDIOS</span>
+            </div>
+          </div>
+          <div class="intro-made-by" id="introMadeBy">Made with <strong>@Fadiba</strong></div>
+          <div class="intro-scroll-cue" id="introScrollCue" aria-hidden="true">
+            <span>Scroll</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- SECTION 01: HERO (OUTLINE + SHIMMER + SERIF TYPOGRAPHY) -->
     <section class="hero" aria-label="Introduction">
       <div class="hero-ambient" id="heroAmbient" aria-hidden="true"></div>
@@ -8624,8 +9103,7 @@ body.is-poster-page .mobile-drawer {
         applyFontToTarget(introWrap, introEl, STUDIO_FONTS[0], false);
         const introTimer = setInterval(() => {
           const curtain = document.getElementById('introCurtain');
-          if (!curtain || curtain.style.display === 'none') {
-            clearInterval(introTimer);
+          if (!curtain || curtain.style.display === 'none' || curtain.classList.contains('is-fusion-culled')) {
             return;
           }
           introIdx = (introIdx + 1) % STUDIO_FONTS.length;
@@ -8825,7 +9303,6 @@ body.is-poster-page .mobile-drawer {
         const curtain = document.getElementById('introCurtain');
 
         if (prefersReduced || typeof window.gsap === 'undefined' || typeof window.ScrollTrigger === 'undefined') {
-          if (curtain) curtain.style.display = 'none';
           return;
         }
 
@@ -8847,152 +9324,339 @@ body.is-poster-page .mobile-drawer {
           gsap.ticker.lagSmoothing(0);
         }
 
-        // ── 1. iOS BOOT "hello" (5s after load, fast-to-slow BG) -> MORPH/FADE INTO TOP OF HERO ──
-        const helloPath = document.getElementById('iosHelloPath');
-        const helloDot = document.getElementById('iosHelloDot');
-        const helloWrap = document.getElementById('iosHelloWrap');
-        const brandWrap = document.getElementById('introBrandWrap');
-        let introFinished = false;
+        // ── 1. iOS "hello" BOOT -> SAME-PAGE SCROLL-DRIVEN LOGO FUSION + HERO LIGHT MAGNET ──
+        document.body.classList.remove('is-intro-active', 'intro-active');
 
-        document.body.classList.add('is-intro-active');
-        window.scrollTo(0, 0);
+        if (curtain) {
+          const helloWrap = document.getElementById('iosHelloWrap');
+          const helloPath = document.getElementById('iosHelloPath');
+          const helloDot = document.getElementById('iosHelloDot');
+          const brandWrap = document.getElementById('introBrandWrap');
+          const fusionShards = Array.from(curtain.querySelectorAll('#fusionGraffitiBurst .nfs-shard, #fusionGraffitiBurst .nfs-swoosh'));
 
-        if (helloPath) {
-          const pathLen = helloPath.getTotalLength();
-          gsap.set(helloPath, { strokeDasharray: pathLen, strokeDashoffset: pathLen });
-        }
+          // Initial resting state: separated logos visible once hello finishes, merged logo & burst strictly hidden
+          gsap.set('#fusionLogoSpotify', { x: -64, y: 0, opacity: 1, scale: 1, scaleX: 1, scaleY: 1, rotation: 0, force3D: true });
+          gsap.set('#fusionLogoStudios', { x: 64, y: 0, opacity: 1, scale: 1, scaleX: 1, scaleY: 1, rotation: 0, force3D: true });
+          gsap.set('#curtainLogo', { autoAlpha: 0, scale: 0.64, force3D: true });
+          gsap.set('#fusionShockwave', { autoAlpha: 0, scale: 0.2, force3D: true });
+          gsap.set('#fusionComicFlash', { autoAlpha: 0, scale: 0.2, rotation: -12, force3D: true });
+          gsap.set('#fusionGraffitiBurst', { autoAlpha: 0, scale: 0.36, force3D: true });
+          gsap.set(fusionShards, { x: 0, y: 0, rotation: 0, scale: 0.32, opacity: 0, force3D: true });
 
-        const transitionIntoHero = () => {
-          if (introFinished) return;
-          introFinished = true;
+          // Phase 0: Play Apple iOS cursive "hello" once on initial load, then smoothly reveal STUDIOS + unmerged logos
+          let helloCompleted = false;
+          let helloTl = null;
+          const finishHelloToBrand = (instant) => {
+            if (helloCompleted) return;
+            helloCompleted = true;
+            if (helloTl) helloTl.kill();
+            if (helloWrap) {
+              if (instant) {
+                helloWrap.classList.add('is-hello-done');
+              } else {
+                gsap.to(helloWrap, {
+                  opacity: 0,
+                  scale: 0.92,
+                  y: -14,
+                  duration: 0.34,
+                  ease: 'power3.in',
+                  onComplete: () => helloWrap.classList.add('is-hello-done')
+                });
+              }
+            }
+            if (brandWrap) {
+              brandWrap.classList.add('is-brand-ready');
+              if (instant) {
+                gsap.set(brandWrap, { autoAlpha: 1, scale: 1, y: 0 });
+              } else {
+                gsap.fromTo(brandWrap,
+                  { autoAlpha: 0, scale: 1.03, y: 14 },
+                  { autoAlpha: 1, scale: 1, y: 0, duration: 0.48, ease: 'power3.out', force3D: true }
+                );
+              }
+            }
+          };
 
-          if (lenisInstance) lenisInstance.scrollTo(0, { immediate: true });
-          else window.scrollTo(0, 0);
+          if (helloPath && helloWrap && window.scrollY < 24) {
+            const pathLen = helloPath.getTotalLength();
+            gsap.set(helloPath, { strokeDasharray: pathLen, strokeDashoffset: pathLen });
+            gsap.set(helloDot, { opacity: 0, scale: 0.6 });
+            gsap.set(brandWrap, { autoAlpha: 0 });
 
-          const exitTl = gsap.timeline({
-            defaults: { ease: 'expo.out' },
-            onComplete: () => {
-              if (curtain) curtain.style.display = 'none';
-              document.body.classList.remove('is-intro-active');
-              ScrollTrigger.refresh();
+            const startHelloDraw = () => {
+              if (helloCompleted) return;
+              helloTl = gsap.timeline({ onComplete: () => finishHelloToBrand(false) });
+              helloTl
+                .to(helloPath, { strokeDashoffset: 0, duration: 1.55, ease: 'power2.inOut' })
+                .to(helloDot, { opacity: 1, scale: 1.15, duration: 0.22, ease: 'back.out(2)' }, '-=0.18')
+                .to(helloWrap, { y: -6, duration: 0.28, ease: 'sine.inOut' }, '-=0.16');
+            };
+
+            // If user starts scrolling early during "hello", immediately hand off to STUDIOS fusion
+            const earlyScrollUnlock = () => {
+              if (window.scrollY > 18 && !helloCompleted) {
+                finishHelloToBrand(true);
+                window.removeEventListener('scroll', earlyScrollUnlock);
+              }
+            };
+            window.addEventListener('scroll', earlyScrollUnlock, { passive: true });
+
+            Promise.race([
+              document.fonts ? document.fonts.ready.catch(() => {}) : Promise.resolve(),
+              new Promise((r) => setTimeout(r, 700))
+            ]).then(startHelloDraw);
+          } else {
+            finishHelloToBrand(true);
+          }
+
+          // Scroll-scrubbed fusion timeline tuned so merged logo lands right at CENTER-SLIGHTLY-UP (~40-44% from top)
+          const fusionScrollTl = gsap.timeline({
+            scrollTrigger: {
+              trigger: '#introCurtain',
+              start: 'top top',
+              end: 'bottom top',
+              scrub: 0.32,
+              invalidateOnRefresh: true
             }
           });
 
-          exitTl
-            .to('#introCurtain', {
-              yPercent: -100,
-              opacity: 0,
-              duration: 0.95,
-              ease: 'expo.inOut'
-            })
-            .from('#heroBrandKicker', { y: 22, opacity: 0, duration: 0.65 }, '-=0.55')
-            .from('#heroTitle .line-inner', { yPercent: 110, opacity: 0, duration: 0.85, stagger: 0.12 }, '-=0.5')
-            .from('#heroTagline', { y: 22, opacity: 0, duration: 0.68 }, '-=0.5')
-            .from('#heroActions', { y: 18, opacity: 0, scale: 0.96, duration: 0.6 }, '-=0.45')
-            .from('#heroBottomBar', { opacity: 0, y: 12, duration: 0.55 }, '-=0.38')
-            .from('#heroPhoneMain', { y: 76, opacity: 0, scale: 0.9, duration: 0.95 }, '-=0.82');
-        };
+          // Subtle background kinetic rows synced to scroll
+          fusionScrollTl
+            .fromTo('#introBgRow1', { xPercent: 8 }, { xPercent: -16, ease: 'none', duration: 1 }, 0)
+            .fromTo('#introBgRow2', { xPercent: -12 }, { xPercent: 10, ease: 'none', duration: 1 }, 0)
+            .fromTo('#introBgRow3', { xPercent: 6 }, { xPercent: -14, ease: 'none', duration: 1 }, 0);
 
-        const startIosBootSequence = () => {
-          if (introFinished) return;
-          
+          // Phase A (0.00 -> 0.07): Scroll cue fades out; subtle pull-back as logos rise toward center
+          fusionScrollTl
+            .to('#introScrollCue', { autoAlpha: 0, y: 10, duration: 0.06, ease: 'power1.out' }, 0.005)
+            .to('#fusionLogoSpotify', { x: -70, rotation: -6, duration: 0.07, ease: 'sine.inOut' }, 0)
+            .to('#fusionLogoStudios', { x: 70, rotation: 6, duration: 0.07, ease: 'sine.inOut' }, 0);
 
-          gsap.fromTo('#introBgRow1', { xPercent: 18 }, { xPercent: -24, duration: 5.0, ease: 'expo.out' });
-          gsap.fromTo('#introBgRow2', { xPercent: -22 }, { xPercent: 16, duration: 5.0, ease: 'expo.out' });
-          gsap.fromTo('#introBgRow3', { xPercent: 14 }, { xPercent: -20, duration: 5.0, ease: 'expo.out' });
+          // Phase B (0.07 -> 0.14): Magnetic collision right as logo reaches center / slightly above center
+          fusionScrollTl
+            .to('#fusionLogoSpotify', { x: 0, scaleX: 1.15, scaleY: 0.88, rotation: 4, duration: 0.07, ease: 'power3.in' }, 0.07)
+            .to('#fusionLogoStudios', { x: 0, scaleX: 1.15, scaleY: 0.88, rotation: -4, duration: 0.07, ease: 'power3.in' }, 0.07);
 
-          // Initial separated state: ONLY left (Spotify) & right (Studios) logos exist; all impact/burst FX stay strictly hidden until collision
-          gsap.set('#fusionLogoSpotify', { x: -82, opacity: 0, scale: 0.84, rotation: -8 });
-          gsap.set('#fusionLogoStudios', { x: 82, opacity: 0, scale: 0.84, rotation: 8 });
-          gsap.set('#curtainLogo', { autoAlpha: 0, scale: 0.66, force3D: true });
-          gsap.set(['#fusionShockwave', '#fusionComicFlash', '#fusionGraffitiBurst'], { autoAlpha: 0 });
+          // Phase C (0.14 -> 0.36): EXACT IMPACT AT COLLISION CORE — merged logo sits right at center-slightly-up (~40-44% from top!)
+          fusionScrollTl.addLabel('fusionImpact', 0.14);
 
-          const introMasterTl = gsap.timeline({ onComplete: transitionIntoHero });
-          introMasterTl
-            .to(helloPath, { strokeDashoffset: 0, duration: 1.8, ease: 'power2.inOut' })
-            .to(helloDot, { opacity: 1, scale: 1.15, duration: 0.24, ease: 'back.out(2)' }, '-=0.2')
-            .to(helloWrap, { y: -6, duration: 0.32, ease: 'sine.inOut' }, '-=0.24')
-            .to(helloWrap, { opacity: 0, scale: 0.9, y: -16, duration: 0.38, ease: 'power3.in' })
-            .set(brandWrap, { visibility: 'visible' })
-            .fromTo(brandWrap, { opacity: 0, scale: 1.04, y: 12 }, { opacity: 1, scale: 1, y: 0, duration: 0.45, ease: 'power3.out' }, '-=0.06')
-            // Beat 1: Both logos enter cleanly separated (Spotify left, Studios right) — zero burst elements visible
-            .to('#fusionLogoSpotify', { x: -64, opacity: 1, scale: 1, rotation: 0, duration: 0.46, ease: 'power3.out' }, '<+0.04')
-            .to('#fusionLogoStudios', { x: 64, opacity: 1, scale: 1, rotation: 0, duration: 0.46, ease: 'power3.out' }, '<')
-            .fromTo('#introMadeBy', { opacity: 0, y: 12, scale: 0.96 }, { opacity: 1, y: 0, scale: 1, duration: 0.5, ease: 'power3.out', force3D: true }, '<+0.12')
-            // Beat 2: Distinct separated pause -> anticipation pull-back -> high-speed magnetic collision into exact center (x = 0)
-            .to('#fusionLogoSpotify', { x: -74, rotation: -7, duration: 0.24, ease: 'sine.inOut' }, '+=0.34')
-            .to('#fusionLogoStudios', { x: 74, rotation: 7, duration: 0.24, ease: 'sine.inOut' }, '<')
-            .to('#fusionLogoSpotify', { x: 0, scaleX: 1.18, scaleY: 0.86, rotation: 5, duration: 0.28, ease: 'power4.in' })
-            .to('#fusionLogoStudios', { x: 0, scaleX: 1.18, scaleY: 0.86, rotation: -5, duration: 0.28, ease: 'power4.in' }, '<')
-            // Beat 3: EXACT IMPACT MOMENT (only AFTER x reaches 0!) -> Need for Speed Unbound Graffiti Shatter + Comic Flash
-            .addLabel('fusionImpact')
-            .set(['#fusionShockwave', '#fusionComicFlash', '#fusionGraffitiBurst'], { display: 'block' }, 'fusionImpact')
-            .to('#introFusionStage', { x: -3, scale: 1.15, duration: 0.05, ease: 'power2.out' }, 'fusionImpact')
-            .to('#introFusionStage', { x: 3, scale: 0.96, duration: 0.06, ease: 'power2.inOut' }, 'fusionImpact+=0.05')
-            .to('#introFusionStage', { x: 0, scale: 1, duration: 0.44, ease: 'elastic.out(1, 0.52)' }, 'fusionImpact+=0.11')
-            .fromTo('#fusionComicFlash',
-              { autoAlpha: 0.98, scale: 0.22, rotation: -14 },
-              { autoAlpha: 0, scale: 1.48, rotation: 18, duration: 0.28, ease: 'steps(5)', immediateRender: false },
-              'fusionImpact'
-            )
-            .fromTo('#fusionShockwave',
-              { autoAlpha: 0.96, scale: 0.22 },
-              { autoAlpha: 0, scale: 2.05, duration: 0.56, ease: 'expo.out', immediateRender: false },
-              'fusionImpact'
-            )
-            .fromTo('#fusionGraffitiBurst',
-              { autoAlpha: 1, scale: 0.48 },
-              { autoAlpha: 0, scale: 1.42, duration: 0.68, ease: 'expo.out', immediateRender: false },
-              'fusionImpact'
-            )
-            .add(() => {
-              document.querySelectorAll('#fusionGraffitiBurst .nfs-shard, #fusionGraffitiBurst .nfs-swoosh').forEach((el) => {
-                const dx = parseFloat(el.getAttribute('data-dx') || '0');
-                const dy = parseFloat(el.getAttribute('data-dy') || '0');
-                const rot = parseFloat(el.getAttribute('data-rot') || '0');
-                const dly = parseFloat(el.getAttribute('data-delay') || '0');
-                gsap.fromTo(el,
-                  { x: 0, y: 0, rotation: 0, scale: 0.42, opacity: 1 },
-                  { x: dx, y: dy, rotation: rot, scale: 1.18, opacity: 0, delay: dly, duration: 0.62, ease: 'expo.out' }
-                );
-              });
-            }, 'fusionImpact')
-            // Beat 4: Silky morph from collided logos into the clean pure-white merged fusion emblem
+          fusionScrollTl
+            // Soft counter-drift so merged logo lingers right at center-slightly-up while explosion completes
+            .to('#introBrandWrap', { y: 26, duration: 0.16, ease: 'sine.out' }, 'fusionImpact')
+            .to('#introBrandWrap', { y: -12, duration: 0.70, ease: 'none' }, 'fusionImpact+=0.16')
+            .to('#introFusionStage', { scale: 1.09, duration: 0.03, ease: 'power2.out' }, 'fusionImpact')
+            .to('#introFusionStage', { scale: 0.97, duration: 0.035, ease: 'power2.inOut' }, 'fusionImpact+=0.03')
+            .to('#introFusionStage', { scale: 1, duration: 0.065, ease: 'power2.out' }, 'fusionImpact+=0.065')
+            // Separated logos collapse cleanly into center
             .to(['#fusionLogoSpotify', '#fusionLogoStudios'], {
               x: 0,
-              scale: 0.72,
+              scale: 0.66,
               opacity: 0,
-              force3D: true,
-              duration: 0.2,
+              duration: 0.045,
               ease: 'power2.out'
             }, 'fusionImpact')
+            // Merged STUDIOS emblem pops in cleanly at center-slightly-up
             .to('#curtainLogo', {
               autoAlpha: 1,
-              scale: 1.08,
-              filter: 'blur(0px) drop-shadow(0 0 24px rgba(255,255,255,0.26))',
-              duration: 0.34,
+              scale: 1.11,
+              duration: 0.055,
               ease: 'expo.out'
-            }, 'fusionImpact+=0.04')
+            }, 'fusionImpact+=0.01')
             .to('#curtainLogo', {
               scale: 1,
-              filter: 'blur(0px) drop-shadow(0 0 18px rgba(255,255,255,0.18))',
-              duration: 0.36,
-              ease: 'power3.out'
-            }, 'fusionImpact+=0.36')
-            .to(brandWrap, { y: -4, duration: 0.95, ease: 'sine.inOut' }, 'fusionImpact+=0.45');
-        };
+              duration: 0.075,
+              ease: 'power2.out'
+            }, 'fusionImpact+=0.065')
+            // Tight cel-shaded comic star core flash
+            .to('#fusionComicFlash', {
+              autoAlpha: 0.96,
+              scale: 0.92,
+              rotation: 6,
+              duration: 0.03,
+              ease: 'power2.out'
+            }, 'fusionImpact')
+            .to('#fusionComicFlash', {
+              autoAlpha: 0,
+              scale: 1.18,
+              rotation: 16,
+              duration: 0.065,
+              ease: 'power2.in'
+            }, 'fusionImpact+=0.03')
+            // Tight shockwave ring around collision point
+            .to('#fusionShockwave', {
+              autoAlpha: 0.92,
+              scale: 0.72,
+              duration: 0.04,
+              ease: 'power2.out'
+            }, 'fusionImpact')
+            .to('#fusionShockwave', {
+              autoAlpha: 0,
+              scale: 1.65,
+              duration: 0.15,
+              ease: 'expo.out'
+            }, 'fusionImpact+=0.04')
+            // Concentrated shatter burst container
+            .to('#fusionGraffitiBurst', {
+              autoAlpha: 1,
+              scale: 0.78,
+              duration: 0.035,
+              ease: 'power2.out'
+            }, 'fusionImpact')
+            .to('#fusionGraffitiBurst', {
+              autoAlpha: 0,
+              scale: 1.16,
+              duration: 0.18,
+              ease: 'power2.out'
+            }, 'fusionImpact+=0.045');
 
-        const waitForBrowserReady = Promise.all([
-          new Promise((resolve) => {
-            if (document.readyState === 'complete') resolve();
-            else window.addEventListener('load', resolve, { once: true });
-          }),
-          document.fonts ? document.fonts.ready.catch(() => {}) : Promise.resolve()
-        ]);
-        Promise.race([
-          waitForBrowserReady,
-          new Promise((resolve) => setTimeout(resolve, 1600))
-        ]).then(startIosBootSequence);
+          // Every single shard/swoosh directly on the scrubbed timeline so reverse scroll pulls them back smoothly
+          fusionShards.forEach((el) => {
+            const dx = parseFloat(el.getAttribute('data-dx') || '0');
+            const dy = parseFloat(el.getAttribute('data-dy') || '0');
+            const rot = parseFloat(el.getAttribute('data-rot') || '0');
+            const dly = parseFloat(el.getAttribute('data-delay') || '0') * 0.65;
+            const startAt = 0.14 + dly;
+
+            fusionScrollTl
+              .to(el, {
+                opacity: 1,
+                scale: 0.88,
+                x: dx * 0.22,
+                y: dy * 0.22,
+                rotation: rot * 0.25,
+                duration: 0.035,
+                ease: 'power2.out'
+              }, startAt)
+              .to(el, {
+                x: dx,
+                y: dy,
+                rotation: rot,
+                scale: 1.16,
+                opacity: 0,
+                duration: 0.17,
+                ease: 'expo.out'
+              }, startAt + 0.035);
+          });
+
+          // Full shutdown / culling of ALL Studios Fusion elements & effects once scrolled to Get Started (#heroActions)
+          // Automatically restores when scrolling back up so reverse scroll animation plays seamlessly
+          const heroActionsEl = document.getElementById('heroActions') || document.getElementById('heroDownloadBtn');
+          let isFusionCulled = false;
+          const setFusionCulled = (culled) => {
+            if (isFusionCulled === culled) return;
+            isFusionCulled = culled;
+            curtain.classList.toggle('is-fusion-culled', culled);
+            curtain.setAttribute('aria-hidden', culled ? 'true' : 'false');
+          };
+
+          if (heroActionsEl) {
+            ScrollTrigger.create({
+              trigger: heroActionsEl,
+              start: 'top 72%',
+              onEnter: () => setFusionCulled(true),
+              onLeaveBack: () => setFusionCulled(false)
+            });
+          }
+
+          // ── LIGHTWEIGHT BREAKABLE MAGNETIC SNAP ON HERO (GET STARTED SECTION) ──
+          // Gently aligns Hero top neatly when user scrolls into it and eases off,
+          // while any continued wheel/touch push immediately breaks through with zero stickiness.
+          const heroSectionEl = document.querySelector('section.hero');
+          if (heroSectionEl) {
+            let magnetTimer = null;
+            let magnetCooldownUntil = 0;
+            let isPointerDown = false;
+            let isMagnetSnapping = false;
+            let lastScrollY = window.scrollY;
+            let lastScrollVel = 0;
+            let lastScrollTs = performance.now();
+
+            const cancelMagnet = (addCooldown) => {
+              if (magnetTimer) {
+                clearTimeout(magnetTimer);
+                magnetTimer = null;
+              }
+              if (isMagnetSnapping) {
+                isMagnetSnapping = false;
+                if (addCooldown) magnetCooldownUntil = performance.now() + 950;
+              } else if (addCooldown) {
+                magnetCooldownUntil = Math.max(magnetCooldownUntil, performance.now() + 650);
+              }
+            };
+
+            // Any deliberate user push/touch immediately breaks the magnet
+            window.addEventListener('wheel', (e) => {
+              if (Math.abs(e.deltaY) > 26 || isMagnetSnapping) {
+                cancelMagnet(true);
+              }
+            }, { passive: true });
+            window.addEventListener('touchstart', () => {
+              isPointerDown = true;
+              cancelMagnet(isMagnetSnapping);
+            }, { passive: true });
+            window.addEventListener('touchend', () => {
+              isPointerDown = false;
+              scheduleHeroMagnet();
+            }, { passive: true });
+            window.addEventListener('pointerdown', () => {
+              isPointerDown = true;
+              if (isMagnetSnapping) cancelMagnet(true);
+            }, { passive: true });
+            window.addEventListener('pointerup', () => {
+              isPointerDown = false;
+            }, { passive: true });
+
+            const scheduleHeroMagnet = () => {
+              if (magnetTimer) clearTimeout(magnetTimer);
+              if (isPointerDown || isMagnetSnapping) return;
+              if (performance.now() < magnetCooldownUntil) return;
+              if (document.body.classList.contains('bc-modal-open') || document.body.classList.contains('poster-studio-open') || document.body.classList.contains('flip-modal-open')) return;
+
+              magnetTimer = setTimeout(() => {
+                magnetTimer = null;
+                if (isPointerDown || performance.now() < magnetCooldownUntil) return;
+                // Only engage if scroll velocity has gently eased (not fast-flicking past)
+                if (Math.abs(lastScrollVel) > 1.35) return;
+
+                const heroTop = heroSectionEl.getBoundingClientRect().top + window.scrollY;
+                const dist = window.scrollY - heroTop; // negative = slightly above heroTop, positive = slightly below heroTop
+
+                // Lightweight magnetic zone: from 180px above heroTop to 110px below heroTop (skip if already aligned within 10px)
+                if (dist >= -180 && dist <= 110 && Math.abs(dist) > 10) {
+                  isMagnetSnapping = true;
+                  const targetY = Math.max(0, Math.round(heroTop));
+                  if (lenisInstance) {
+                    lenisInstance.scrollTo(targetY, {
+                      duration: 0.46,
+                      lock: false,
+                      easing: (t) => 1 - Math.pow(1 - t, 3),
+                      onComplete: () => {
+                        isMagnetSnapping = false;
+                        magnetCooldownUntil = performance.now() + 900;
+                      }
+                    });
+                  } else {
+                    window.scrollTo({ top: targetY, behavior: 'smooth' });
+                    setTimeout(() => {
+                      isMagnetSnapping = false;
+                      magnetCooldownUntil = performance.now() + 900;
+                    }, 480);
+                  }
+                }
+              }, 145);
+            };
+
+            window.addEventListener('scroll', () => {
+              const now = performance.now();
+              const curY = window.scrollY;
+              const dt = Math.max(8, now - lastScrollTs);
+              lastScrollVel = (curY - lastScrollY) / dt;
+              lastScrollY = curY;
+              lastScrollTs = now;
+              if (!isMagnetSnapping) scheduleHeroMagnet();
+            }, { passive: true });
+          }
+        }
 
         // ── 2. FLOATING ICONS PARALLAX (Main page grid stays completely stationary) ──
         const isMob = window.innerWidth < 1024;
@@ -13925,6 +14589,418 @@ body.is-poster-page .mobile-drawer {
         introWaitObs.observe(document.body, { attributes: true, attributeFilter: ['class'] });
       } else {
         startInitialSingleLoad();
+      }
+    })();
+  </script>
+
+
+  <!-- MULTI-LAYER DEPTH-OF-FIELD AMBIENT PLANES -->
+  <div class="dof-depth-layer" id="dofDepthLayer" aria-hidden="true">
+    <div class="dof-orb dof-orb-1" data-dof-speed="0.16"></div>
+    <div class="dof-orb dof-orb-2" data-dof-speed="0.28"></div>
+    <div class="dof-orb dof-orb-3" data-dof-speed="0.38"></div>
+  </div>
+
+  <!-- SMOOTH FLIP FULLSCREEN IMAGE OVERLAY -->
+  <div class="studios-flip-backdrop" id="studiosFlipOverlay" role="dialog" aria-modal="true" aria-label="Fullscreen Image Preview">
+    <button type="button" class="studios-flip-close" id="studiosFlipClose" aria-label="Close fullscreen preview">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+        <line x1="6" y1="6" x2="18" y2="18"></line>
+        <line x1="18" y1="6" x2="6" y2="18"></line>
+      </svg>
+    </button>
+    <div class="studios-flip-caption" id="studiosFlipCaption"></div>
+  </div>
+
+
+  <script id="studiosCinematicDepthEngine">
+    (function () {
+      const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const isMobile = window.innerWidth < 768;
+
+      // ── 1. MULTI-LAYER PARALLAX (FAR DEPTH ORBS + 3-LAYER SECTION DEPTH) ──
+      const orbs = Array.from(document.querySelectorAll('#dofDepthLayer .dof-orb'));
+      if (!reduced && window.gsap && window.ScrollTrigger) {
+        gsap.registerPlugin(ScrollTrigger);
+
+        // Far-background volumetric depth planes moving at distinct slow speeds
+        orbs.forEach(function (orb, idx) {
+          const speed = parseFloat(orb.getAttribute('data-dof-speed') || '0.2');
+          const dist = (isMobile ? 110 : 210) * speed;
+          const xDrift = idx === 1 ? -24 : (idx === 0 ? 22 : -14);
+          gsap.fromTo(
+            orb,
+            { y: -dist * 0.5, x: 0, scale: 0.96 },
+            {
+              y: dist,
+              x: isMobile ? xDrift * 0.4 : xDrift,
+              scale: 1.06,
+              ease: 'none',
+              force3D: true,
+              scrollTrigger: {
+                trigger: document.body,
+                start: 'top top',
+                end: 'bottom bottom',
+                scrub: 1.1
+              }
+            }
+          );
+        });
+
+        // Multi-layer differential parallax inside major sections:
+        // Media (midground) vs Headings/Text (foreground) move at distinct depth speeds
+        const sectionConfigs = [
+          { sel: '.cinema-section', media: '.cinema-frame', text: '.cinema-heading, .cinema-section .eyebrow' },
+          { sel: '.reel-section', media: '.reel-phone-wrap', text: '.reel-heading, .reel-section .eyebrow' },
+          { sel: '.island-banner', media: '.island-media-col', text: '.island-banner h3, .island-banner p' },
+          { sel: '.engine-section', media: '.engine-panel', text: '.engine-heading' },
+          { sel: '.download-section', media: '.download-card', text: '.download-title' }
+        ];
+
+        sectionConfigs.forEach(function (cfg) {
+          const sec = document.querySelector(cfg.sel);
+          if (!sec) return;
+          const mediaEls = sec.querySelectorAll(cfg.media);
+          const textEls = sec.querySelectorAll(cfg.text);
+          const mDist = isMobile ? 16 : 34;
+          const tDist = isMobile ? 22 : 48;
+
+          if (mediaEls.length) {
+            gsap.fromTo(
+              mediaEls,
+              { y: mDist, force3D: true },
+              {
+                y: -mDist * 0.72,
+                ease: 'none',
+                force3D: true,
+                scrollTrigger: {
+                  trigger: sec,
+                  start: 'top bottom',
+                  end: 'bottom top',
+                  scrub: 0.75
+                }
+              }
+            );
+          }
+
+          if (textEls.length) {
+            gsap.fromTo(
+              textEls,
+              { y: tDist, force3D: true },
+              {
+                y: -tDist * 0.68,
+                ease: 'none',
+                force3D: true,
+                scrollTrigger: {
+                  trigger: sec,
+                  start: 'top bottom',
+                  end: 'bottom top',
+                  scrub: 0.85
+                }
+              }
+            );
+          }
+        });
+      }
+
+      // ── 2. COVERFLOW PROGRESSIVE OPTICAL DEPTH-OF-FIELD (BOKEH ON SIDES) ──
+      function tagCoverflowDof() {
+        const slides = document.querySelectorAll('.vault-cf-slide');
+        if (!slides.length) return;
+        slides.forEach(function (slide) {
+          const z = parseInt(slide.style.zIndex || '0', 10);
+          let depth = 3;
+          if (z >= 10 || slide.classList.contains('is-active')) depth = 0;
+          else if (z >= 7) depth = 1;
+          else if (z >= 4) depth = 2;
+          slide.setAttribute('data-dof', String(depth));
+        });
+      }
+      const cfStage = document.querySelector('.vault-cf-stage');
+      if (cfStage) {
+        tagCoverflowDof();
+        const cfObs = new MutationObserver(tagCoverflowDof);
+        cfObs.observe(cfStage, { subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
+      }
+
+      // ── 3. FOCAL-PLANE DEPTH-OF-FIELD RACK FOCUS FOR SECTION CARDS ──
+      if (!reduced && 'IntersectionObserver' in window) {
+        const dofTargets = document.querySelectorAll('.cinema-frame, .reel-phone-wrap, .island-banner, .engine-panel, .download-card');
+        dofTargets.forEach(function (el) {
+          el.classList.add('dof-rack-target', 'is-dof-out');
+        });
+        const dofIo = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting && entry.intersectionRatio >= 0.16) {
+              entry.target.classList.remove('is-dof-out');
+              entry.target.classList.add('is-dof-in');
+            } else if (!entry.isIntersecting) {
+              entry.target.classList.remove('is-dof-in');
+              entry.target.classList.add('is-dof-out');
+            }
+          });
+        }, { threshold: [0, 0.16, 0.4] });
+        dofTargets.forEach(function (el) { dofIo.observe(el); });
+      }
+
+      // ── 4. KINETIC TYPOGRAPHY (SPLIT-CHAR / SPLIT-WORD GSAP CASCADE) ──
+      function splitElementIntoKinetic(el, mode) {
+        if (!el || el.dataset.ktSplit === '1') return [];
+        el.dataset.ktSplit = '1';
+        const tokens = [];
+
+        function walk(node) {
+          if (node.nodeType === 3) {
+            const text = node.nodeValue || '';
+            if (!text.trim()) return;
+            const frag = document.createDocumentFragment();
+            const parts = text.split(/(\s+)/);
+            parts.forEach(function (part) {
+              if (!part) return;
+              if (/^\s+$/.test(part)) {
+                frag.appendChild(document.createTextNode(part));
+                return;
+              }
+              const mask = document.createElement('span');
+              mask.className = 'kt-word-mask';
+              if (mode === 'chars' && part.length <= 14) {
+                for (let i = 0; i < part.length; i++) {
+                  const ch = document.createElement('span');
+                  ch.className = 'kt-char';
+                  ch.textContent = part[i];
+                  mask.appendChild(ch);
+                  tokens.push(ch);
+                }
+              } else {
+                const wd = document.createElement('span');
+                wd.className = 'kt-word';
+                wd.textContent = part;
+                mask.appendChild(wd);
+                tokens.push(wd);
+              }
+              frag.appendChild(mask);
+            });
+            node.parentNode.replaceChild(frag, node);
+          } else if (node.nodeType === 1 && node.tagName !== 'BR' && !node.classList.contains('kt-word-mask')) {
+            Array.from(node.childNodes).forEach(walk);
+          }
+        }
+        Array.from(el.childNodes).forEach(walk);
+        return tokens;
+      }
+
+      if (!reduced && window.gsap && window.ScrollTrigger) {
+        const charHeadings = document.querySelectorAll('.gallery-heading, .cinema-heading, .reel-heading, .engine-heading, .download-title, .island-banner h3');
+        charHeadings.forEach(function (h) {
+          const tokens = splitElementIntoKinetic(h, 'chars');
+          if (!tokens.length) return;
+          gsap.fromTo(
+            tokens,
+            { yPercent: 112, rotateX: -24, opacity: 0 },
+            {
+              yPercent: 0,
+              rotateX: 0,
+              opacity: 1,
+              duration: 0.78,
+              stagger: Math.min(0.024, 0.52 / Math.max(1, tokens.length)),
+              ease: 'power4.out',
+              force3D: true,
+              scrollTrigger: {
+                trigger: h,
+                start: 'top 88%',
+                once: true
+              }
+            }
+          );
+        });
+
+        const statementEl = document.querySelector('.statement-body');
+        if (statementEl) {
+          const words = splitElementIntoKinetic(statementEl, 'words');
+          if (words.length) {
+            gsap.fromTo(
+              words,
+              { yPercent: 105, opacity: 0.08 },
+              {
+                yPercent: 0,
+                opacity: 1,
+                duration: 0.85,
+                stagger: 0.032,
+                ease: 'power3.out',
+                force3D: true,
+                scrollTrigger: {
+                  trigger: statementEl,
+                  start: 'top 86%',
+                  once: true
+                }
+              }
+            );
+          }
+        }
+      }
+
+      // ── 5. BLUR-TO-SHARP IMAGE REVEAL + SMOOTH FLIP FULLSCREEN LIGHTBOX ──
+      const flipOverlay = document.getElementById('studiosFlipOverlay');
+      const flipCloseBtn = document.getElementById('studiosFlipClose');
+      const flipCaption = document.getElementById('studiosFlipCaption');
+
+      const revealImgs = document.querySelectorAll('.vault-cf-slide img, .dot-inline-stage img, .experience-section img, .phone-screen img');
+      revealImgs.forEach(function (img) {
+        if (img.closest('.lightbox') || img.closest('#bcAppleModal') || img.closest('#bitchordMiniPill')) return;
+        if (!reduced) img.classList.add('img-blur-reveal');
+        img.classList.add('flip-expandable');
+      });
+
+      if (!reduced && 'IntersectionObserver' in window) {
+        const imgIo = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('is-revealed');
+              imgIo.unobserve(entry.target);
+            }
+          });
+        }, { rootMargin: '40px 0px 40px 0px', threshold: 0.08 });
+        revealImgs.forEach(function (img) {
+          if (img.classList.contains('img-blur-reveal')) imgIo.observe(img);
+        });
+      } else {
+        revealImgs.forEach(function (img) { img.classList.add('is-revealed'); });
+      }
+
+      // True GSAP FLIP Fullscreen Transition (First -> Last -> Invert -> Play)
+      let activeFlip = null;
+
+      function openFlipImage(imgEl) {
+        if (!flipOverlay || activeFlip || !imgEl || !imgEl.src) return;
+        const firstRect = imgEl.getBoundingClientRect();
+        if (firstRect.width < 20 || firstRect.height < 20) return;
+
+        // Calculate target centered fullscreen rect preserving natural aspect ratio
+        const natW = imgEl.naturalWidth || firstRect.width;
+        const natH = imgEl.naturalHeight || firstRect.height;
+        const aspect = natW / Math.max(1, natH);
+        const maxW = window.innerWidth * 0.9;
+        const maxH = window.innerHeight * 0.82;
+        let lastW = maxW;
+        let lastH = lastW / aspect;
+        if (lastH > maxH) {
+          lastH = maxH;
+          lastW = lastH * aspect;
+        }
+        const lastLeft = (window.innerWidth - lastW) / 2;
+        const lastTop = (window.innerHeight - lastH) / 2;
+
+        const clone = document.createElement('img');
+        clone.src = imgEl.currentSrc || imgEl.src;
+        clone.alt = imgEl.alt || '';
+        clone.className = 'studios-flip-clone';
+        clone.style.left = lastLeft + 'px';
+        clone.style.top = lastTop + 'px';
+        clone.style.width = lastW + 'px';
+        clone.style.height = lastH + 'px';
+        document.body.appendChild(clone);
+
+        // Invert from Last back to First
+        const dx = firstRect.left - lastLeft;
+        const dy = firstRect.top - lastTop;
+        const sx = firstRect.width / lastW;
+        const sy = firstRect.height / lastH;
+
+        imgEl.style.visibility = 'hidden';
+        document.body.classList.add('flip-modal-open');
+        flipOverlay.classList.add('is-open');
+
+        if (flipCaption) {
+          const cap = imgEl.alt || imgEl.getAttribute('data-caption') || '';
+          flipCaption.textContent = cap;
+          flipCaption.classList.toggle('has-text', Boolean(cap));
+        }
+
+        activeFlip = { source: imgEl, clone: clone, lastLeft: lastLeft, lastTop: lastTop, lastW: lastW, lastH: lastH };
+
+        if (window.gsap) {
+          gsap.fromTo(
+            clone,
+            { x: dx, y: dy, scaleX: sx, scaleY: sy, filter: 'blur(6px)', borderRadius: '18px' },
+            {
+              x: 0,
+              y: 0,
+              scaleX: 1,
+              scaleY: 1,
+              filter: 'blur(0px)',
+              borderRadius: '22px',
+              duration: 0.48,
+              ease: 'power3.out',
+              force3D: true,
+              onComplete: function () { clone.style.filter = 'none'; }
+            }
+          );
+        }
+
+        clone.addEventListener('click', closeFlipImage);
+      }
+
+      function closeFlipImage() {
+        if (!activeFlip || !flipOverlay) return;
+        const ctx = activeFlip;
+        activeFlip = null;
+        flipOverlay.classList.remove('is-open');
+        document.body.classList.remove('flip-modal-open');
+
+        const destRect = ctx.source.getBoundingClientRect();
+        const dx = destRect.left - ctx.lastLeft;
+        const dy = destRect.top - ctx.lastTop;
+        const sx = destRect.width / Math.max(1, ctx.lastW);
+        const sy = destRect.height / Math.max(1, ctx.lastH);
+
+        const cleanup = function () {
+          ctx.source.style.visibility = '';
+          if (ctx.clone && ctx.clone.parentNode) ctx.clone.parentNode.removeChild(ctx.clone);
+        };
+
+        if (window.gsap && destRect.width > 10) {
+          gsap.to(ctx.clone, {
+            x: dx,
+            y: dy,
+            scaleX: sx,
+            scaleY: sy,
+            opacity: 0.85,
+            duration: 0.36,
+            ease: 'power3.inOut',
+            force3D: true,
+            onComplete: cleanup
+          });
+        } else {
+          cleanup();
+        }
+      }
+
+      // Bind FLIP click on active Coverflow slide & showcase images
+      document.addEventListener('click', function (e) {
+        const img = e.target && e.target.closest ? e.target.closest('img.flip-expandable') : null;
+        if (!img) return;
+        const cfSlide = img.closest('.vault-cf-slide');
+        if (cfSlide && !cfSlide.classList.contains('is-active') && cfSlide.getAttribute('data-dof') !== '0') {
+          return; // Let Coverflow click center side slides first; clicking active center slide FLIP-expands!
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        openFlipImage(img);
+      }, true);
+
+      if (flipCloseBtn) flipCloseBtn.addEventListener('click', closeFlipImage);
+      if (flipOverlay) {
+        flipOverlay.addEventListener('click', function (e) {
+          if (e.target === flipOverlay) closeFlipImage();
+        });
+      }
+      window.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && activeFlip) closeFlipImage();
+      });
+
+      // Refresh ScrollTrigger after fonts & kinetic splits settle
+      if (window.ScrollTrigger) {
+        setTimeout(function () { ScrollTrigger.refresh(); }, 450);
       }
     })();
   </script>
