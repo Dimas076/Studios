@@ -119,7 +119,9 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) and [ADDITIONAL.md](ADDITIONAL.md) for de
 
 ## Credits & Acknowledgements
 
-Built on the **BitChord** engine ([@kushagrasinghx](https://github.com/kushagrasinghx)) and inspired by **Auvalys**, **Mochy Music**, and **Auris**.
+Built on the **BitChord** engine ([@kushagrasinghx](https://github.com/kushagrasinghx)) and inspired / Contains by **Auvalys**, **Mochy Music**, and **Auris**.
+
+Listening Togather Server By **Auvalys** You Can Crossplay Frome **Studios** To **Auvalys**
 
 ## License
 
