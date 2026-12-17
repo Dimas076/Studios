@@ -8,8 +8,10 @@
 
 **An audiophile, Liquid Glass Android music client powered by Media3, a 24-unit native Rust DSP & binary core (`libstudios_rust.so`), synchronized Listen Together rooms, and expressive motion design.**
 
+[![Website](https://img.shields.io/badge/Website-fyrostudios.vercel.app-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://fyrostudios.vercel.app)
 [![Release](https://img.shields.io/badge/Release-2.5.0-1ED760?style=for-the-badge)](https://github.com/Fadiba21/Studios/releases/tag/v2.5.0)
 [![Build APK](https://img.shields.io/github/actions/workflow/status/Fadiba21/Studios/build.yml?branch=main&style=for-the-badge&label=APK%20Build)](https://github.com/Fadiba21/Studios/actions/workflows/build.yml)
+[![Check CI](https://img.shields.io/github/actions/workflow/status/Fadiba21/Studios/check.yml?branch=main&style=for-the-badge&label=CI%20Check)](https://github.com/Fadiba21/Studios/actions/workflows/check.yml)
 [![Android](https://img.shields.io/badge/Android-8.0%2B%20(12%2B%20Rec.)-1ED760?style=for-the-badge&logo=android&logoColor=white)](https://developer.android.com)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.x-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Rust Core](https://img.shields.io/badge/Rust%20Native-24%20Units-CE422B?style=for-the-badge&logo=rust&logoColor=white)](#native-rust-core-libstudios_rustso)
@@ -18,7 +20,7 @@
 
 <br />
 
-[Download Latest APK (v2.5.0)](https://github.com/Fadiba21/Studios/releases/latest) · [Release Notes](docs/releases/RELEASE_NOTES_2.5.0.md) · [Report a Bug](https://github.com/Fadiba21/Studios/issues/new?template=bug_report.yml) · [Request a Feature](https://github.com/Fadiba21/Studios/issues/new?template=feature_request.yml)
+[Official Website](https://fyrostudios.vercel.app) · [Download Latest APK (v2.5.0)](https://github.com/Fadiba21/Studios/releases/latest) · [Release Notes](docs/releases/RELEASE_NOTES_2.5.0.md) · [Report a Bug](https://github.com/Fadiba21/Studios/issues/new?template=bug_report.yml) · [Request a Feature](https://github.com/Fadiba21/Studios/issues/new?template=feature_request.yml)
 
 </div>
 
@@ -26,7 +28,7 @@
 
 ## Download
 
-Grab the latest signed **64-bit (`arm64-v8a`)** APK directly from **[GitHub Releases](https://github.com/Fadiba21/Studios/releases/latest)**:
+Grab the latest signed **64-bit (`arm64-v8a`)** APK directly from **[GitHub Releases](https://github.com/Fadiba21/Studios/releases/latest)** or via the **[Official Website](https://fyrostudios.vercel.app)**:
 
 - **Asset:** `SpotifyBitChord-2.5.0_arm64-v8a.apk`
 - **Minimum Android:** Android 8.0+ (`minSdk 26`; Android 12+ recommended for hardware `RenderEffect` Liquid Glass)
@@ -71,7 +73,7 @@ See [docs/releases/RELEASE_NOTES_2.5.0.md](docs/releases/RELEASE_NOTES_2.5.0.md)
 
 ### Interface & Motion
 - **Liquid Glass Navigation & Morphing Player**: Hardware-accelerated `RenderEffect` floating navigation bar, bottom Liquid Glass search bar, and fluid Mini Player-to-Media Player morph transitions.
-- **Dynamic Platform Style Switcher**: Switch app identity on the fly between **Spotify**, **SoundCloud**, and **Apple Music** — dynamically updating launcher icons, brand marks, and accent palettes.
+- **Dynamic Platform Style Switcher**: Switch app identity on the fly between **Studios**, **Spotify**, **SoundCloud**, and **Apple Music** — dynamically updating launcher icons, brand marks, and accent palettes.
 - **Optional UI Style V2 (Mochy)**: Toggle between the classic monochrome interface and a Mochy-inspired frosted V2 layout for Hero Cards and Listen Together rooms in *Settings → Appearance*.
 - **Cinematic First-Install Onboarding**: Fullscreen video intro with direct Google / YouTube Music sign-in and a seamless cross-screen blur transition into Home.
 
@@ -96,6 +98,22 @@ See [docs/releases/RELEASE_NOTES_2.5.0.md](docs/releases/RELEASE_NOTES_2.5.0.md)
 
 ---
 
+## Repository Structure
+
+| Path | Purpose |
+|---|---|
+| [`app/`](app) | Main Android phone application (Kotlin, Jetpack Compose, Media3, C++/JNI) |
+| [`rust/studios-dsp-rs/`](rust/studios-dsp-rs) | 24-unit native Rust DSP, audio analysis, poster, and binary container core (`libstudios_rust.so`) |
+| [`website/`](website) | Official Next.js landing site & Poster Studio deployed at [fyrostudios.vercel.app](https://fyrostudios.vercel.app) |
+| [`backend/`](backend) | Go WebSocket party server for Listen Together rooms |
+| [`shared/`](shared) & [`sharedUi/`](sharedUi) | Kotlin Multiplatform shared domain & Compose UI modules |
+| [`wearos/`](wearos) | Companion Wear OS app bundled inside the phone APK |
+| [`tv/`](tv) | Companion Android TV module |
+| [`web/`](web) | Companion web player & browser extension workspace |
+| [`docs/`](docs) | Architecture notes, lyrics translation spec, and archived release notes |
+
+---
+
 ## Requirements
 
 - **Android 8.0+** (`minSdk 26`; **Android 12+ / API 31+** recommended for full hardware `RenderEffect` Liquid Glass)
@@ -111,17 +129,17 @@ cd Studios
 ./gradlew :app:assembleProdRelease -x lintVitalProdRelease
 ```
 
-Prebuilt `libstudios_rust.so` (`arm64-v8a`) is bundled under `app/src/main/jniLibs/arm64-v8a/` (source in `rust/studios-dsp-rs/`). The release APK is generated at `app/build/outputs/apk/prod/release/`.
+Prebuilt `libstudios_rust.so` (`arm64-v8a`) is bundled under `app/src/main/jniLibs/arm64-v8a/` (source in [`rust/studios-dsp-rs/`](rust/studios-dsp-rs)). The release APK is generated at `app/build/outputs/apk/prod/release/`.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [ADDITIONAL.md](ADDITIONAL.md) for development setup, test commands, and architecture docs.
+See [CONTRIBUTING.md](CONTRIBUTING.md), [MAINTAINERS.md](MAINTAINERS.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), and [ADDITIONAL.md](ADDITIONAL.md) for development setup, test commands, and documentation links.
 
 ---
 
 ## Credits & Acknowledgements
 
-Built on the **BitChord** engine ([@kushagrasinghx](https://github.com/kushagrasinghx)) and inspired / Contains by **Auvalys**, **Mochy Music**, and **Auris**.
+Built on the **BitChord** engine ([@kushagrasinghx](https://github.com/kushagrasinghx)), inspired by and integrating **Auvalys**, **Mochy Music**, and **Auris**.
 
-Listening Togather Server By **Auvalys** You Can Crossplay Frome **Studios** To **Auvalys**
+The **Listen Together** server is powered by **Auvalys**, allowing cross-play between **Studios** and **Auvalys**.
 
 ## License
 
