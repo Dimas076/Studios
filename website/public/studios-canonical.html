@@ -7725,6 +7725,367 @@ body.is-poster-page .mobile-drawer {
       outline: none !important;
     }
 
+
+/* ─── MONTHLY TIME LEADERBOARD ──────────────────────────────── */
+.leaderboard-section {
+  position: relative;
+  padding: clamp(56px, 7vw, 108px) 0;
+  width: 100%;
+  background: var(--bg);
+}
+
+.leaderboard-shell {
+  width: var(--container);
+  margin: 0 auto;
+}
+
+.leaderboard-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+  margin-bottom: 36px;
+}
+
+.leaderboard-heading {
+  font-family: var(--font-sans);
+  font-size: clamp(32px, 4.4vw, 56px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.04;
+  color: var(--ink-pure);
+  margin-top: 12px;
+}
+
+.leaderboard-sub {
+  margin-top: 12px;
+  max-width: 560px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--ink-secondary);
+}
+
+.leaderboard-session-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.lb-meta-chip {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 6px 12px;
+  border-radius: 999px;
+}
+
+.lb-meta-chip.is-muted {
+  color: var(--ink-secondary);
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.07);
+}
+
+/* 3-Column Horizontal Podium: #2 Left · #1 Center · #3 Right */
+.lb-podium-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(10px, 2vw, 20px);
+  align-items: end;
+  margin-bottom: 24px;
+}
+
+.lb-podium-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, rgba(18, 18, 22, 0.94) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 26px;
+  padding: clamp(18px, 2.6vw, 30px) clamp(12px, 1.8vw, 20px);
+  transition: transform 0.35s var(--ease-out-expo), border-color 0.3s ease;
+}
+
+.lb-podium-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.lb-podium-card.is-center-first {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(22, 22, 27, 0.96) 100%);
+  border-color: rgba(255, 255, 255, 0.28);
+  padding-top: clamp(26px, 3.4vw, 38px);
+  padding-bottom: clamp(26px, 3.4vw, 38px);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+}
+
+.lb-crown-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #050506;
+  background: #ffffff;
+  padding: 5px 12px;
+  border-radius: 999px;
+  margin-bottom: 16px;
+}
+
+.lb-slot-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--ink-secondary);
+  margin-bottom: 14px;
+}
+
+.lb-avatar {
+  position: relative;
+  border-radius: 50%;
+  background: #1e1e24;
+  border: 2px solid rgba(255, 255, 255, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.lb-avatar.is-first {
+  border-color: #ffffff;
+  box-shadow: 0 0 28px rgba(255, 255, 255, 0.22);
+}
+
+.lb-avatar.is-second {
+  border-color: rgba(220, 224, 232, 0.65);
+}
+
+.lb-avatar.is-third {
+  border-color: rgba(186, 174, 160, 0.58);
+}
+
+.lb-avatar.is-empty {
+  border-style: dashed;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.lb-avatar-initial {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  color: var(--ink-pure);
+}
+
+.lb-rank-pill {
+  position: absolute;
+  bottom: -6px;
+  right: -4px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: #050506;
+  background: #ffffff;
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 2px solid #121216;
+}
+
+.lb-podium-name {
+  margin-top: 14px;
+  font-family: var(--font-sans);
+  font-size: clamp(13px, 1.5vw, 17px);
+  font-weight: 700;
+  color: var(--ink-pure);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lb-podium-name.is-empty {
+  color: var(--ink-muted);
+}
+
+.lb-podium-time {
+  margin-top: 6px;
+  font-family: var(--font-mono);
+  font-size: clamp(12px, 1.3vw, 15px);
+  font-weight: 600;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.08);
+  padding: 5px 12px;
+  border-radius: 999px;
+}
+
+.lb-podium-time.is-empty {
+  color: var(--ink-muted);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+/* Ranked List (#4 - #20) */
+.lb-list-card {
+  background: var(--bg-surface);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 26px;
+  padding: clamp(18px, 2.4vw, 28px);
+}
+
+.lb-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  margin-bottom: 10px;
+}
+
+.lb-list-title {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ink-pure);
+}
+
+.lb-list-count {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--ink-secondary);
+}
+
+.lb-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lb-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid transparent;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.lb-row:hover {
+  background: rgba(255, 255, 255, 0.055);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.lb-row-rank {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-secondary);
+  width: 32px;
+  flex-shrink: 0;
+}
+
+.lb-row-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.lb-row-name {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--ink-pure);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lb-row-meta {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.lb-row-time {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.06);
+  padding: 5px 11px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.lb-empty-list {
+  padding: 22px 10px;
+  text-align: center;
+  font-size: 13.5px;
+  color: var(--ink-secondary);
+}
+
+.lb-show-more-wrap {
+  display: flex;
+  justify-content: center;
+  margin-top: 18px;
+}
+
+.lb-show-btn {
+  min-width: 170px;
+}
+
+.lb-skeleton-podium {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+}
+
+.lb-skel-circle {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.lb-skel-line {
+  width: 96px;
+  height: 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.lb-skel-line.is-short {
+  width: 64px;
+}
+
+@media (max-width: 640px) {
+  .leaderboard-session-meta {
+    align-items: flex-start;
+  }
+  .lb-podium-grid {
+    gap: 8px;
+  }
+  .lb-podium-card {
+    border-radius: 20px;
+    padding: 14px 8px;
+  }
+  .lb-podium-card.is-center-first {
+    padding-top: 20px;
+    padding-bottom: 20px;
+  }
+}
+
 </style>
 </head>
 <body>
@@ -7776,6 +8137,7 @@ body.is-poster-page .mobile-drawer {
       <nav class="nav-links" aria-label="Primary Navigation">
         <a href="#cinema">Showreel</a>
         <a href="#walkthrough">Live APK</a>
+        <a href="#leaderboard">Leaderboard</a>
         <a href="#gallery">Screenshots</a>
         <a href="#engine">Rust Core</a>
         <a href="#download">Download</a>
@@ -8022,6 +8384,12 @@ body.is-poster-page .mobile-drawer {
       <a href="#engine" class="drawer-link">
         <span class="drawer-num-box">04</span>
         <span class="drawer-link-text">Rust Core</span>
+        <span class="drawer-link-arrow">→</span>
+        <span class="drawer-link-line" aria-hidden="true"></span>
+      </a>
+      <a href="#leaderboard" class="drawer-link">
+        <span class="drawer-num-box">05</span>
+        <span class="drawer-link-text">Leaderboard</span>
         <span class="drawer-link-arrow">→</span>
         <span class="drawer-link-line" aria-hidden="true"></span>
       </a>
@@ -8369,6 +8737,59 @@ body.is-poster-page .mobile-drawer {
                 <img src="/assets/ss_now_playing.jpg" alt="STUDIOS Now Playing interface"  decoding="async" />
               </div>
             </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+        <!-- MONTHLY TIME LEADERBOARD (right below Get Started / Hero) -->
+    <section class="leaderboard-section" id="leaderboard" aria-label="Monthly Time Leaderboard">
+      <div class="leaderboard-shell">
+        <div class="leaderboard-header reveal-blur">
+          <div class="leaderboard-head-left">
+            <span class="eyebrow">
+              <span class="eyebrow-dot"></span>
+              <span id="lbEyebrowText">Monthly Session · Live</span>
+            </span>
+            <h2 class="leaderboard-heading">
+              Time <span class="serif-accent">Leaderboard</span>
+            </h2>
+            <p class="leaderboard-sub">
+              Top listeners who spend the most time inside STUDIOS each month. Sign in with YouTube Music in the app to sync automatically.
+            </p>
+          </div>
+          <div class="leaderboard-session-meta">
+            <span class="lb-meta-chip" id="lbRangeChip">Day 1 – End of Month</span>
+            <span class="lb-meta-chip is-muted" id="lbResetChip">Auto-resets every 1st</span>
+          </div>
+        </div>
+
+        <div class="lb-podium-grid" id="lbPodiumGrid">
+          <div class="lb-podium-card is-left-second">
+            <span class="lb-slot-label">RANK #2</span>
+            <div class="lb-skeleton-podium"><div class="lb-skel-circle"></div><div class="lb-skel-line"></div><div class="lb-skel-line is-short"></div></div>
+          </div>
+          <div class="lb-podium-card is-center-first">
+            <div class="lb-crown-badge" aria-label="Rank 1">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 16L3 6l5.5 4L12 4l3.5 6L21 6l-2 10H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z"/></svg>
+              <span>TOP 1</span>
+            </div>
+            <div class="lb-skeleton-podium"><div class="lb-skel-circle"></div><div class="lb-skel-line"></div><div class="lb-skel-line is-short"></div></div>
+          </div>
+          <div class="lb-podium-card is-right-third">
+            <span class="lb-slot-label">RANK #3</span>
+            <div class="lb-skeleton-podium"><div class="lb-skel-circle"></div><div class="lb-skel-line"></div><div class="lb-skel-line is-short"></div></div>
+          </div>
+        </div>
+
+        <div class="lb-list-card">
+          <div class="lb-list-head">
+            <span class="lb-list-title">Leaderboard Standings</span>
+            <span class="lb-list-count" id="lbListCount">Loading standings…</span>
+          </div>
+          <div id="lbListBody"></div>
+          <div class="lb-show-more-wrap" id="lbShowMoreWrap" style="display:none;">
+            <button type="button" class="btn-secondary lb-show-btn" id="lbShowMoreBtn">Show Top 20</button>
           </div>
         </div>
       </div>
@@ -16905,5 +17326,220 @@ body.is-poster-page .mobile-drawer {
     })();
   </script>
 
+
+<script>
+(function () {
+  var state = { data: null, loading: true, expanded: false };
+
+  function formatDuration(totalSeconds) {
+    var safe = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+    var hours = Math.floor(safe / 3600);
+    var minutes = Math.floor((safe % 3600) / 60);
+    if (hours > 0) return hours + 'h ' + minutes + 'm';
+    if (minutes > 0) return minutes + 'm';
+    return safe + 's';
+  }
+
+  function makeAvatar(name, avatarUrl, size, rank) {
+    var wrap = document.createElement('div');
+    wrap.className = 'lb-avatar' + (rank === 1 ? ' is-first' : rank === 2 ? ' is-second' : rank === 3 ? ' is-third' : '');
+    wrap.style.width = size + 'px';
+    wrap.style.height = size + 'px';
+
+    var initial = ((name || 'S').trim().charAt(0) || 'S').toUpperCase();
+    function showInitial() {
+      wrap.innerHTML = '';
+      var sp = document.createElement('span');
+      sp.className = 'lb-avatar-initial';
+      sp.style.fontSize = Math.round(size * 0.38) + 'px';
+      sp.textContent = initial;
+      wrap.appendChild(sp);
+      if (rank <= 3) {
+        var pill = document.createElement('span');
+        pill.className = 'lb-rank-pill';
+        pill.textContent = '#' + rank;
+        wrap.appendChild(pill);
+      }
+    }
+
+    if (avatarUrl) {
+      var img = document.createElement('img');
+      img.src = avatarUrl;
+      img.alt = name || 'Listener';
+      img.style.width = '100%';
+      img.style.height = '100%';
+      img.style.objectFit = 'cover';
+      img.style.borderRadius = '50%';
+      img.onerror = showInitial;
+      wrap.appendChild(img);
+      if (rank <= 3) {
+        var pill = document.createElement('span');
+        pill.className = 'lb-rank-pill';
+        pill.textContent = '#' + rank;
+        wrap.appendChild(pill);
+      }
+    } else {
+      showInitial();
+    }
+    return wrap;
+  }
+
+  function render() {
+    var eyebrow = document.getElementById('lbEyebrowText');
+    var rangeChip = document.getElementById('lbRangeChip');
+    var resetChip = document.getElementById('lbResetChip');
+    var podiumGrid = document.getElementById('lbPodiumGrid');
+    var listCount = document.getElementById('lbListCount');
+    var listBody = document.getElementById('lbListBody');
+    var showWrap = document.getElementById('lbShowMoreWrap');
+    var showBtn = document.getElementById('lbShowMoreBtn');
+    if (!podiumGrid || !listBody) return;
+
+    var data = state.data;
+    var entries = (data && Array.isArray(data.entries)) ? data.entries : [];
+    if (eyebrow) eyebrow.textContent = data ? ('Monthly Session · ' + data.sessionLabel) : 'Monthly Session · Live';
+    if (rangeChip) rangeChip.textContent = (data && data.rangeLabel) ? data.rangeLabel : 'Day 1 – End of Month';
+    if (resetChip) resetChip.textContent = data ? (data.resetDateLabel + ' · ' + data.daysLeft + 'd left') : 'Auto-resets every 1st';
+
+    var slots = [
+      { rank: 2, entry: entries[1] || null, cls: 'is-left-second' },
+      { rank: 1, entry: entries[0] || null, cls: 'is-center-first' },
+      { rank: 3, entry: entries[2] || null, cls: 'is-right-third' }
+    ];
+
+    podiumGrid.innerHTML = '';
+    slots.forEach(function (slot) {
+      var card = document.createElement('div');
+      card.className = 'lb-podium-card ' + slot.cls;
+      if (slot.rank === 1) {
+        var crown = document.createElement('div');
+        crown.className = 'lb-crown-badge';
+        crown.setAttribute('aria-label', 'Rank 1');
+        crown.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 16L3 6l5.5 4L12 4l3.5 6L21 6l-2 10H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z"/></svg><span>TOP 1</span>';
+        card.appendChild(crown);
+      } else {
+        var lbl = document.createElement('span');
+        lbl.className = 'lb-slot-label';
+        lbl.textContent = 'RANK #' + slot.rank;
+        card.appendChild(lbl);
+      }
+
+      if (state.loading) {
+        var sk = document.createElement('div');
+        sk.className = 'lb-skeleton-podium';
+        sk.innerHTML = '<div class="lb-skel-circle"></div><div class="lb-skel-line"></div><div class="lb-skel-line is-short"></div>';
+        card.appendChild(sk);
+      } else if (slot.entry) {
+        card.appendChild(makeAvatar(slot.entry.name, slot.entry.avatarUrl, slot.rank === 1 ? 82 : 66, slot.rank));
+        var h3 = document.createElement('h3');
+        h3.className = 'lb-podium-name';
+        h3.title = slot.entry.name || '';
+        h3.textContent = slot.entry.name || 'Listener';
+        card.appendChild(h3);
+        var tm = document.createElement('div');
+        tm.className = 'lb-podium-time';
+        tm.textContent = formatDuration(slot.entry.totalSeconds);
+        card.appendChild(tm);
+      } else {
+        var emptyAv = document.createElement('div');
+        emptyAv.className = 'lb-avatar is-empty';
+        var sz = slot.rank === 1 ? 82 : 66;
+        emptyAv.style.width = sz + 'px';
+        emptyAv.style.height = sz + 'px';
+        var dash = document.createElement('span');
+        dash.className = 'lb-avatar-initial';
+        dash.textContent = '—';
+        emptyAv.appendChild(dash);
+        card.appendChild(emptyAv);
+        var eh = document.createElement('h3');
+        eh.className = 'lb-podium-name is-empty';
+        eh.textContent = 'Open Slot';
+        card.appendChild(eh);
+        var et = document.createElement('div');
+        et.className = 'lb-podium-time is-empty';
+        et.textContent = '0h 0m';
+        card.appendChild(et);
+      }
+      podiumGrid.appendChild(card);
+    });
+
+    if (listCount) {
+      listCount.textContent = entries.length > 0
+        ? ('Top ' + Math.min(entries.length, 20) + ' Active Listeners')
+        : "Waiting for this month's first sync";
+    }
+
+    var restAll = entries.slice(3, 20);
+    var visible = state.expanded ? restAll : restAll.slice(0, 5);
+    listBody.innerHTML = '';
+
+    if (!state.loading && visible.length === 0) {
+      var empty = document.createElement('div');
+      empty.className = 'lb-empty-list';
+      empty.textContent = 'Open STUDIOS while signed in to YouTube Music — your monthly listening time syncs here automatically and resets on the 1st of every month.';
+      listBody.appendChild(empty);
+    } else if (visible.length > 0) {
+      var rows = document.createElement('div');
+      rows.className = 'lb-rows';
+      visible.forEach(function (entry, idx) {
+        var rank = idx + 4;
+        var row = document.createElement('div');
+        row.className = 'lb-row';
+        var rk = document.createElement('span');
+        rk.className = 'lb-row-rank';
+        rk.textContent = '#' + String(rank).padStart(2, '0');
+        row.appendChild(rk);
+        row.appendChild(makeAvatar(entry.name, entry.avatarUrl, 38, rank));
+        var info = document.createElement('div');
+        info.className = 'lb-row-info';
+        var nm = document.createElement('span');
+        nm.className = 'lb-row-name';
+        nm.textContent = entry.name || 'Listener';
+        var meta = document.createElement('span');
+        meta.className = 'lb-row-meta';
+        meta.textContent = 'Monthly Session · ' + ((data && data.monthKey) || '');
+        info.appendChild(nm);
+        info.appendChild(meta);
+        row.appendChild(info);
+        var time = document.createElement('span');
+        time.className = 'lb-row-time';
+        time.textContent = formatDuration(entry.totalSeconds);
+        row.appendChild(time);
+        rows.appendChild(row);
+      });
+      listBody.appendChild(rows);
+    }
+
+    if (showWrap && showBtn) {
+      if (restAll.length > 5) {
+        showWrap.style.display = 'flex';
+        showBtn.textContent = state.expanded ? 'Show Less' : ('Show Top ' + Math.min(entries.length, 20));
+      } else {
+        showWrap.style.display = 'none';
+      }
+    }
+  }
+
+  function loadLeaderboard() {
+    fetch('/api/leaderboard', { cache: 'no-store' })
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (json) { if (json) state.data = json; })
+      .catch(function () {})
+      .finally(function () { state.loading = false; render(); });
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    var showBtn = document.getElementById('lbShowMoreBtn');
+    if (showBtn) {
+      showBtn.addEventListener('click', function () {
+        state.expanded = !state.expanded;
+        render();
+      });
+    }
+    loadLeaderboard();
+    setInterval(loadLeaderboard, 45000);
+  });
+})();
+</script>
 </body>
 </html>
