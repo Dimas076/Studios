@@ -9,6 +9,7 @@ import { IosHelloIntro } from "@/components/IosHelloIntro";
 import { DynamicStudiosWord } from "@/components/DynamicStudiosWord";
 import { ScreenshotShowcase } from "@/components/ScreenshotShowcase";
 import { BitChordMiniPlayer } from "@/components/BitChordMiniPlayer";
+import TimeLeaderboard from "@/components/TimeLeaderboard";
 import { FALLBACK_RELEASES, SOCIAL_LINKS, type ReleaseInfo } from "@/data/studios";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -255,11 +256,6 @@ export default function StudiosHomePage() {
     else window.scrollTo(0, 0);
   }, []);
 
-  const openPosterPage = useCallback(() => {
-    setPosterLeaving(true);
-    setTimeout(() => router.push("/poster"), 320);
-  }, [router]);
-
   const fontA = PHRASE_FONTS_A[fontIdx % PHRASE_FONTS_A.length];
   const fontB = PHRASE_FONTS_B[fontIdx % PHRASE_FONTS_B.length];
   const [wordA, wordB] = HERO_PHRASES[phraseIdx];
@@ -353,6 +349,7 @@ export default function StudiosHomePage() {
             <a href="#gallery">Screenshots</a>
             <a href="#cinema">Showreel</a>
             <a href="#walkthrough">Live APK</a>
+            <a href="#leaderboard">Leaderboard</a>
             <a href="#download">Download</a>
           </nav>
           <div className="nav-actions">
@@ -362,7 +359,10 @@ export default function StudiosHomePage() {
               <button
                 type="button"
                 className="nav-cta"
-                onClick={openPosterPage}
+                onClick={() => {
+                  setPosterLeaving(true);
+                  setTimeout(() => router.push("/poster"), 320);
+                }}
               >
                 <span>Try Poster</span>
               </button>
@@ -476,7 +476,10 @@ export default function StudiosHomePage() {
           </div>
         </section>
 
-        {/* Interface Review FIRST right below Hero (List on Top, Preview Stage Directly Below!) */}
+        {/* Monthly Time Leaderboard right below Get Started (Hero) */}
+        <TimeLeaderboard />
+
+        {/* Interface Review right below Leaderboard */}
         <ScreenshotShowcase />
 
         {/* Curated Showreel */}
