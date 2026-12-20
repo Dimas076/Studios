@@ -20,5 +20,4 @@ This list is automatically generated from GitHub repository contributor data.
 
 <!-- BEGIN CONTRIBUTORS -->
 - [@Fadiba21](https://github.com/Fadiba21)
-- [@kushagrasinghx](https://github.com/kushagrasinghx)
 <!-- END CONTRIBUTORS -->
