@@ -256,6 +256,11 @@ export default function StudiosHomePage() {
     else window.scrollTo(0, 0);
   }, []);
 
+  const openPosterPage = useCallback(() => {
+    setPosterLeaving(true);
+    setTimeout(() => router.push("/poster"), 320);
+  }, [router]);
+
   const fontA = PHRASE_FONTS_A[fontIdx % PHRASE_FONTS_A.length];
   const fontB = PHRASE_FONTS_B[fontIdx % PHRASE_FONTS_B.length];
   const [wordA, wordB] = HERO_PHRASES[phraseIdx];
