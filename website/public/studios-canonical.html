@@ -8086,6 +8086,22 @@ body.is-poster-page .mobile-drawer {
   }
 }
 
+
+/* ─── SMART VIEWPORT & TAB-VISIBILITY CULLING (ZERO VISUAL CHANGE) ──── */
+.is-offscreen-culled:not(#appleHelloSection):not(#introCurtain) {
+  will-change: auto !important;
+}
+.is-offscreen-culled:not(#appleHelloSection):not(#introCurtain) *,
+.is-offscreen-culled:not(#appleHelloSection):not(#introCurtain) *::before,
+.is-offscreen-culled:not(#appleHelloSection):not(#introCurtain) *::after {
+  animation-play-state: paused !important;
+  will-change: auto !important;
+}
+body.is-tab-hidden *,
+body.is-tab-hidden *::before,
+body.is-tab-hidden *::after {
+  animation-play-state: paused !important;
+}
 </style>
 </head>
 <body>
@@ -9164,7 +9180,7 @@ body.is-poster-page .mobile-drawer {
       </div>
 
       <div class="cinema-frame morph-reveal" id="cinemaFrame">
-        <video id="cinemaVideo" class="cinema-video" muted loop playsinline preload="auto">
+        <video id="cinemaVideo" class="cinema-video" muted loop playsinline preload="none">
           <source src="/assets/studios-film-cut.mp4" type="video/mp4" />
         </video>
       </div>
@@ -9197,7 +9213,7 @@ body.is-poster-page .mobile-drawer {
         <div class="reel-phone-wrap" id="reelPhoneWrap">
           <div class="phone-chassis">
             <div class="phone-screen">
-              <video id="appDemoVideo" muted loop playsinline preload="auto" poster="/assets/ss_listen_together.jpg">
+              <video id="appDemoVideo" muted loop playsinline preload="none" poster="/assets/ss_listen_together.jpg">
                 <source src="/assets/studios-live-demo.mp4" type="video/mp4" />
               </video>
             </div>
@@ -9236,16 +9252,16 @@ body.is-poster-page .mobile-drawer {
           <div class="phone-chassis">
             <div class="phone-screen">
               <div class="exp-screen-layer is-active" data-screen="0">
-                <img src="/assets/ss_home_rewrap.jpg" alt="STUDIOS Home & Yearly Rewrap"  decoding="async" />
+                <img src="/assets/ss_home_rewrap.jpg" alt="STUDIOS Home & Yearly Rewrap"  loading="lazy" decoding="async" />
               </div>
               <div class="exp-screen-layer" data-screen="1">
-                <img src="/assets/ss_now_playing.jpg" alt="STUDIOS Full-Bleed Now Playing"  decoding="async" />
+                <img src="/assets/ss_now_playing.jpg" alt="STUDIOS Full-Bleed Now Playing"  loading="lazy" decoding="async" />
               </div>
               <div class="exp-screen-layer" data-screen="2">
-                <img src="/assets/ss_lyrics_chords.jpg" alt="STUDIOS Live Lyrics & Inline Chords"  decoding="async" />
+                <img src="/assets/ss_lyrics_chords.jpg" alt="STUDIOS Live Lyrics & Inline Chords"  loading="lazy" decoding="async" />
               </div>
               <div class="exp-screen-layer" data-screen="3">
-                <img src="/assets/ss_audio_fx.jpg" alt="STUDIOS Audio FX & 8D Spatial Orbit"  decoding="async" />
+                <img src="/assets/ss_audio_fx.jpg" alt="STUDIOS Audio FX & 8D Spatial Orbit"  loading="lazy" decoding="async" />
               </div>
             </div>
           </div>
@@ -9477,7 +9493,7 @@ body.is-poster-page .mobile-drawer {
     <div class="lightbox-stage">
       <div class="phone-chassis">
         <div class="phone-screen">
-          <img id="lightboxImg" src="/assets/ss_home_rewrap.jpg" alt="Enlarged screenshot preview"  decoding="async" />
+          <img id="lightboxImg" src="/assets/ss_home_rewrap.jpg" alt="Enlarged screenshot preview"  loading="lazy" decoding="async" />
         </div>
       </div>
     </div>
@@ -10323,7 +10339,7 @@ body.is-poster-page .mobile-drawer {
         applyFontToTarget(introWrap, introEl, STUDIO_FONTS[0], false);
         const introTimer = setInterval(() => {
           const curtain = document.getElementById('introCurtain');
-          if (!curtain || curtain.style.display === 'none' || curtain.classList.contains('is-fusion-culled')) {
+          if (document.hidden || !curtain || curtain.style.display === 'none' || curtain.classList.contains('is-fusion-culled')) {
             return;
           }
           introIdx = (introIdx + 1) % STUDIO_FONTS.length;
@@ -10336,6 +10352,7 @@ body.is-poster-page .mobile-drawer {
         let heroIdx = 0;
         applyFontToTarget(heroWrap, heroEl, STUDIO_FONTS[0], false);
         setInterval(() => {
+          if (document.hidden || window.__heroVisible === false) return;
           heroIdx = (heroIdx + 1) % STUDIO_FONTS.length;
           applyFontToTarget(heroWrap, heroEl, STUDIO_FONTS[heroIdx], true);
         }, 5000);
@@ -10377,6 +10394,7 @@ body.is-poster-page .mobile-drawer {
           let fA = 0;
           let fB = 0;
           setInterval(() => {
+            if (document.hidden || window.__heroVisible === false) return;
             swapCount += 1;
             fA = (fA + 1) % PHRASE_FONTS_A.length;
             fB = (fB + 1) % PHRASE_FONTS_B.length;
@@ -11477,13 +11495,10 @@ body.is-poster-page .mobile-drawer {
           document.getElementById('appDemoVideo')
         ].filter(Boolean);
 
-        // Preload videos cleanly while keeping them paused until scrolled into view
+        // Keep videos unloaded & paused until approaching viewport (saves ~6MB+ initial download)
         videos.forEach((v) => {
           v.muted = true;
           v.pause();
-          if (v.readyState === 0) {
-            try { v.load(); } catch (_) {}
-          }
         });
 
         // 1. Strict Video Culling: play ONLY when visible in viewport, pause immediately when out of view
@@ -11492,6 +11507,7 @@ body.is-poster-page .mobile-drawer {
             entries.forEach((entry) => {
               const v = entry.target;
               if (entry.isIntersecting && !document.hidden) {
+                if (v.preload === 'none') v.preload = 'auto';
                 if (v.paused) v.play().catch(() => {});
               } else {
                 if (!v.paused) v.pause();
@@ -17536,8 +17552,33 @@ body.is-poster-page .mobile-drawer {
         render();
       });
     }
-    loadLeaderboard();
-    setInterval(loadLeaderboard, 45000);
+    var lbInView = false;
+    var lastFetchAt = 0;
+    function smartLoad() {
+      lastFetchAt = Date.now();
+      loadLeaderboard();
+    }
+    var lbSec = document.getElementById('leaderboard');
+    if (lbSec && 'IntersectionObserver' in window) {
+      new IntersectionObserver(function (entries) {
+        lbInView = !!(entries[0] && entries[0].isIntersecting);
+        if (lbInView && !document.hidden && (Date.now() - lastFetchAt > 45000)) {
+          smartLoad();
+        }
+      }, { rootMargin: '300px 0px', threshold: 0.01 }).observe(lbSec);
+    } else {
+      lbInView = true;
+    }
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden && lbInView && (Date.now() - lastFetchAt > 45000)) {
+        smartLoad();
+      }
+    });
+    smartLoad();
+    setInterval(function () {
+      if (document.hidden || !lbInView) return;
+      smartLoad();
+    }, 45000);
   });
 })();
 </script>
