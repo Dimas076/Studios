@@ -9367,13 +9367,13 @@ body.is-tab-hidden *::after {
           </p>
 
           <div class="download-cta-row">
-            <a href="https://github.com/Fadiba21/Studios/releases/download/v2.5.0/SpotifyBitChord-2.5.0_arm64-v8a.apk" class="btn-primary" id="mainDownloadBtn">
+            <a href="https://github.com/Fadiba21/Studios/releases/download/v2.6.0/SpotifyBitChord-2.6.0_arm64-v8a.apk" class="btn-primary" id="mainDownloadBtn">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                 <polyline points="7 10 12 15 17 10"></polyline>
                 <line x1="12" y1="15" x2="12" y2="3"></line>
               </svg>
-              <span id="mainDownloadLabel">Download APK · v2.5.0</span>
+              <span id="mainDownloadLabel">Download APK · v2.6.0</span>
             </a>
 
             <a href="https://github.com/Fadiba21/Studios" target="_blank" rel="noopener noreferrer" class="btn-secondary">
@@ -9390,11 +9390,11 @@ body.is-tab-hidden *::after {
         <div class="release-card-surface morph-reveal">
           <div class="ledger-row">
             <span class="ledger-key">Release Version</span>
-            <span class="ledger-val mono" id="ledgerVersion">v2.5.0</span>
+            <span class="ledger-val mono" id="ledgerVersion">v2.6.0</span>
           </div>
           <div class="ledger-row">
             <span class="ledger-key">APK Asset</span>
-            <span class="ledger-val mono" id="ledgerAsset">SpotifyBitChord-2.5.0_arm64-v8a.apk</span>
+            <span class="ledger-val mono" id="ledgerAsset">SpotifyBitChord-2.6.0_arm64-v8a.apk</span>
           </div>
           <div class="ledger-row">
             <span class="ledger-key">File Size</span>
@@ -9415,7 +9415,7 @@ body.is-tab-hidden *::after {
 
           <div class="release-controls">
             <div class="version-tabs" id="versionTabs" role="tablist" aria-label="Stable releases">
-              <button class="version-tab is-active" data-tag="v2.5.0" role="tab" aria-selected="true">v2.5.0</button>
+              <button class="version-tab is-active" data-tag="v2.6.0" role="tab" aria-selected="true">v2.6.0</button>
               <button class="version-tab" data-tag="v2.0.0" role="tab" aria-selected="false">v2.0.0</button>
               <button class="version-tab" data-tag="v1.1.0" role="tab" aria-selected="false">v1.1.0</button>
             </div>
@@ -9598,12 +9598,12 @@ body.is-tab-hidden *::after {
 
       const FALLBACK_RELEASES = [
         {
-          tag: 'v2.5.0',
-          name: 'Studios v2.5.0',
+          tag: 'v2.6.0',
+          name: 'Studios v2.6.0',
           publishedAt: '2026-12-14T05:14:04Z',
-          assetName: 'SpotifyBitChord-2.5.0_arm64-v8a.apk',
+          assetName: 'SpotifyBitChord-2.6.0_arm64-v8a.apk',
           assetSize: 92217125,
-          downloadUrl: 'https://github.com/Fadiba21/Studios/releases/download/v2.5.0/SpotifyBitChord-2.5.0_arm64-v8a.apk',
+          downloadUrl: 'https://github.com/Fadiba21/Studios/releases/download/v2.6.0/SpotifyBitChord-2.6.0_arm64-v8a.apk',
           notes: [
             'Wave 5 Rust Core (24 Units): Added pure-Rust Mp4Sidx (59.90×), EmbeddedLyrics (12.77×), WebmTagger (4.39×), and BucketMath SHA-256 (22.74×).',
             'Waves 1–4 Native Engines: Float32 DSP chain, Mochy Audio Lab, Automix transitions, FFT + Viterbi chord recognition, and Poster graphics filters.',
@@ -9783,7 +9783,7 @@ body.is-tab-hidden *::after {
           throw new Error('No stable APK release found');
         } catch {
           if (dot) dot.classList.remove('is-loading');
-          if (text) text.textContent = 'Verified latest release metadata (v2.5.0)';
+          if (text) text.textContent = 'Verified latest release metadata (v2.6.0)';
         }
       }
 

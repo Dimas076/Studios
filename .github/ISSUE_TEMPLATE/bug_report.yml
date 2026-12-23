@@ -12,7 +12,7 @@ body:
     attributes:
       label: Studios Version
       description: Version shown in Settings → About (or APK filename).
-      placeholder: e.g. 2.5.0 (250)
+      placeholder: e.g. 2.6.0 (260)
     validations:
       required: true
   - type: input

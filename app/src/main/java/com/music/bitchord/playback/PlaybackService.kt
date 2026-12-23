@@ -1494,6 +1494,7 @@ class PlaybackService : MediaLibraryService() {
         super.onCreate()
         com.music.bitchord.playback.mochy.AudioFxService.init(this)
         PlaybackHyperIslandBridge.activeService = this
+        com.music.bitchord.floating.FloatingLyricsServiceController.start(applicationContext)
 
         if (com.music.bitchord.data.innertube.Innertube.cookie == null) {
             com.music.bitchord.data.innertube.Innertube.cookie = com.music.bitchord.auth.AuthStore(this).cookie
@@ -8685,6 +8686,7 @@ class PlaybackService : MediaLibraryService() {
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
         com.music.bitchord.floating.XiaomiHyperIslandLyrics.stopAndCancel(applicationContext)
+        if (AppSettings.stopOnTaskRemoved.value) com.music.bitchord.floating.FloatingLyricsServiceController.stop()
         if (AppSettings.stopOnTaskRemoved.value) {
             crossfade?.cancelAutoMixVisual()
             // A receiver left playing with nothing on the phone to drive it
@@ -8701,6 +8703,7 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onDestroy() {
         if (PlaybackHyperIslandBridge.activeService === this) PlaybackHyperIslandBridge.activeService = null
+        com.music.bitchord.floating.FloatingLyricsServiceController.stop()
         com.music.bitchord.floating.XiaomiHyperIslandLyrics.stopAndCancel(applicationContext)
         crossfade?.cancelAutoMixVisual()
         invalidateQueueUndo()

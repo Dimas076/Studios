@@ -67,6 +67,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.music.bitchord.ui.SpotifyModState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -140,13 +145,13 @@ fun iosMenuColors(): IosMenuColors {
 }
 
 /** The panel's silhouette: a large, continuously curved corner. */
-val IosMenuShape: Shape = RoundedCornerShape(30.dp).continuous()
+val IosMenuShape: Shape = RoundedCornerShape(24.dp).continuous()
 
 /** [IosMenuShape]'s plain rounded-rect twin, for a shadow drawn while it scales. */
-private val IosMenuShadowShape: Shape = RoundedCornerShape(30.dp)
+private val IosMenuShadowShape: Shape = RoundedCornerShape(24.dp)
 
 /** Wide enough for "Remove from listening history" on one line or two. */
-val IosMenuWidth = 256.dp
+val IosMenuWidth = 224.dp
 
 /**
  * Shadow, slab and rim — the menu's material, without its contents.
@@ -186,7 +191,14 @@ fun Modifier.iosMenuPanel(
         colors.fill
     }
     val shadowed = if (castsShadow) iosMenuShadow() else this
-    val surface = if (hazeFrost) {
+    val surface = if (backdropFrost && isGlassSupported()) {
+        shadowed.liquidGlass(
+            shape = RoundedCornerShape(24.dp),
+            surfaceTint = fill.copy(alpha = (fill.alpha * 0.62f).coerceIn(0.18f, 0.52f)),
+            resolutionScaleOverride = 0.24f,
+            blurMultiplier = 1.35f,
+        )
+    } else if (hazeFrost) {
         val style = remember(colors, fill) { menuFrost(colors.fill, alpha = fill.alpha) }
         shadowed.clip(IosMenuShape).optimizedHazeEffect(state = hazeState, style = style)
     } else if (backdropFrost) {
@@ -333,16 +345,59 @@ fun IosMenuRow(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val colors = iosMenuColors()
+    val haptics = LocalHapticFeedback.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    var rowBounds by remember { mutableStateOf<Rect?>(null) }
+    val dragPos by SpotifyModState.menuDragPointerWindow.collectAsStateWithLifecycle()
+    val releasePos by SpotifyModState.menuDragReleaseWindow.collectAsStateWithLifecycle()
+    val dragHovered = remember(dragPos, rowBounds, enabled) {
+        if (!enabled || dragPos == null || rowBounds == null) false
+        else {
+            val (px, py) = dragPos!!
+            rowBounds!!.contains(Offset(px, py))
+        }
+    }
+    LaunchedEffect(dragHovered) {
+        if (dragHovered) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    }
+    LaunchedEffect(releasePos) {
+        val rp = releasePos ?: return@LaunchedEffect
+        val b = rowBounds ?: return@LaunchedEffect
+        if (enabled && onClick != null && b.contains(Offset(rp.first, rp.second))) {
+            SpotifyModState.menuDragReleaseWindow.value = null
+            SpotifyModState.menuDragPointerWindow.value = null
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            onClick()
+        }
+    }
+    val rowHighlighted = pressed || dragHovered
+    val rowScale by animateFloatAsState(
+        targetValue = if (dragHovered) 1.025f else if (pressed) 0.985f else 1f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = 480f),
+        label = "iosMenuRowScale",
+    )
     val alpha = if (enabled) 1f else 0.4f
     val foreground = labelColor ?: colors.label
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .onGloballyPositioned { rowBounds = it.boundsInWindow() }
+            .graphicsLayer {
+                scaleX = rowScale
+                scaleY = rowScale
+            }
             .padding(horizontal = 8.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(if (pressed) colors.pressed else Color.Transparent)
+            .then(
+                if (rowHighlighted && isGlassSupported()) {
+                    Modifier
+                        .background(Color.White.copy(alpha = 0.16f))
+                        .border(0.75.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(14.dp))
+                } else {
+                    Modifier.background(if (rowHighlighted) colors.pressed else Color.Transparent)
+                },
+            )
             .then(
                 if (onClick != null) {
                     Modifier.clickable(
@@ -437,7 +492,7 @@ fun <T : Any> IosMenuPopover(
 ) {
     var last by remember { mutableStateOf<Pair<T, Rect?>?>(null) }
     val requested = item?.let { it to anchor }
-    if (requested != null && requested.first != last?.first) {
+    if (requested != null && (requested.first != last?.first || requested.second != last?.second)) {
         SideEffect { last = requested }
     }
     val shown = requested ?: last ?: return
@@ -478,12 +533,19 @@ fun <T : Any> IosMenuPopover(
                 if (reduceMotion) {
                     tween(durationMillis = 120, easing = LinearEasing)
                 } else {
-                    // Critically damped: it settles without overshooting.
-                    spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 600f)
+                    // Authentic iOS spring morph out of the ⋯ button
+                    spring(dampingRatio = 0.78f, stiffness = 380f)
                 },
             )
         } else {
-            progress.animateTo(0f, tween(durationMillis = if (reduceMotion) 100 else 170, easing = FastOutSlowInEasing))
+            progress.animateTo(
+                0f,
+                if (reduceMotion) {
+                    tween(durationMillis = 100, easing = LinearEasing)
+                } else {
+                    tween(durationMillis = 195, easing = androidx.compose.animation.core.CubicBezierEasing(0.32f, 0f, 0.24f, 1f))
+                },
+            )
             last = null
         }
     }
@@ -558,7 +620,7 @@ fun <T : Any> IosMenuPopover(
                                 Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                             },
                         )
-                        .padding(vertical = 8.dp),
+                        .padding(vertical = 5.dp),
                 ) {
                     content(menuItem)
                 }
@@ -583,14 +645,25 @@ fun <T : Any> IosMenuPopover(
             .coerceIn(margin, (width - margin - panel.width).coerceAtLeast(margin))
         val lowest = (bottom - panel.height).coerceAtLeast(top)
         val hangsDown = anchorBounds != null && anchorBounds.center.y < height / 2f
-        val panelY = if (hangsDown) anchorBounds.top.roundToInt().coerceIn(top, lowest) else lowest
+        val panelY = if (anchorBounds != null) {
+            if (hangsDown) anchorBounds.top.roundToInt().coerceIn(top, lowest)
+            else (anchorBounds.bottom.roundToInt() - panel.height).coerceIn(top, lowest)
+        } else {
+            lowest
+        }
+        val pivotX = if (anchorBounds != null && panel.width > 0) {
+            ((anchorBounds.center.x - panelX) / panel.width.toFloat()).coerceIn(0f, 1f)
+        } else 1f
+        val pivotY = if (anchorBounds != null && panel.height > 0) {
+            ((anchorBounds.center.y - panelY) / panel.height.toFloat()).coerceIn(0f, 1f)
+        } else if (hangsDown) 0f else 1f
 
         val growth: GraphicsLayerScope.() -> Unit = {
             val p = progress.value
-            alpha = (p * 2.5f).coerceIn(0f, 1f)
+            alpha = (p * 2.4f).coerceIn(0f, 1f)
             if (!reduceMotion) {
-                transformOrigin = TransformOrigin(1f, if (hangsDown) 0f else 1f)
-                val scale = lerp(0.3f, 1f, p)
+                transformOrigin = TransformOrigin(pivotX, pivotY)
+                val scale = lerp(0.06f, 1f, p)
                 scaleX = scale
                 scaleY = scale
             }

@@ -5,21 +5,24 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -43,21 +46,20 @@ import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -65,35 +67,37 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.auvalys.music.feature.live.AuvalysLiveClient
-import com.auvalys.music.feature.sound.AuvalysSoundStyleStore
 import com.music.bitchord.data.model.LikeStatus
 import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.SpotifyModPrefs
+import com.music.bitchord.floating.SpotifyFloatingLyricsManager
 import com.music.bitchord.playback.SleepTimer
 import com.music.bitchord.ui.SpotifyModState
-import java.util.Locale
+import kotlin.math.abs
 
-private val MenuMuted = Color(0xFFA0A0A8)
-private val MenuDivider = Color.White.copy(alpha = 0.08f)
-private val CircleBtnBg = Color.White.copy(alpha = 0.10f)
-
-private enum class PlayerMenuPage { MAIN, MORE, TIMER }
+private val IosMuted = Color(0xFFA8A8B2)
+private val IosDivider = Color.White.copy(alpha = 0.09f)
+private val IosPillBg = Color.White.copy(alpha = 0.08f)
+private val IosEase = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
 /**
- * Auvalys-inspired Media Player three-dots (...) menu matching the dark monochrome
- * reference layout (Main page + More actions page + inline Sleep Timer).
+ * Compact iOS 26 Liquid Glass 3-Page Context Pop-up for the Media Player three-dots (...) button.
+ * Organized into 3 swipeable / tappable pages (Track · Audio · Studio) so actions never stack or clutter.
  */
 @Composable
 fun PlayerAuvalysMoreMenu(
@@ -115,23 +119,43 @@ fun PlayerAuvalysMoreMenu(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
-    var page by remember(song.videoId) { mutableStateOf(PlayerMenuPage.MAIN) }
-    val soundStyle by AuvalysSoundStyleStore.style.collectAsStateWithLifecycle()
-    val canvasAutoHide by com.music.bitchord.data.settings.AppSettings.spotifyCanvasAutoHide.collectAsStateWithLifecycle()
+    val haptics = LocalHapticFeedback.current
+    var pageIndex by remember(song.videoId) { mutableIntStateOf(0) }
+    var dragAccum by remember { mutableFloatStateOf(0f) }
+
     val speed by AppSettings.playbackSpeed.collectAsStateWithLifecycle()
     val sleepTimerDeadline by SleepTimer.deadline.collectAsStateWithLifecycle()
     val chordsOn by SpotifyModState.chordsEnabled.collectAsStateWithLifecycle()
+    val floatingLyricsOn by SpotifyModState.floatingLyricsEnabled.collectAsStateWithLifecycle()
     val liked = likeStatus == LikeStatus.LIKE
 
-    val effectiveSpeed = AuvalysSoundStyleStore.effectiveSpeed(speed)
-    val speedLabel = String.format(Locale.US, "%.1f×", effectiveSpeed)
+    val tabs = remember { listOf("Track", "Audio", "Studio") }
 
-    Column(modifier = Modifier.fillMaxWidth()) {
-        // Header: Artwork + Title + Artist + Heart
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragStart = { dragAccum = 0f },
+                    onDragEnd = {
+                        if (abs(dragAccum) > 48f) {
+                            val next = if (dragAccum < 0f) (pageIndex + 1).coerceAtMost(2) else (pageIndex - 1).coerceAtLeast(0)
+                            if (next != pageIndex) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                pageIndex = next
+                            }
+                        }
+                        dragAccum = 0f
+                    },
+                    onHorizontalDrag = { _, delta -> dragAccum += delta },
+                )
+            },
+    ) {
+        // Compact iOS Track Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(start = 12.dp, end = 6.dp, top = 10.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AsyncImage(
@@ -139,447 +163,400 @@ fun PlayerAuvalysMoreMenu(
                 contentDescription = song.title,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(46.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color.White.copy(alpha = 0.08f)),
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(IosPillBg),
             )
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = song.title,
-                    fontSize = 15.5.sp,
+                    fontSize = 13.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = Color.White,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(2.dp))
                 Text(
-                    text = buildString {
-                        append(song.artist)
-                        if (!song.durationText.isNullOrBlank()) {
-                            append(" • ")
-                            append(song.durationText)
-                        }
-                    },
-                    fontSize = 13.sp,
-                    color = MenuMuted,
+                    text = song.artist,
+                    fontSize = 11.5.sp,
+                    color = IosMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            IconButton(onClick = onToggleLike) {
+            IconButton(
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onToggleLike()
+                },
+                modifier = Modifier.size(34.dp),
+            ) {
                 Icon(
                     imageVector = if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                     contentDescription = "Favorite",
-                    tint = if (liked) Color.White else Color.White.copy(alpha = 0.85f),
-                    modifier = Modifier.size(23.dp),
+                    tint = if (liked) Color.White else Color.White.copy(alpha = 0.78f),
+                    modifier = Modifier.size(19.dp),
                 )
             }
         }
 
-        HorizontalDivider(color = MenuDivider, thickness = 0.8.dp)
-
-        AnimatedContent(
-            targetState = page,
-            transitionSpec = {
-                (fadeIn(tween(180, easing = FastOutSlowInEasing)) +
-                    scaleIn(initialScale = 0.96f, animationSpec = tween(200, easing = FastOutSlowInEasing)))
-                    .togetherWith(
-                        fadeOut(tween(140)) + scaleOut(targetScale = 0.98f, animationSpec = tween(140)),
+        // iOS 3-Page Segmented Pill Switcher
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 4.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.08f))
+                .border(0.5.dp, Color.White.copy(alpha = 0.10f), CircleShape)
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            tabs.forEachIndexed { idx, label ->
+                val active = pageIndex == idx
+                val bg by animateColorAsState(
+                    targetValue = if (active) Color.White else Color.Transparent,
+                    animationSpec = tween(220, easing = IosEase),
+                    label = "iosMenuTabBg",
+                )
+                val fg by animateColorAsState(
+                    targetValue = if (active) Color(0xFF101012) else Color.White.copy(alpha = 0.76f),
+                    animationSpec = tween(220, easing = IosEase),
+                    label = "iosMenuTabFg",
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(CircleShape)
+                        .background(bg)
+                        .clickable {
+                            if (pageIndex != idx) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                pageIndex = idx
+                            }
+                        }
+                        .padding(vertical = 5.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = label,
+                        fontSize = 11.5.sp,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                        color = fg,
+                        maxLines = 1,
                     )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(4.dp))
+        HorizontalDivider(color = IosDivider, thickness = 0.6.dp)
+
+        // Smooth iOS horizontal slide between the 3 compact pages
+        AnimatedContent(
+            targetState = pageIndex,
+            transitionSpec = {
+                val forward = targetState > initialState
+                (slideInHorizontally(tween(260, easing = IosEase)) { if (forward) it / 3 else -it / 3 } +
+                    fadeIn(tween(220, easing = IosEase))) togetherWith
+                    (slideOutHorizontally(tween(200, easing = IosEase)) { if (forward) -it / 4 else it / 4 } +
+                        fadeOut(tween(150)))
             },
-            label = "playerMoreMenuPage",
-        ) { target ->
-            when (target) {
-                PlayerMenuPage.MAIN -> {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        // 4 Circular Quick Actions: Playlist, Share, Radio, Timer (perfect 1:1 circles)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 8.dp, vertical = 14.dp),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                        ) {
-                            MenuCircleAction(
-                                icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
-                                label = "Playlist",
-                                modifier = Modifier.weight(1f),
-                                onClick = onAddToPlaylist,
-                            )
-                            MenuCircleAction(
-                                icon = Icons.Rounded.Share,
-                                label = "Share",
-                                modifier = Modifier.weight(1f),
-                                onClick = { onShare?.invoke() ?: onDismiss() },
-                            )
-                            MenuCircleAction(
-                                icon = Icons.Rounded.Sensors,
-                                label = "Radio",
-                                modifier = Modifier.weight(1f),
-                                onClick = onStartRadio,
-                            )
-                            MenuCircleAction(
-                                icon = Icons.Rounded.Timer,
-                                label = if (sleepTimerDeadline != null) "Timer •" else "Timer",
-                                active = sleepTimerDeadline != null,
-                                modifier = Modifier.weight(1f),
-                                onClick = { page = PlayerMenuPage.TIMER },
-                            )
-                        }
-
-                        HorizontalDivider(color = MenuDivider, thickness = 0.8.dp)
-
-                        // Section: Song
-                        MenuSectionTitle("Song")
-                        MenuActionRow(
-                            title = "Copy link",
-                            icon = Icons.Rounded.Link,
-                            onClick = {
-                                val url = "https://music.youtube.com/watch?v=${song.videoId}"
-                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                cm?.setPrimaryClip(ClipData.newPlainText("Song link", url))
-                                Toast.makeText(context, "Link copied", Toast.LENGTH_SHORT).show()
-                                onDismiss()
-                            },
-                        )
-                        MenuActionRow(
-                            title = "Make poster",
-                            icon = Icons.Rounded.Image,
-                            onClick = {
-                                onOpenPoster?.invoke()
-                            },
-                        )
-                        MenuActionRow(
-                            title = "Listen together",
-                            icon = Icons.Rounded.Groups,
-                            onClick = {
-                                onDismiss()
-                                AuvalysLiveClient.showSheet.value = true
-                            },
-                        )
-
-                        HorizontalDivider(color = MenuDivider, thickness = 0.8.dp)
-
-                        // Section: Sound
-                        MenuSectionTitle("Sound")
-                        val mainAudioFxCount = com.music.bitchord.playback.mochy.AudioFxService.activeEffectCount()
-                        MenuActionRow(
-                            title = "Audio Lab",
-                            subtitle = "Mochy DSP · EQ, 8D, Reverb, Spatial & Transition",
-                            valueText = if (mainAudioFxCount > 0) "$mainAudioFxCount On" else "Open",
-                            icon = Icons.Rounded.GraphicEq,
-                            onClick = {
-                                SpotifyModState.audioLabStartPage.value = 0
-                                SpotifyModState.showAudioLabModal.value = true
-                                onDismiss()
-                            },
-                        )
-                        MenuActionRow(
-                            title = "Equalizer",
-                            subtitle = "10-Band Parametric Biquad EQ",
-                            icon = Icons.Rounded.Tune,
-                            onClick = {
-                                SpotifyModState.audioLabStartPage.value = 2
-                                SpotifyModState.showAudioLabModal.value = true
-                                onDismiss()
-                            },
-                        )
-                        MenuActionRow(
-                            title = "Sound style",
-                            valueText = soundStyle.label,
-                            icon = Icons.Rounded.AutoAwesome,
-                            onClick = {
-                                onDismiss()
-                                AuvalysSoundStyleStore.showStyleSheet.value = true
-                            },
-                        )
-                        MenuActionRow(
-                            title = "Tempo and pitch",
-                            valueText = speedLabel,
-                            icon = Icons.Rounded.Speed,
-                            onClick = {
-                                onDismiss()
-                                AuvalysSoundStyleStore.showTempoPitchSheet.value = true
-                            },
-                        )
-                        MenuActionRow(
-                            title = "Ambient mode",
-                            valueText = if (canvasAutoHide) "On" else "Off",
-                            icon = Icons.Rounded.Bedtime,
-                            onClick = {
-                                val next = !canvasAutoHide
-                                com.music.bitchord.data.settings.AppSettings.setSpotifyCanvasAutoHide(next)
-                                com.music.bitchord.ui.SpotifyModState.canvasAmbientTrigger.tryEmit(next)
-                                onDismiss()
-                            },
-                        )
-
-                        HorizontalDivider(color = MenuDivider, thickness = 0.8.dp)
-
-                        // More actions -> transitions to Page 2
-                        MenuActionRow(
-                            title = "More actions",
-                            icon = Icons.Rounded.MoreHoriz,
-                            onClick = { page = PlayerMenuPage.MORE },
-                        )
-                        Spacer(Modifier.height(4.dp))
+            label = "iosMoreMenu3Pages",
+        ) { activePage ->
+            when (activePage) {
+                // PAGE 1: Track & Queue
+                0 -> Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                    ) {
+                        IosQuickPillAction(Icons.AutoMirrored.Rounded.PlaylistAdd, "Playlist", onAddToPlaylist)
+                        IosQuickPillAction(Icons.Rounded.Download, "Save", onDownload)
+                        IosQuickPillAction(Icons.Rounded.Sensors, "Radio", onStartRadio)
+                        IosQuickPillAction(Icons.Rounded.Share, "Share") { onShare?.invoke() ?: onDismiss() }
+                    }
+                    HorizontalDivider(color = IosDivider, thickness = 0.6.dp)
+                    IosCompactRow(Icons.AutoMirrored.Rounded.PlaylistPlay, "Play Next", onClick = onPlayNext)
+                    IosCompactRow(Icons.AutoMirrored.Rounded.QueueMusic, "Add to Queue", onClick = onAddToQueue)
+                    val artistId = song.artistId
+                    if (!artistId.isNullOrBlank()) {
+                        IosCompactRow(Icons.Rounded.Person, "Go to Artist") { onOpenArtist(artistId) }
+                    }
+                    val albumId = song.albumId
+                    if (!albumId.isNullOrBlank()) {
+                        IosCompactRow(Icons.Rounded.Album, "Go to Album") { onOpenAlbum(albumId) }
                     }
                 }
 
-                PlayerMenuPage.MORE -> {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        // 3 Circular Quick Actions: Lyrics Sync, Add to playlist, Share
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 14.dp),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                        ) {
-                            MenuCircleAction(
-                                icon = Icons.Rounded.GraphicEq,
-                                label = "Lyrics Sync",
-                                modifier = Modifier.weight(1f),
-                                onClick = {
-                                    onLyricsOffset?.invoke() ?: onDismiss()
-                                },
-                            )
-                            MenuCircleAction(
-                                icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
-                                label = "Add to playlist",
-                                modifier = Modifier.weight(1f),
-                                onClick = onAddToPlaylist,
-                            )
-                            MenuCircleAction(
-                                icon = Icons.Rounded.Share,
-                                label = "Share",
-                                modifier = Modifier.weight(1f),
-                                onClick = { onShare?.invoke() ?: onDismiss() },
-                            )
-                        }
-
-                        HorizontalDivider(color = MenuDivider, thickness = 0.8.dp)
-
-                        MenuActionRow(
-                            title = "Chords",
-                            subtitle = "Detect live chords on lyrics",
-                            valueText = if (chordsOn) "On" else "Off",
-                            icon = Icons.Rounded.MusicNote,
-                            onClick = {
-                                SpotifyModState.chordsEnabled.value = !chordsOn
+                // PAGE 2: Audio & Timer
+                1 -> Column(modifier = Modifier.fillMaxWidth()) {
+                    IosCompactRow(
+                        icon = Icons.Rounded.Equalizer,
+                        label = "Audio Lab & EQ",
+                        trailing = "Rust DSP",
+                        onClick = {
+                            if (onOpenEqualizer != null) onOpenEqualizer()
+                            else {
                                 onDismiss()
-                            },
-                        )
-
-                        MenuActionRow(
-                            title = "Start radio",
-                            subtitle = "Songs like this one",
-                            icon = Icons.Rounded.Sensors,
-                            onClick = onStartRadio,
-                        )
-                        MenuActionRow(
-                            title = "Play next",
-                            icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
-                            onClick = onPlayNext,
-                        )
-                        MenuActionRow(
-                            title = "Add to queue",
-                            icon = Icons.AutoMirrored.Rounded.QueueMusic,
-                            onClick = onAddToQueue,
-                        )
-
-                        HorizontalDivider(color = MenuDivider, thickness = 0.8.dp)
-
-                        song.albumId?.let { albumId ->
-                            MenuActionRow(
-                                title = "Go to album",
-                                subtitle = song.albumName,
-                                icon = Icons.Rounded.Album,
-                                onClick = { onOpenAlbum(albumId) },
-                            )
-                        }
-                        song.artistId?.let { artistId ->
-                            MenuActionRow(
-                                title = "Go to artist",
-                                subtitle = song.artist,
-                                icon = Icons.Rounded.Person,
-                                onClick = { onOpenArtist(artistId) },
-                            )
-                        }
-                        MenuActionRow(
-                            title = "Download",
-                            subtitle = "Play without internet",
-                            icon = Icons.Rounded.Download,
-                            onClick = onDownload,
-                        )
-
-                        HorizontalDivider(color = MenuDivider, thickness = 0.8.dp)
-
-                        MenuActionRow(
-                            title = "Details",
-                            icon = Icons.Rounded.Info,
-                            onClick = onShowDetails,
-                        )
-                        MenuActionRow(
-                            title = "Back",
-                            icon = Icons.Rounded.MoreHoriz,
-                            onClick = { page = PlayerMenuPage.MAIN },
-                        )
-                        Spacer(Modifier.height(4.dp))
-                    }
-                }
-
-                PlayerMenuPage.TIMER -> {
+                                SpotifyModState.showAudioLabModal.value = true
+                            }
+                        },
+                    )
+                    HorizontalDivider(color = IosDivider, thickness = 0.6.dp)
+                    // Compact Speed selector row
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 8.dp),
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        MenuSectionTitle("Sleep timer")
-                        val options = listOf(
-                            "15 minutes" to 15,
-                            "30 minutes" to 30,
-                            "45 minutes" to 45,
-                            "60 minutes" to 60,
+                        Text(
+                            text = "Playback Speed",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = IosMuted,
                         )
-                        options.forEach { (label, mins) ->
-                            MenuActionRow(
-                                title = label,
-                                icon = Icons.Rounded.Timer,
-                                onClick = {
-                                    SleepTimer.start(mins)
-                                    Toast.makeText(context, "Sleep timer set for $label", Toast.LENGTH_SHORT).show()
-                                    onDismiss()
-                                },
-                            )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            listOf(0.8f to "0.8×", 1.0f to "1.0×", 1.25f to "1.25×", 1.5f to "1.5×").forEach { (v, txt) ->
+                                val sel = abs(speed - v) < 0.05f
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(CircleShape)
+                                        .background(if (sel) Color.White else IosPillBg)
+                                        .clickable {
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            AppSettings.setPlaybackSpeed(v)
+                                        }
+                                        .padding(vertical = 5.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = txt,
+                                        fontSize = 11.sp,
+                                        fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (sel) Color(0xFF101012) else Color.White,
+                                    )
+                                }
+                            }
                         }
-                        if (sleepTimerDeadline != null) {
-                            MenuActionRow(
-                                title = "Turn off timer",
-                                icon = Icons.Rounded.Timer,
-                                onClick = {
-                                    SleepTimer.cancel()
-                                    onDismiss()
-                                },
-                            )
+                    }
+                    HorizontalDivider(color = IosDivider, thickness = 0.6.dp)
+                    // Compact Sleep Timer row
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Icon(Icons.Rounded.Bedtime, null, tint = IosMuted, modifier = Modifier.size(13.dp))
+                                Text("Sleep Timer", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = IosMuted)
+                            }
+                            if (sleepTimerDeadline != null) {
+                                Text(
+                                    text = "Off",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFFFF8A80),
+                                    modifier = Modifier.clickable { SleepTimer.cancel() },
+                                )
+                            }
                         }
-                        HorizontalDivider(color = MenuDivider, thickness = 0.8.dp)
-                        MenuActionRow(
-                            title = "Back",
-                            icon = Icons.Rounded.MoreHoriz,
-                            onClick = { page = PlayerMenuPage.MAIN },
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            listOf(15, 30, 45, 60).forEach { mins ->
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(CircleShape)
+                                        .background(IosPillBg)
+                                        .clickable {
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            SleepTimer.start(mins)
+                                            Toast.makeText(context, "Sleep timer set for ${mins}m", Toast.LENGTH_SHORT).show()
+                                            onDismiss()
+                                        }
+                                        .padding(vertical = 5.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text("${mins}m", fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Color.White)
+                                }
+                            }
+                        }
+                    }
+                    HorizontalDivider(color = IosDivider, thickness = 0.6.dp)
+                    IosCompactRow(Icons.Rounded.Info, "Song Info", onClick = onShowDetails)
+                }
+
+                // PAGE 3: Studio & Extras
+                else -> Column(modifier = Modifier.fillMaxWidth()) {
+                    IosCompactRow(
+                        icon = Icons.Rounded.MusicNote,
+                        label = "Live Chords",
+                        trailing = if (chordsOn) "On" else "Off",
+                        highlightTrailing = chordsOn,
+                        onClick = {
+                            SpotifyModState.chordsEnabled.value = !chordsOn
+                            SpotifyModPrefs.saveAll()
+                        },
+                    )
+                    val activeStyle by SpotifyModState.mediaPlayerStyle.collectAsStateWithLifecycle()
+                    IosCompactRow(
+                        icon = Icons.Rounded.AutoAwesome,
+                        label = "Player Style",
+                        trailing = activeStyle.label,
+                        highlightTrailing = activeStyle != com.music.bitchord.ui.PlayerStyle.ORIGINAL,
+                        onClick = {
+                            onDismiss()
+                            SpotifyModState.playerStyleSelectorOpen.value = true
+                        },
+                    )
+                    IosCompactRow(
+                        icon = Icons.Rounded.Subtitles,
+                        label = "Floating Lyrics",
+                        trailing = if (floatingLyricsOn) "On" else "Off",
+                        highlightTrailing = floatingLyricsOn,
+                        onClick = {
+                            val next = !floatingLyricsOn
+                            if (next && !SpotifyFloatingLyricsManager.canDrawOverlays(context)) {
+                                SpotifyFloatingLyricsManager.requestOverlayPermission(context)
+                            } else {
+                                SpotifyModState.floatingLyricsEnabled.value = next
+                                SpotifyModPrefs.saveAll()
+                                SpotifyFloatingLyricsManager.syncState(context)
+                            }
+                            onDismiss()
+                        },
+                    )
+                    if (onOpenPoster != null) {
+                        IosCompactRow(Icons.Rounded.Image, "Song Poster", onClick = onOpenPoster)
+                    }
+                    IosCompactRow(Icons.Rounded.Groups, "Live Room") {
+                        onDismiss()
+                        AuvalysLiveClient.showSheet.value = true
+                    }
+                    if (onLyricsOffset != null) {
+                        IosCompactRow(Icons.Rounded.Timer, "Lyrics Timing", onClick = onLyricsOffset)
+                    }
+                    IosCompactRow(Icons.Rounded.Link, "Copy Link") {
+                        val url = "https://music.youtube.com/watch?v=${song.videoId}"
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                        cm?.setPrimaryClip(ClipData.newPlainText("Track Link", url))
+                        Toast.makeText(context, "Link copied", Toast.LENGTH_SHORT).show()
+                        onDismiss()
                     }
                 }
+            }
+        }
+
+        // Subtle iOS page dots indicator at bottom
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 4.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            repeat(3) { idx ->
+                val active = idx == pageIndex
+                Box(
+                    modifier = Modifier
+                        .padding(horizontal = 3.dp)
+                        .size(width = if (active) 14.dp else 5.dp, height = 5.dp)
+                        .clip(CircleShape)
+                        .background(if (active) Color.White else Color.White.copy(alpha = 0.28f)),
+                )
             }
         }
     }
 }
 
 @Composable
-private fun MenuCircleAction(
+private fun IosQuickPillAction(
     icon: ImageVector,
     label: String,
-    active: Boolean = false,
-    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 2.dp, vertical = 4.dp),
+            .padding(horizontal = 6.dp, vertical = 4.dp),
     ) {
         Box(
             modifier = Modifier
-                .size(46.dp)
-                .aspectRatio(1f)
+                .size(36.dp)
                 .clip(CircleShape)
-                .background(if (active) Color.White else CircleBtnBg),
+                .background(IosPillBg)
+                .border(0.5.dp, Color.White.copy(alpha = 0.12f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = if (active) Color.Black else Color.White,
-                modifier = Modifier.size(21.dp),
-            )
+            Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(18.dp))
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
         Text(
             text = label,
-            fontSize = 11.sp,
+            fontSize = 10.5.sp,
             fontWeight = FontWeight.Medium,
             color = Color.White.copy(alpha = 0.85f),
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
 @Composable
-private fun MenuSectionTitle(title: String) {
-    Text(
-        text = title,
-        fontSize = 12.sp,
-        fontWeight = FontWeight.Medium,
-        color = MenuMuted,
-        textAlign = TextAlign.Center,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 10.dp, bottom = 4.dp),
-    )
-}
-
-@Composable
-private fun MenuActionRow(
-    title: String,
-    subtitle: String? = null,
-    valueText: String? = null,
+private fun IosCompactRow(
     icon: ImageVector,
+    label: String,
+    trailing: String? = null,
+    highlightTrailing: Boolean = false,
     onClick: () -> Unit,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Text(
+            text = label,
+            fontSize = 13.5.sp,
+            fontWeight = FontWeight.Medium,
+            color = Color.White,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (trailing != null) {
             Text(
-                text = title,
-                fontSize = 15.5.sp,
-                fontWeight = FontWeight.Normal,
-                color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (!subtitle.isNullOrBlank()) {
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = subtitle,
-                    fontSize = 12.sp,
-                    color = MenuMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        if (!valueText.isNullOrBlank()) {
-            Text(
-                text = valueText,
-                fontSize = 13.5.sp,
-                color = MenuMuted,
-                modifier = Modifier.padding(end = 10.dp),
+                text = trailing,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (highlightTrailing) Color(0xFF7BE89A) else IosMuted,
+                modifier = Modifier.padding(end = 8.dp),
             )
         }
         Icon(
             imageVector = icon,
-            contentDescription = title,
-            tint = Color.White.copy(alpha = 0.90f),
-            modifier = Modifier.size(21.dp),
+            contentDescription = label,
+            tint = Color.White.copy(alpha = 0.82f),
+            modifier = Modifier.size(17.dp),
         )
     }
 }

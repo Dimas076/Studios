@@ -14,6 +14,7 @@ Index of technical and module documentation for **Studios**.
 
 ## Release Notes
 All version changelogs are archived under [`docs/releases/`](docs/releases/), including:
+- [v2.6.0 Release Notes](docs/releases/RELEASE_NOTES_2.6.0.md)
 - [v2.5.0 Release Notes](docs/releases/RELEASE_NOTES_2.5.0.md)
 - [v2.4.0 Release Notes](docs/releases/RELEASE_NOTES_2.4.0.md)
 - [v2.3.0 Release Notes](docs/releases/RELEASE_NOTES_2.3.0.md)

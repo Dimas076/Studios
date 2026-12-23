@@ -35,7 +35,7 @@ object BrandMark {
     ) {
         if (!enabled) return
         val word = when (style) {
-            WatermarkStyle.AUVALYS -> "Auvalys"
+            WatermarkStyle.AUVALYS -> "STUDIOS"
             WatermarkStyle.SPOTIFY -> "Spotify"
             WatermarkStyle.APPLE_MUSIC -> "Apple Music"
             WatermarkStyle.SOUNDCLOUD -> "SoundCloud"

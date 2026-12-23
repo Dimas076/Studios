@@ -542,7 +542,7 @@ fun DetailScreen(
             fadeIn(animationSpec = tween(220)) togetherWith fadeOut(animationSpec = tween(180))
         },
         label = "artist_shelf_transition",
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.materialSharedBounds(key = "card_${page.browseId}").fillMaxSize(),
     ) { targetShelf ->
         if (targetShelf == null) {
             // An artist's photograph dissolves into [ArtworkPalette.wash]; a

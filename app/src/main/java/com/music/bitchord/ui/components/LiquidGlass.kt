@@ -218,6 +218,12 @@ fun Modifier.liquidGlass(
     shape: CornerBasedShape,
     /** Drawn over the glass in place of the theme's default tint, when set. */
     surfaceTint: Color? = null,
+    /** Optional sibling backdrop override to avoid recursive sampling inside an ancestor LayerBackdrop. */
+    backdropOverride: Backdrop? = null,
+    /** Optional lower resolution scale (e.g. 0.16f) for lightweight surfaces while preserving visual blur radius. */
+    resolutionScaleOverride: Float? = null,
+    /** Optional blur multiplier (e.g. 1.65f) for extra creamy frost on low-res glass surfaces. */
+    blurMultiplier: Float = 1f,
 ): Modifier {
     if (!isGlassSupported()) return this
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
@@ -226,10 +232,10 @@ fun Modifier.liquidGlass(
             .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
     }
     val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
-    val backdrop = LocalAppBackdrop.current
+    val backdrop = backdropOverride ?: LocalAppBackdrop.current
     val exportedBackdrop = LocalGlassExport.current
     val density = LocalDensity.current
-    val resolutionScale = if (glassPerformance) FROST_RESOLUTION_SCALE else GLASS_RESOLUTION_SCALE
+    val resolutionScale = resolutionScaleOverride ?: if (glassPerformance) FROST_RESOLUTION_SCALE else GLASS_RESOLUTION_SCALE
     val customBlur by SpotifyModState.liquidGlassBlurDp.collectAsStateWithLifecycle()
     val customTintAlpha by SpotifyModState.liquidGlassTintAlpha.collectAsStateWithLifecycle()
     val customRefract by SpotifyModState.liquidGlassRefraction.collectAsStateWithLifecycle()
@@ -237,7 +243,7 @@ fun Modifier.liquidGlass(
     val customChromatic by SpotifyModState.liquidGlassChromaticAberration.collectAsStateWithLifecycle()
     val customDepth by SpotifyModState.liquidGlassDepthEffect.collectAsStateWithLifecycle()
     val customRim by SpotifyModState.liquidGlassRimHighlight.collectAsStateWithLifecycle()
-    val blurRadiusDp = if (glassPerformance) (customBlur * 1.4f) else customBlur
+    val blurRadiusDp = (if (glassPerformance) (customBlur * 1.4f) else customBlur) * blurMultiplier
     val blurPx = with(density) { blurRadiusDp.dp.toPx() } * resolutionScale
     val lensHeightPx = with(density) { (LENS_HEIGHT * LENS_MAX_DP * customRefract).dp.toPx() } * resolutionScale
     val lensAmountPx = with(density) { (LENS_AMOUNT * LENS_MAX_DP * customRefract).dp.toPx() } * resolutionScale

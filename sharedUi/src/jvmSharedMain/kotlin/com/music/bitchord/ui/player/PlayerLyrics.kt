@@ -2749,7 +2749,7 @@ internal fun LyricsPanel(
             liveChord.isNotBlank() && liveKey.isNotBlank() -> "$liveChord  ·  $liveKey"
             liveChord.isNotBlank() -> liveChord
             auvalysChordStatus.isNotBlank() -> auvalysChordStatus
-            else -> "Auvalys Chords"
+            else -> "Live Chords"
         }
         androidx.compose.foundation.layout.Row(
             modifier = Modifier

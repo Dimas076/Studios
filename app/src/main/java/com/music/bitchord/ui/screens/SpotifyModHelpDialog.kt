@@ -41,13 +41,13 @@ enum class StudioHelpTopic(
     val tip: String,
 ) {
     LISTEN_TOGETHER(
-        title = "Listen Together (Auvalys Live)",
-        description = "Create or join real-time synced listening rooms powered by Auvalys's live server (srv.auvalys.id). Rooms created in Studios can be joined directly from Auvalys, and vice versa.",
+        title = "Listen Together (Live Rooms)",
+        description = "Create or join real-time synced listening rooms powered by real-time synced live rooms. Create a room or join friends instantly with a room code.",
         tip = "Sign in with Google once, pick a @username, then share your invite link or join any public room.",
     ),
     POSTER_MAKER(
-        title = "Auvalys Poster Maker",
-        description = "Turn your currently playing or recent songs into high-resolution 3D glass posters. Toggle the bottom watermark On/Off and switch between Spotify, Apple Music, SoundCloud, Auvalys, or Custom text styles in the Export tab.",
+        title = "STUDIOS Poster Maker",
+        description = "Turn your currently playing or recent songs into high-resolution 3D glass posters. Toggle the bottom watermark On/Off and switch between Spotify, Apple Music, SoundCloud, STUDIOS, or Custom text styles in the Export tab.",
         tip = "Watermark is OFF by default — open the Export tab inside Poster Maker to customize it.",
     ),
     UI_SCALE(
@@ -61,8 +61,8 @@ enum class StudioHelpTopic(
         tip = "Choose Snappy (0.75x) for ultra-fast switching or Smooth (1.15x) for relaxed motion.",
     ),
     AUVALYS_CHORDS(
-        title = "Auvalys Inline Chords Engine",
-        description = "Analyzes the full audio track using Auvalys's open-source chord engine and places synchronized guitar chords directly above every lyric line.",
+        title = "STUDIOS Inline Chords Engine",
+        description = "Analyzes the full audio track using the built-in real-time chord engine and places synchronized guitar chords directly above every lyric line.",
         tip = "Tap any chord or the top Chords pill in Lyrics to open Transpose, Capo, Easy/Key C, and Guitar Chord Diagrams.",
     ),
     LYRICS_STYLE(
@@ -229,7 +229,7 @@ private fun ListenTogetherVisualExample() {
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(Icons.Rounded.SyncAlt, null, tint = HelpAccent, modifier = Modifier.size(22.dp))
-            Text("srv.auvalys.id", fontSize = 10.sp, color = HelpMuted)
+            Text("Live Sync", fontSize = 10.sp, color = HelpMuted)
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
@@ -239,7 +239,7 @@ private fun ListenTogetherVisualExample() {
                 Icon(Icons.Rounded.Headphones, null, tint = Color.White, modifier = Modifier.size(20.dp))
             }
             Spacer(Modifier.height(4.dp))
-            Text("Auvalys", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text("STUDIOS", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
         }
     }
 }
@@ -279,7 +279,7 @@ private fun PosterVisualExample() {
         }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Watermark Styles", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            Text("Spotify · Apple Music · SoundCloud · Auvalys · Custom", fontSize = 11.sp, color = HelpMuted, lineHeight = 15.sp)
+            Text("Spotify · Apple Music · SoundCloud · STUDIOS · Custom", fontSize = 11.sp, color = HelpMuted, lineHeight = 15.sp)
         }
     }
 }

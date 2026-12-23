@@ -11,8 +11,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -47,11 +49,6 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/**
- * Silky single-layer monochrome vector splash animation (Mochy-Music LaunchIntro flight).
- * Restores the classic monochrome Spotify vector mark and adapts smoothly to Apple Music
- * and SoundCloud monochrome vectors, flying pixel-for-pixel into Home's top-left mark.
- */
 private const val FlightMillis = 720
 private val MoveEasing = CubicBezierEasing(0.55f, 0f, 0.1f, 1f)
 private val ScaleEasing = CubicBezierEasing(0.45f, 0f, 0.1f, 1f)
@@ -82,17 +79,20 @@ fun SpotifySplashOverlay(
     }
 
     LaunchedEffect(Unit) {
+        // Ensure top-left header always shows the Logo (never "Home" text) during splash handoff
+        SpotifyModState.homeScrolled.value = false
         SpotifyModState.splashLanded.value = false
         onPreloadStart()
         intro.animateTo(1f, tween(280, easing = FastOutSlowInEasing))
-        withTimeoutOrNull(1_400L) {
+        withTimeoutOrNull(1_200L) {
             snapshotFlow { SpotifyModState.homeLogoBounds.value != null }.first { it }
         }
         onRevealStart()
-        repeat(4) { withFrameNanos { } }
-        delay(140L)
+        repeat(3) { withFrameNanos { } }
+        delay(110L)
         lockedTarget = SpotifyModState.homeLogoBounds.value?.copyOf()
         flight.animateTo(1f, tween(FlightMillis, easing = LinearEasing))
+        // Hand off directly on the exact landing frame so the logo never vanishes
         SpotifyModState.splashLanded.value = true
         withFrameNanos { }
         onFinish()
@@ -100,6 +100,7 @@ fun SpotifySplashOverlay(
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val density = LocalDensity.current
+        val statusBarTopPx = WindowInsets.statusBars.getTop(density).toFloat()
         val rootW = with(density) { maxWidth.toPx() }
         val rootH = with(density) { maxHeight.toPx() }
         val startSizePx = with(density) { SplashIconSize.toPx() }
@@ -146,8 +147,12 @@ fun SpotifySplashOverlay(
                         endSizePx = (target[2] - target[0]).coerceAtLeast(24f)
                         endCenter = Offset((target[0] + target[2]) / 2f, (target[1] + target[3]) / 2f)
                     } else {
-                        endSizePx = with(density) { 42.dp.toPx() }
-                        endCenter = Offset(with(density) { 39.dp.toPx() }, with(density) { 64.dp.toPx() })
+                        // Exact status-bar-aware fallback matching CrispHomeLogoHeader (start=18.dp, top=statusBar+8.dp, size=40.dp)
+                        endSizePx = with(density) { 40.dp.toPx() }
+                        endCenter = Offset(
+                            with(density) { 18.dp.toPx() } + endSizePx / 2f,
+                            statusBarTopPx + with(density) { 8.dp.toPx() } + endSizePx / 2f,
+                        )
                     }
 
                     val ratio = (endSizePx / startSizePx).coerceIn(0.05f, 1f)
@@ -160,8 +165,8 @@ fun SpotifySplashOverlay(
                     translationY = currentCenter.y - startSizePx / 2f
                     scaleX = currentScale
                     scaleY = currentScale
-                    val flightAlpha = if (target == null) 1f - smoothstep(0.60f, 1f, t) else 1f
-                    alpha = introT * flightAlpha
+                    // Never fade out to 0 when Hero hasn't finished loading yet — land cleanly at top-left!
+                    alpha = introT
 
                     if (blurCache.isNotEmpty()) {
                         val b = (BlurPeakPx * bell((t - 0.04f) / 0.76f)).roundToInt()

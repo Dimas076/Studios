@@ -423,7 +423,7 @@ fun SongActionsMenu(
         ActionRow(
             icon = SfIcons.GraphicEq,
             label = "Audio Lab",
-            description = if (audioFxCount > 0) "$audioFxCount active DSP effects • Mochy Audio FX" else "Mochy DSP · 8D, Reverb, Spatial & Loudness",
+            description = if (audioFxCount > 0) "$audioFxCount active DSP effects • STUDIOS Audio FX" else "STUDIOS DSP · 8D, Reverb, Spatial & Loudness",
             accent = if (audioFxCount > 0) Color(0xFF8BE07A) else palette.accent,
         ) {
             com.music.bitchord.ui.SpotifyModState.audioLabStartPage.value = 1

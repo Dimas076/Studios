@@ -82,6 +82,13 @@ target_link_options(bitchord_dst PRIVATE "-Wl,-z,max-page-size=16384")
 # Oboe is Apache-2.0; exclusive_output.cpp is adapted from Mornye (LGPL-3.0).
 include(FetchContent)
 set(OBOE_DISABLE_CONVERSION ON CACHE BOOL "" FORCE)
+if(EXISTS "$ENV{HOME}/.cache/studios_deps/oboe")
+    set(FETCHCONTENT_SOURCE_DIR_OBOE "$ENV{HOME}/.cache/studios_deps/oboe" CACHE PATH "" FORCE)
+endif()
+if(EXISTS "$ENV{HOME}/.cache/studios_deps/libusb")
+    set(FETCHCONTENT_SOURCE_DIR_LIBUSB "$ENV{HOME}/.cache/studios_deps/libusb" CACHE PATH "" FORCE)
+endif()
+
 FetchContent_Declare(oboe
     URL https://github.com/google/oboe/archive/refs/tags/1.11.0.tar.gz
     URL_HASH SHA256=0ccf2110640a2b4489f1c93a404f2978656b434d8c5dc9cb6258f9cc95c79b15)

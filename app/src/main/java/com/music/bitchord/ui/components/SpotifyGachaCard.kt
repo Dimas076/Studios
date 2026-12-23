@@ -728,18 +728,10 @@ private fun MochySpotlightHeroPage(
                     .fillMaxWidth(0.92f)
                     .padding(start = 20.dp, end = 20.dp, bottom = 22.dp),
             ) {
-                // Mochy HeroLabelLine: V1 inline or V2 frosted glass capsule badge
+                // Clean frameless HeroLabelLine (zero outline, zero text background box)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = if (isV2) {
-                        Modifier
-                            .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.48f))
-                            .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
-                            .padding(horizontal = 11.dp, vertical = 5.dp)
-                    } else {
-                        Modifier
-                    },
+                    modifier = Modifier,
                 ) {
                     if (isLiveNowPlaying) {
                         Box(
@@ -1231,9 +1223,10 @@ private fun MochyListenTogetherHeroPage(
                 .pageMediaDrift(pageOffset)
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color(0xFF141417), Color(0xFF0B0B0D), Color(0xFF050506)),
+                        listOf(Color(0xFF111216), Color(0xFF09090C), Color(0xFF050507)),
                     ),
                 )
+
                 .then(if (mode == 0 || mode == 1) Modifier.clickable(onClick = onCardClick) else Modifier),
         ) {
             when (mode) {

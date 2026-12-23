@@ -38,6 +38,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
+import com.music.bitchord.ui.components.IosSwitch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -71,11 +72,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.math.roundToInt
 
-private val SpotifyGreen = Color(0xFF1ED760)
-private val SheetBg = Color(0xFF0E0E11)
-private val CardBg = Color(0xFF18181D)
-private val CardBorder = Color.White.copy(alpha = 0.08f)
-private val MutedText = Color(0xFFA1A1AA)
+private val SpotifyGreen = Color(0xFFFFFFFF)
+private val SheetBg = Color(0xFF000000)
+private val CardBg = Color(0xFF171718)
+private val CardBorder = Color.White.copy(alpha = 0.06f)
+private val MutedText = Color(0xFFAEAEB2)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -112,8 +113,8 @@ fun SpotifyModStudioSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column {
-                    Text("Spotify Mod Studio", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                    Text("${SpotifyModState.brandStyle.collectAsStateWithLifecycle().value.studioTitle} v2.0.0  ·  Tap (?) for help", fontSize = 11.5.sp, color = MutedText)
+                    Text("STUDIOS Mod Studio", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text("${SpotifyModState.brandStyle.collectAsStateWithLifecycle().value.studioTitle} STUDIOS v${com.music.bitchord.BuildConfig.VERSION_NAME}  ·  Tap (?) for info", fontSize = 12.5.sp, color = MutedText)
                 }
                 Box(
                     modifier = Modifier
@@ -155,13 +156,13 @@ fun SpotifyModStudioSheet(
                             .clip(RoundedCornerShape(10.dp))
                             .background(if (selected) Color.White else Color.Transparent)
                             .clickable { selectedTab = idx }
-                            .padding(vertical = 9.dp),
+                            .padding(vertical = 11.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = label,
-                            fontSize = 12.sp,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            fontSize = 13.5.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                             color = if (selected) Color.Black else MutedText,
                             maxLines = 1,
                         )
@@ -344,7 +345,7 @@ private fun LyricsAndChordsTab(
     ) {
         StudioToggleRow(
             title = "Inline Chords",
-            subtitle = auvalysStatus.ifBlank { "Auvalys chord engine" },
+            subtitle = auvalysStatus.ifBlank { "STUDIOS chord engine" },
             checked = chordsOn,
             onCheckedChange = {
                 SpotifyModState.chordsEnabled.value = it; SpotifyModPrefs.saveAll()
@@ -594,9 +595,9 @@ private fun StudioActionTile(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(22.dp))
             .background(CardBg)
-            .border(1.dp, CardBorder, RoundedCornerShape(18.dp))
+            .border(1.dp, CardBorder, RoundedCornerShape(22.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -613,7 +614,7 @@ private fun StudioActionTile(
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(title, fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
                 StudioHelpBadge(onClick = onHelp)
                 if (badge != null) {
                     Box(
@@ -627,7 +628,7 @@ private fun StudioActionTile(
                 }
             }
             Spacer(Modifier.height(2.dp))
-            Text(subtitle, fontSize = 11.5.sp, color = MutedText, lineHeight = 15.sp)
+            Text(subtitle, fontSize = 12.5.sp, color = MutedText, lineHeight = 15.sp)
         }
         Icon(Icons.Rounded.ChevronRight, null, tint = MutedText, modifier = Modifier.size(20.dp))
     }
@@ -642,14 +643,14 @@ private fun StudioSectionCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(22.dp))
             .background(CardBg)
-            .border(1.dp, CardBorder, RoundedCornerShape(18.dp))
+            .border(1.dp, CardBorder, RoundedCornerShape(22.dp))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            Text(title, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
             if (onHelp != null) StudioHelpBadge(onClick = onHelp)
         }
         content()
@@ -672,20 +673,14 @@ private fun StudioToggleRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-            Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+            Text(title, fontSize = 14.5.sp, fontWeight = FontWeight.Medium, color = Color.White)
             if (!subtitle.isNullOrBlank()) {
                 Text(subtitle, fontSize = 11.sp, color = MutedText, lineHeight = 14.sp)
             }
         }
-        Switch(
+        IosSwitch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.Black,
-                checkedTrackColor = SpotifyGreen,
-                uncheckedThumbColor = Color.White.copy(alpha = 0.8f),
-                uncheckedTrackColor = Color.White.copy(alpha = 0.14f),
-            ),
         )
     }
 }

@@ -30,6 +30,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -76,6 +77,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
@@ -117,8 +119,9 @@ fun CrispHomeLogoHeader(modifier: Modifier = Modifier) {
     val homeScrolled by SpotifyModState.homeScrolled.collectAsStateWithLifecycle()
     val splashLanded by SpotifyModState.splashLanded.collectAsStateWithLifecycle()
     val pullProg by SpotifyModState.searchPullProgress.collectAsStateWithLifecycle()
+    val effectiveScrolled = homeScrolled && splashLanded
     val topBarProgress by animateFloatAsState(
-        targetValue = if (homeScrolled) 1f else 0f,
+        targetValue = if (effectiveScrolled) 1f else 0f,
         animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing),
         label = "crispHomeTopBarMorph",
     )
@@ -241,6 +244,14 @@ fun MacOsVolumeHudOverlay(modifier: Modifier = Modifier) {
     }
     val selectedRouteId by AudioRouting.selectedId.collectAsStateWithLifecycle()
     val liveBtBattery by SpotifyModState.activeBtBatteryPct.collectAsStateWithLifecycle()
+    val pillPosition by SpotifyModState.hudPillPosition.collectAsStateWithLifecycle()
+    LaunchedEffect(context) {
+        val savedPos = context.getSharedPreferences("studios_hud_prefs", Context.MODE_PRIVATE)
+            .getString("hud_pill_position", null)
+        if (savedPos != null) {
+            SpotifyModState.hudPillPosition.value = com.music.bitchord.ui.HudPillPosition.fromKey(savedPos)
+        }
+    }
 
     val openAnim = remember { Animatable(0f) }
     val nudgeAnim = remember { Animatable(0f) }
@@ -636,25 +647,103 @@ fun MacOsVolumeHudOverlay(modifier: Modifier = Modifier) {
 
     val p = openAnim.value.coerceIn(0f, 1.15f)
     val pClamped = p.coerceIn(0f, 1f)
+    val inv = (1f - pClamped).coerceIn(0f, 1f)
+    val isSidePos = pillPosition == com.music.bitchord.ui.HudPillPosition.LEFT_SIDE_UPPER ||
+        pillPosition == com.music.bitchord.ui.HudPillPosition.RIGHT_SIDE_UPPER
     val pillW = lerpDp(32.dp, stageWidth, pClamped)
     val pillH = lerpDp(32.dp, stageHeight, pClamped)
     val yOffsetDp = lerpDp(6.dp, 48.dp, pClamped)
 
+    val boxAlignment = when (pillPosition) {
+        com.music.bitchord.ui.HudPillPosition.TOP_CENTER -> Alignment.TopCenter
+        com.music.bitchord.ui.HudPillPosition.TOP_RIGHT -> Alignment.TopEnd
+        com.music.bitchord.ui.HudPillPosition.TOP_LEFT -> Alignment.TopStart
+        com.music.bitchord.ui.HudPillPosition.LEFT_SIDE_UPPER -> Alignment.CenterStart
+        com.music.bitchord.ui.HudPillPosition.RIGHT_SIDE_UPPER -> Alignment.CenterEnd
+    }
+    val topPad = when (pillPosition) {
+        com.music.bitchord.ui.HudPillPosition.TOP_CENTER -> yOffsetDp
+        com.music.bitchord.ui.HudPillPosition.TOP_RIGHT,
+        com.music.bitchord.ui.HudPillPosition.TOP_LEFT -> 46.dp
+        com.music.bitchord.ui.HudPillPosition.LEFT_SIDE_UPPER,
+        com.music.bitchord.ui.HudPillPosition.RIGHT_SIDE_UPPER -> 0.dp
+    }
+    val bottomPad = if (isSidePos) 56.dp else 0.dp
+    val startPad = when (pillPosition) {
+        com.music.bitchord.ui.HudPillPosition.TOP_LEFT -> 14.dp
+        com.music.bitchord.ui.HudPillPosition.LEFT_SIDE_UPPER -> 12.dp
+        else -> 0.dp
+    }
+    val endPad = when (pillPosition) {
+        com.music.bitchord.ui.HudPillPosition.TOP_RIGHT -> 14.dp
+        com.music.bitchord.ui.HudPillPosition.RIGHT_SIDE_UPPER -> 12.dp
+        else -> 0.dp
+    }
+
     Box(
         modifier = modifier
-            .fillMaxWidth()
-            .padding(top = yOffsetDp)
-            .graphicsLayer {
-                translationX = nudgeAnim.value.dp.toPx()
-                val sc = 0.68f + 0.32f * p
+            .fillMaxSize()
+            .padding(top = topPad, bottom = bottomPad, start = startPad, end = endPad),
+        contentAlignment = boxAlignment,
+    ) {
+        Box(
+            modifier = Modifier.graphicsLayer {
+                val baseNudge = nudgeAnim.value.dp.toPx()
+                val dirTx = when (pillPosition) {
+                    com.music.bitchord.ui.HudPillPosition.TOP_CENTER -> 0f
+                    com.music.bitchord.ui.HudPillPosition.TOP_RIGHT -> inv * 44.dp.toPx()
+                    com.music.bitchord.ui.HudPillPosition.TOP_LEFT -> -inv * 44.dp.toPx()
+                    com.music.bitchord.ui.HudPillPosition.LEFT_SIDE_UPPER -> -inv * 96.dp.toPx()
+                    com.music.bitchord.ui.HudPillPosition.RIGHT_SIDE_UPPER -> inv * 96.dp.toPx()
+                }
+                val dirTy = when (pillPosition) {
+                    com.music.bitchord.ui.HudPillPosition.TOP_CENTER -> 0f
+                    com.music.bitchord.ui.HudPillPosition.TOP_RIGHT,
+                    com.music.bitchord.ui.HudPillPosition.TOP_LEFT -> -inv * 22.dp.toPx()
+                    com.music.bitchord.ui.HudPillPosition.LEFT_SIDE_UPPER,
+                    com.music.bitchord.ui.HudPillPosition.RIGHT_SIDE_UPPER -> -inv * 6.dp.toPx()
+                }
+                transformOrigin = when (pillPosition) {
+                    com.music.bitchord.ui.HudPillPosition.TOP_CENTER -> TransformOrigin(0.5f, 0f)
+                    com.music.bitchord.ui.HudPillPosition.TOP_RIGHT -> TransformOrigin(1f, 0f)
+                    com.music.bitchord.ui.HudPillPosition.TOP_LEFT -> TransformOrigin(0f, 0f)
+                    com.music.bitchord.ui.HudPillPosition.LEFT_SIDE_UPPER -> TransformOrigin(0f, 0.5f)
+                    com.music.bitchord.ui.HudPillPosition.RIGHT_SIDE_UPPER -> TransformOrigin(1f, 0.5f)
+                }
+                translationX = baseNudge + dirTx
+                translationY = dirTy
+                val sc = 0.70f + 0.30f * p
                 scaleX = sc
                 scaleY = sc
                 alpha = AppleInEasing.transform(pClamped)
             },
-        contentAlignment = Alignment.TopCenter,
-    ) {
+        ) {
         Box(
             modifier = Modifier
+                .then(
+                    if (isSidePos) {
+                        Modifier
+                            .layout { measurable, constraints ->
+                                val placeable = measurable.measure(
+                                    constraints.copy(
+                                        minWidth = 0,
+                                        minHeight = 0,
+                                        maxWidth = constraints.maxHeight,
+                                        maxHeight = constraints.maxWidth,
+                                    ),
+                                )
+                                layout(placeable.height, placeable.width) {
+                                    placeable.place(
+                                        x = (placeable.height - placeable.width) / 2,
+                                        y = (placeable.width - placeable.height) / 2,
+                                    )
+                                }
+                            }
+                            .graphicsLayer { rotationZ = -90f }
+                    } else {
+                        Modifier
+                    },
+                )
                 .width(pillW)
                 .height(pillH)
                 .then(
@@ -1139,6 +1228,7 @@ fun MacOsVolumeHudOverlay(modifier: Modifier = Modifier) {
             }
         }
     }
+    }
 }
 
 /**
@@ -1235,8 +1325,8 @@ private fun InstagramWhiteGlyph(modifier: Modifier = Modifier) {
             radius = size.minDimension * 0.068f,
             center = androidx.compose.ui.geometry.Offset(size.width * 0.74f, size.height * 0.26f),
         )
+        }
     }
-}
 
 @Composable
 private fun LowBatteryRedPulseDot() {

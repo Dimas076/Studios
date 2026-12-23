@@ -557,7 +557,7 @@ fun AuvalysRadioListenTogetherSection() {
     val globalMessages by AuvalysLiveClient.globalMessages.collectAsStateWithLifecycle()
     val onlineCount by AuvalysLiveClient.onlineCount.collectAsStateWithLifecycle()
     val errorBanner by AuvalysLiveClient.errorBanner.collectAsStateWithLifecycle()
-    val isV2 by SpotifyModState.uiStyleV2.collectAsStateWithLifecycle()
+    val isV2 = true // Always render elevated STUDIOS monochrome editorial card with live animations
 
     var selectedTab by remember { mutableIntStateOf(0) } // 0 = Rooms, 1 = Public chat
     var isExpanded by remember { mutableStateOf(false) } // false = minimized (3 rooms), true = maximized (5 rooms)
@@ -593,13 +593,13 @@ fun AuvalysRadioListenTogetherSection() {
                         .clip(RoundedCornerShape(28.dp))
                         .background(
                             Brush.verticalGradient(
-                                listOf(Color(0xFF171820), Color(0xFF0E0F14)),
+                                listOf(Color(0xFF14151B), Color(0xFF0A0B0F)),
                             ),
                         )
                         .border(
                             1.dp,
                             Brush.verticalGradient(
-                                listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.04f)),
+                                listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.05f)),
                             ),
                             RoundedCornerShape(28.dp),
                         )
@@ -3182,7 +3182,7 @@ private fun MonoGuestNameDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "Pick any display name to join rooms and chat live on Auvalys right away.",
+                    "Pick any display name to join rooms and chat live in STUDIOS right away.",
                     fontSize = 13.5.sp,
                     color = MonoMuted,
                     lineHeight = 19.sp,
@@ -3254,7 +3254,7 @@ private fun MonoEditNameDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "Your updated name syncs directly to the Auvalys server and appears across rooms and chat.",
+                    "Your updated name syncs directly to the live server and appears across rooms and chat.",
                     fontSize = 13.sp,
                     color = MonoMuted,
                     lineHeight = 18.sp,
@@ -3358,7 +3358,7 @@ private fun MonoHostSettingsDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                         Text("Public room", fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-                        Text("Visible in Auvalys Live Rooms list", fontSize = 12.sp, color = MonoMuted)
+                        Text("Visible in STUDIOS Live Rooms list", fontSize = 12.sp, color = MonoMuted)
                     }
                     Switch(
                         checked = isPublic,
@@ -3436,7 +3436,7 @@ private fun MonoHostSettingsDialog(
                     Icon(Icons.Rounded.Radio, null, tint = Color.White, modifier = Modifier.size(19.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Post invite to Global Chat", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-                        Text("Let Auvalys listeners join with 1 tap", fontSize = 11.5.sp, color = MonoMuted)
+                        Text("Let STUDIOS listeners join with 1 tap", fontSize = 11.5.sp, color = MonoMuted)
                     }
                 }
 

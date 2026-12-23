@@ -121,36 +121,65 @@ internal class ChordMarks(
     private fun textOf(name: String): TextLayoutResult = texts.getOrPut(name) { model.measurer.measure(name, style) }
 
     private fun place(line: Int, layout: TextLayoutResult): Placed? {
-        val list = marks.getOrNull(line) ?: return null
-        if (list.isEmpty()) return null
+        val rawList = marks.getOrNull(line) ?: return null
+        if (rawList.isEmpty()) return null
         placed[line]?.let { if (it.layout === layout) return it }
-        val n = list.size
-        val xs = FloatArray(n)
-        val ys = FloatArray(n)
-        val ts = Array(n) { textOf(names[list[it].segment]) }
         val rtl = layout.layoutInput.text.isNotEmpty() && layout.getParagraphDirection(0) == ResolvedTextDirection.Rtl
         val lastLine = layout.lineCount - 1
-        // the text shown can be the romanized line (another length): positions stay inside it
         val len = layout.layoutInput.text.length
+        val maxW = layout.size.width.toFloat().coerceAtLeast(1f)
+        val minSpacing = gapPx + chipPadX * 1.6f
+
+        val xs = FloatArray(rawList.size) { -10000f }
+        val ys = FloatArray(rawList.size) { 0f }
+        val ts = Array(rawList.size) { textOf(names[rawList[it].segment]) }
         var prevLine = -1
-        var prevEnd = 0f
-        for (k in 0 until n) {
-            val m = list[k]
+        var prevEnd = -1000f
+        var prevChordName: String? = null
+
+        for (k in rawList.indices) {
+            val m = rawList[k]
+            val chordName = names[m.segment]
             val ch = m.char.coerceIn(0, len)
             val vl = if (m.trailing || ch >= len) lastLine else layout.getLineForOffset(ch)
+
+            // Deduplicate consecutive identical chords on the same visual line (fixes doubled chords on short lyrics)
+            if (vl == prevLine && chordName == prevChordName) {
+                xs[k] = -10000f
+                continue
+            }
+
+            val labelW = ts[k].size.width.toFloat()
             var x =
                 if (m.trailing) {
-                    if (rtl) layout.getLineLeft(vl) - trailPx - ts[k].size.width else layout.getLineRight(vl) + trailPx
+                    if (rtl) layout.getLineLeft(vl) - trailPx - labelW else layout.getLineRight(vl) + trailPx
                 } else {
-                    layout.getHorizontalPosition(ch, usePrimaryDirection = true) - if (rtl) ts[k].size.width.toFloat() else 0f
+                    layout.getHorizontalPosition(ch, usePrimaryDirection = true) - if (rtl) labelW else 0f
                 }
-            // never on top of the label before it on the same visual line
-            if (!rtl && vl == prevLine && x < prevEnd + gapPx) x = prevEnd + gapPx
+
+            if (!rtl && vl == prevLine && x < prevEnd + minSpacing) {
+                x = prevEnd + minSpacing
+            }
             x = x.coerceAtLeast(0f)
+
+            // Prevent right-edge overflow/piling when a lyric line is too short to fit extra chords
+            if (!rtl && x + labelW + chipPadX > maxW) {
+                if (vl == prevLine && prevEnd + minSpacing + labelW > maxW) {
+                    xs[k] = -10000f
+                    continue
+                }
+                x = (maxW - labelW - chipPadX).coerceAtLeast(0f)
+                if (vl == prevLine && x < prevEnd + gapPx * 0.6f) {
+                    xs[k] = -10000f
+                    continue
+                }
+            }
+
             xs[k] = x
             ys[k] = layout.getLineTop(vl) + liftPx
             prevLine = vl
-            prevEnd = x + ts[k].size.width
+            prevEnd = x + labelW
+            prevChordName = chordName
         }
         return Placed(layout, xs, ys, ts).also { placed[line] = it }
     }
@@ -175,24 +204,27 @@ internal class ChordMarks(
         val t = if (active) model.ticker.time - offsetMs else 0L
         val now = if (active) view.indexAt(t) else -2
         for (k in list.indices) {
+            if (p.x[k] < -5000f) continue
             val playing = active && list[k].segment == now
             val text = p.text[k]
+            val cx = p.x[k] + text.size.width / 2f
+            val cy = p.y[k] + text.size.height / 2f
+            val w = text.size.width + 2 * chipPadX
+            val h = text.size.height + 2 * chipPadY
+            val tl = Offset(cx - w / 2, cy - h / 2)
             if (playing) {
-                // the chord being played sits on an accent glass chip that pops in with a damped spring when it starts
                 val since = (t - view.segments[now].startMs).coerceAtLeast(0L).toFloat()
                 val pop = if (model.look.animations && since < 700f) 1f + 0.16f * kotlin.math.exp(-since / 120f) * kotlin.math.cos(since / 38f) else 1f
-                val cx = p.x[k] + text.size.width / 2f
-                val cy = p.y[k] + text.size.height / 2f
                 scale(pop, pop, Offset(cx, cy)) {
-                    val w = text.size.width + 2 * chipPadX
-                    val h = text.size.height + 2 * chipPadY
-                    val tl = Offset(cx - w / 2, cy - h / 2)
-                    drawRoundRect(color.copy(alpha = 0.20f), topLeft = tl, size = Size(w, h), cornerRadius = CornerRadius(h / 2))
-                    drawRoundRect(color.copy(alpha = 0.50f), topLeft = tl, size = Size(w, h), cornerRadius = CornerRadius(h / 2), style = Stroke(rimPx))
-                    drawText(text, color = color, topLeft = Offset(p.x[k], p.y[k]))
+                    drawRoundRect(color.copy(alpha = 0.26f), topLeft = tl, size = Size(w, h), cornerRadius = CornerRadius(h / 2))
+                    drawRoundRect(color.copy(alpha = 0.68f), topLeft = tl, size = Size(w, h), cornerRadius = CornerRadius(h / 2), style = Stroke(rimPx))
+                    drawText(text, color = Color.White, topLeft = Offset(p.x[k], p.y[k]))
                 }
             } else {
-                drawText(text, color = if (active) color.copy(alpha = 0.72f) else color, topLeft = Offset(p.x[k], p.y[k]))
+                // Crisp subtle frosted pill for every non-active chord so chords read cleanly over lyrics
+                drawRoundRect(color.copy(alpha = if (active) 0.10f else 0.08f), topLeft = tl, size = Size(w, h), cornerRadius = CornerRadius(h / 2))
+                drawRoundRect(color.copy(alpha = if (active) 0.24f else 0.18f), topLeft = tl, size = Size(w, h), cornerRadius = CornerRadius(h / 2), style = Stroke(rimPx * 0.7f))
+                drawText(text, color = if (active) color.copy(alpha = 0.85f) else color.copy(alpha = 0.90f), topLeft = Offset(p.x[k], p.y[k]))
             }
         }
     }

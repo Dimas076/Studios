@@ -9,7 +9,7 @@
 **An audiophile, Liquid Glass Android music client powered by Media3, a 24-unit native Rust DSP & binary core (`libstudios_rust.so`), synchronized Listen Together rooms, and expressive motion design.**
 
 [![Website](https://img.shields.io/badge/Website-fyrostudios.vercel.app-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://fyrostudios.vercel.app)
-[![Release](https://img.shields.io/badge/Release-2.5.0-1ED760?style=for-the-badge)](https://github.com/Fadiba21/Studios/releases/tag/v2.5.0)
+[![Release](https://img.shields.io/badge/Release-2.6.0-1ED760?style=for-the-badge)](https://github.com/Fadiba21/Studios/releases/tag/v2.6.0)
 [![Build APK](https://img.shields.io/github/actions/workflow/status/Fadiba21/Studios/build.yml?branch=main&style=for-the-badge&label=APK%20Build)](https://github.com/Fadiba21/Studios/actions/workflows/build.yml)
 [![Check CI](https://img.shields.io/github/actions/workflow/status/Fadiba21/Studios/check.yml?branch=main&style=for-the-badge&label=CI%20Check)](https://github.com/Fadiba21/Studios/actions/workflows/check.yml)
 [![Android](https://img.shields.io/badge/Android-8.0%2B%20(12%2B%20Rec.)-1ED760?style=for-the-badge&logo=android&logoColor=white)](https://developer.android.com)
@@ -20,7 +20,7 @@
 
 <br />
 
-[Official Website](https://fyrostudios.vercel.app) · [Download Latest APK (v2.5.0)](https://github.com/Fadiba21/Studios/releases/latest) · [Release Notes](docs/releases/RELEASE_NOTES_2.5.0.md) · [Report a Bug](https://github.com/Fadiba21/Studios/issues/new?template=bug_report.yml) · [Request a Feature](https://github.com/Fadiba21/Studios/issues/new?template=feature_request.yml)
+[Official Website](https://fyrostudios.vercel.app) · [Download Latest APK (v2.6.0)](https://github.com/Fadiba21/Studios/releases/latest) · [Release Notes](docs/releases/RELEASE_NOTES_2.6.0.md) · [Report a Bug](https://github.com/Fadiba21/Studios/issues/new?template=bug_report.yml) · [Request a Feature](https://github.com/Fadiba21/Studios/issues/new?template=feature_request.yml)
 
 </div>
 
@@ -30,20 +30,21 @@
 
 Grab the latest signed **64-bit (`arm64-v8a`)** APK directly from **[GitHub Releases](https://github.com/Fadiba21/Studios/releases/latest)** or via the **[Official Website](https://fyrostudios.vercel.app)**:
 
-- **Asset:** `SpotifyBitChord-2.5.0_arm64-v8a.apk`
+- **Asset:** `SpotifyBitChord-2.6.0_arm64-v8a.apk`
 - **Minimum Android:** Android 8.0+ (`minSdk 26`; Android 12+ recommended for hardware `RenderEffect` Liquid Glass)
 - **Alignment & Signing:** 16KB ELF/ZIP page-aligned, APK Signature Scheme v2 + v3
 
 ---
 
-## What's New in v2.5.0
+## What's New in v2.6.0
 
-See [docs/releases/RELEASE_NOTES_2.5.0.md](docs/releases/RELEASE_NOTES_2.5.0.md) for the full changelog (archived notes for [v2.1.0](docs/releases/RELEASE_NOTES_2.1.0.md), [v2.2.0](docs/releases/RELEASE_NOTES_2.2.0.md), [v2.3.0](docs/releases/RELEASE_NOTES_2.3.0.md), and [v2.4.0](docs/releases/RELEASE_NOTES_2.4.0.md)):
+See [docs/releases/RELEASE_NOTES_2.6.0.md](docs/releases/RELEASE_NOTES_2.6.0.md) for the full changelog (archived notes for [v2.1.0](docs/releases/RELEASE_NOTES_2.1.0.md), [v2.2.0](docs/releases/RELEASE_NOTES_2.2.0.md), [v2.3.0](docs/releases/RELEASE_NOTES_2.3.0.md), [v2.4.0](docs/releases/RELEASE_NOTES_2.4.0.md), and [v2.5.0](docs/releases/RELEASE_NOTES_2.5.0.md)):
 
-- **Wave 5 Native Rust Core (24 Verified Units Total)**: Added pure-Rust `Mp4Sidx` fragmented MP4 index builder (**59.90×**), `EmbeddedLyrics` multi-container parser for MP4/FLAC/WebM/ID3v2 (**12.77×**), `WebmTagger` EBML tag & cover appender (**4.39×**), and `BucketMath` FIPS 180-4 SHA-256 hash engine (**22.74×**).
-- **Waves 1–4 Native Rust Engines**: Complete Float32 DSP chain, Mochy Audio Lab, Automix transitions & waveforms, on-device Chord/Beat FFT + Viterbi recognition, SACD DST CRC-32, Version Audio Aligner, and Poster blur/color-grade/denoise-upscale filters (`0` pixel/LSB diff with automatic Kotlin fallback).
-- **Auvalys Live & Crossfade Sync Fixes**: Direct `PlaybackService` host broadcast hooks, race-free manual Next crossfade handoff with zero UI bounce-back, multi-source track IDs (Spotify, Tidal, Qobuz, Addon, YouTube), and 20-track queue sync.
-- **Cold-Start & Streaming Tuning**: Off-main-thread startup initialization and tuned ExoPlayer `DefaultLoadControl` (`350ms` start-to-play, `1500ms` resume-playback).
+- **Time Leaderboard Sync**: Monthly active listening time tracked in-app (WIB) and synced with the website leaderboard.
+- **Floating Lyrics Pill & Player Styles**: New floating pill overlay with a dedicated lyrics service controller, plus a player styles overlay for the Now Playing screen.
+- **Recap Scratch Card & Poster/Share Updates**: New Mochy recap scratch card, refreshed poster panels/rendering, share branding, image saving, and video maker.
+- **Browser Sign-In & Onboarding Refresh**: New in-app browser sign-in sheet and a lighter onboarding flow (bundled onboarding video/audio removed).
+- **Playback, Sources & UI Polish**: Updates across PlaybackService, addon sources/auth, downloads/FLAC tagging, Discord RPC, settings, home/explore/library/mixes, and Liquid Glass components.
 
 ---
 

@@ -4,6 +4,7 @@ import com.music.bitchord.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -30,6 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -82,13 +84,22 @@ fun ExploreScreen(
     modifier: Modifier = Modifier,
     /** The big "Explore" heading; the desktop's pages carry none. */
     showTitle: Boolean = true,
+    onPullToSearch: (() -> Unit)? = null,
+    pillBackdropSourceModifier: (@Composable () -> Modifier)? = null,
+    pillGlassModifier: (@Composable () -> Modifier)? = null,
 ) {
-    PullToRefresh(
-        refreshing = refreshing,
-        onRefresh = onRefresh,
-        state = pullState,
-        modifier = modifier,
-    ) {
+    // Single screen-level staggered rise-up progress so cards glide smoothly from bottom to top
+    // without restarting or getting stuck when LazyColumn recycles rows.
+    val entranceProgress = remember { Animatable(0f) }
+    LaunchedEffect(state is UiState.Success) {
+        if (state is UiState.Success && entranceProgress.value < 1f) {
+            entranceProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 760, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
+            )
+        }
+    }
+    val exploreBody: @Composable () -> Unit = {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val columns = moodColumns(maxWidth)
             LazyColumn(
@@ -124,27 +135,64 @@ fun ExploreScreen(
                         val rows = state.data.flatMap(MoodGenreSection::items)
                             .distinctBy { it.browseId to it.params }
                             .chunked(columns)
-                        items(rows, key = { row -> row.first().let { "${it.browseId}|${it.params}" } }) { row ->
-                            MoodGenreRow(row = row, columns = columns, onCategoryClick = onCategoryClick)
+                        itemsIndexed(rows, key = { _, row -> row.first().let { "${it.browseId}|${it.params}" } }) { rowIdx, row ->
+                            MoodGenreRow(
+                                row = row,
+                                rowIndex = rowIdx,
+                                entrance = entranceProgress.value,
+                                columns = columns,
+                                onCategoryClick = onCategoryClick,
+                            )
                         }
                     }
                 }
             }
         }
     }
+    if (onPullToSearch != null) {
+        Ios26PullToSearchContainer(
+            listState = listState,
+            onTriggerSearch = onPullToSearch,
+            pillBackdropSourceModifier = pillBackdropSourceModifier,
+            pillGlassModifier = pillGlassModifier,
+            modifier = modifier,
+            content = exploreBody,
+        )
+    } else {
+        PullToRefresh(
+            refreshing = refreshing,
+            onRefresh = onRefresh,
+            state = pullState,
+            modifier = modifier,
+            content = { exploreBody() },
+        )
+    }
 }
 
 @Composable
 private fun MoodGenreRow(
     row: List<MoodGenre>,
+    rowIndex: Int,
+    entrance: Float,
     columns: Int,
     onCategoryClick: (MoodGenre) -> Unit,
 ) {
+    val staggerStart = (rowIndex.coerceAtMost(8) * 0.055f)
+    val rowP = ((entrance - staggerStart) / (1f - staggerStart).coerceAtLeast(0.25f)).coerceIn(0f, 1f)
     Row(
         horizontalArrangement = Arrangement.spacedBy(MOOD_SPACING),
         modifier = Modifier
             .padding(horizontal = PAGE_GUTTER)
-            .padding(bottom = MOOD_SPACING),
+            .padding(bottom = MOOD_SPACING)
+            .graphicsLayer {
+                if (rowP < 0.999f) {
+                    alpha = rowP
+                    translationY = (1f - rowP) * 72f
+                    val sc = 0.95f + 0.05f * rowP
+                    scaleX = sc
+                    scaleY = sc
+                }
+            },
     ) {
         row.forEach { item ->
             MoodGenreCard(
@@ -167,34 +215,21 @@ private fun MoodGenreCard(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
-        targetValue = if (pressed) 0.93f else 1f,
+        targetValue = if (pressed) 0.94f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMedium,
         ),
         label = "mood_card_press_scale",
     )
-    val enterAnim = remember(item.browseId, item.params) { Animatable(0f) }
-    LaunchedEffect(item.browseId, item.params) {
-        enterAnim.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
-        )
-    }
-    val cardBounds = remember { androidx.compose.runtime.mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     MoodGenreSleeve(
         item = item,
         modifier = modifier
-            .onGloballyPositioned { coords -> cardBounds.value = coords.boundsInRoot() }
             .graphicsLayer {
-                val p = enterAnim.value
-                val sc = pressScale * (0.92f + 0.08f * p)
-                scaleX = sc
-                scaleY = sc
-                alpha = p
-                translationY = (1f - p) * 26f
+                scaleX = pressScale
+                scaleY = pressScale
             }
-            .materialSharedBounds(key = "mood_${item.browseId}")
+            .materialSharedBounds(key = "mood_${item.browseId}|${item.params}")
             .aspectRatio(MOOD_CARD_ASPECT)
             .clip(MOOD_CARD_SHAPE)
             .clickable(

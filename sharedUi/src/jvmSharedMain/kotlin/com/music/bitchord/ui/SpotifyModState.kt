@@ -92,6 +92,33 @@ data class SharedImageTransitionRequest(
     val mode: String = "FLY_TO_FULLSCREEN",
 )
 
+enum class HudPillPosition(val key: String, val label: String) {
+    TOP_CENTER("TOP_CENTER", "Top Center"),
+    TOP_RIGHT("TOP_RIGHT", "Top Right"),
+    TOP_LEFT("TOP_LEFT", "Top Left"),
+    LEFT_SIDE_UPPER("LEFT_SIDE_UPPER", "Left Upper"),
+    RIGHT_SIDE_UPPER("RIGHT_SIDE_UPPER", "Right Upper");
+
+    companion object {
+        fun fromKey(k: String?): HudPillPosition = entries.firstOrNull { it.key == k } ?: TOP_CENTER
+    }
+}
+
+
+enum class PlayerStyle(val key: String, val label: String, val subtitle: String) {
+    ORIGINAL("original", "Original", "Default STUDIOS player with Liquid Glass controls"),
+    VINYL("vinyl", "Vinyl", "Spinning vinyl disc with interactive tonearm seek bar"),
+    POSTER("poster", "Poster", "Full-bleed cover art with bold editorial typography"),
+    LYRICS("lyrics", "Lyrics", "Synced lyrics stage as the centerpiece"),
+    TIMELINE("timeline", "Timeline", "Large tactile progress timeline with compact info");
+
+    companion object {
+        fun fromKey(k: String?): PlayerStyle = entries.firstOrNull { it.key.equals(k, ignoreCase = true) } ?: ORIGINAL
+    }
+}
+
+typealias MediaPlayerStyle = PlayerStyle
+
 object SpotifyModState {
     // Global & Per-Element UI Scale
     val globalUiScale = MutableStateFlow(1.05f)
@@ -118,6 +145,9 @@ object SpotifyModState {
     val liquidGlassRimHighlight = MutableStateFlow(0.50f)
     val liquidGlassPillRefraction = MutableStateFlow(1.20f)
     val liquidGlassPillLensScale = MutableStateFlow(1.15f)
+    val hudPillPosition = MutableStateFlow(HudPillPosition.TOP_CENTER)
+    val menuDragPointerWindow = MutableStateFlow<Pair<Float, Float>?>(null)
+    val menuDragReleaseWindow = MutableStateFlow<Pair<Float, Float>?>(null)
 
     // Real-time synced lyrics list (line-level & word-level) for Xiaomi Hyper Island & Floating Lyrics
     val activeLyricsTimed = MutableStateFlow<List<Pair<Long, String>>>(emptyList())
@@ -186,9 +216,15 @@ object SpotifyModState {
     val homeLogoBounds = MutableStateFlow<FloatArray?>(null)
     val splashLanded = MutableStateFlow(false)
     val homeScrolled = MutableStateFlow(false)
+    val settingsAtTop = MutableStateFlow(true)
+    val scratchCardExpanded = MutableStateFlow(false)
+    val mediaPlayerStyle = MutableStateFlow(PlayerStyle.ORIGINAL)
+    val playerStyleSelectorOpen = MutableStateFlow(false)
     val homeScrollToTopTrigger = MutableStateFlow(0)
     val searchPullProgress = MutableStateFlow(0f)
     val showRewrapModal = MutableStateFlow(false)
+    val searchPillCollapsed = MutableStateFlow(false)
+    val searchPillTabBounceTrigger = MutableStateFlow(0L)
     val searchMorphFromPull = MutableStateFlow(false)
     val predictiveBackEnabled = MutableStateFlow(false)
 
@@ -248,6 +284,9 @@ object SpotifyModState {
 
     val floatingLyricsPosX = MutableStateFlow(40)
     val floatingLyricsPosY = MutableStateFlow(220)
+    val floatingLyricsDockRight = MutableStateFlow(false)
+    val floatingLyricsDismissed = MutableStateFlow(false)
+    val activeLyricsUnsynced = MutableStateFlow(false)
     val floatingCurrentLine = MutableStateFlow("")
     val floatingSongTitle = MutableStateFlow("")
     val floatingSongArtist = MutableStateFlow("")

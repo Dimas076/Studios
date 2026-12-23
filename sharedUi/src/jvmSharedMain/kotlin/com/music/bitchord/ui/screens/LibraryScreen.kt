@@ -118,15 +118,13 @@ fun LibraryScreen(
     deviceItems: List<ShelfItem>,
     /** The big "Library" heading; the desktop's pages carry none. */
     showTitle: Boolean = true,
+    onPullToSearch: (() -> Unit)? = null,
+    pillBackdropSourceModifier: (@Composable () -> Modifier)? = null,
+    pillGlassModifier: (@Composable () -> Modifier)? = null,
 ) {
     val pinnedPlaylists by AppUi.host.pinnedPlaylists.collectAsStateWithLifecycle()
     val onDevice = stringResource(Res.string.on_device)
-    PullToRefresh(
-        refreshing = refreshing,
-        onRefresh = onRefresh,
-        state = pullState,
-        modifier = modifier,
-    ) {
+    val libraryBody: @Composable () -> Unit = {
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
@@ -228,6 +226,24 @@ fun LibraryScreen(
                 }
             }
         }
+    }
+    if (onPullToSearch != null) {
+        Ios26PullToSearchContainer(
+            listState = listState,
+            onTriggerSearch = onPullToSearch,
+            pillBackdropSourceModifier = pillBackdropSourceModifier,
+            pillGlassModifier = pillGlassModifier,
+            modifier = modifier,
+            content = libraryBody,
+        )
+    } else {
+        PullToRefresh(
+            refreshing = refreshing,
+            onRefresh = onRefresh,
+            state = pullState,
+            modifier = modifier,
+            content = { libraryBody() },
+        )
     }
 }
 

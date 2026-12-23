@@ -1,4 +1,23 @@
 package com.music.bitchord.ui.screens
+import com.music.bitchord.ui.components.backdrop.backdrops.rememberLayerBackdrop
+import com.music.bitchord.ui.components.backdrop.backdrops.layerBackdrop
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import com.music.bitchord.ui.components.liquidGlass
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.Spring
 
 import com.music.bitchord.ui.icons.SfIcons
 import com.music.bitchord.wear.WatchInstaller
@@ -17,11 +36,23 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.blur
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.fadeIn
+import com.music.bitchord.ui.components.materialSharedBounds
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.border
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -111,6 +142,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
@@ -133,6 +165,7 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.positionChanged
 import kotlin.math.abs
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
@@ -499,48 +532,87 @@ fun SettingsScreen(
         label = "mochySettingsCollapse",
     )
 
-    Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
+    val scratchExpanded by SpotifyModState.scratchCardExpanded.collectAsStateWithLifecycle()
+    val atTopNow by remember(section, searching) {
+        derivedStateOf { section == null && !searching && scrollState.value < 44 }
+    }
+    LaunchedEffect(atTopNow, scratchExpanded) {
+        SpotifyModState.settingsAtTop.value = atTopNow || scratchExpanded
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            SpotifyModState.settingsAtTop.value = true
+            SpotifyModState.scratchCardExpanded.value = false
+        }
+    }
+
+    val layoutDir = LocalLayoutDirection.current
+    val effectivePadding = if (section == null) {
+        PaddingValues(
+            start = contentPadding.calculateStartPadding(layoutDir),
+            end = contentPadding.calculateEndPadding(layoutDir),
+            top = 0.dp,
+            bottom = contentPadding.calculateBottomPadding() + 24.dp,
+        )
+    } else {
+        contentPadding
+    }
+    val useGridTransform = com.music.bitchord.ui.components.MochyContainerRegistry.settingsGridTransformActive
+    Box(
+        modifier = modifier
+            .then(
+                if (section != null) {
+                    Modifier.materialSharedBounds(
+                        key = "settings-card-${section.name}",
+                        enabled = useGridTransform,
+                        isSourceCard = false,
+                        cardCornerRadius = 20.dp,
+                    )
+                } else {
+                    Modifier
+                },
+            )
+            .fillMaxSize()
+            .background(Color.Black),
+    ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(scrollState)
-            .padding(contentPadding),
+            .verticalScroll(scrollState, enabled = !scratchExpanded)
+            .padding(effectivePadding),
     ) {
-        if (section == null) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(if (mochyCollapse > 0.03f) Modifier.blur((mochyCollapse * 11f).dp) else Modifier)
-                    .graphicsLayer {
-                        alpha = (1f - mochyCollapse * 1.45f).coerceIn(0f, 1f)
-                        translationY = -mochyCollapse * 54.dp.toPx()
-                        val sc = 1f - mochyCollapse * 0.18f
-                        scaleX = sc
-                        scaleY = sc
-                        transformOrigin = TransformOrigin(0f, 0.5f)
-                    },
-            ) {
-                val activeHeaderBrand by com.music.bitchord.ui.SpotifyModState.brandStyle.collectAsStateWithLifecycle()
-                com.music.bitchord.ui.BrandLogoMark(
-                    style = activeHeaderBrand,
-                    size = 32.dp,
-                    modifier = Modifier.padding(start = 20.dp, top = 8.dp, bottom = 6.dp),
-                )
-                SettingsPageTitle(stringResource(R.string.settings))
-            }
-        } else {
-            // Space reserved for Mochy SubSettingsScaffold.kt morphing title overlay
+        if (section != null) {
             Spacer(Modifier.height(58.dp))
         }
         if (section == null) {
             var audioQualityExpanded by rememberSaveable { mutableStateOf(false) }
-            SearchField(
+            val setupCardName = remember(account?.name) {
+                com.music.bitchord.data.listentogether.ListenTogether.nickname()
+                    .ifBlank { account?.name.orEmpty().ifBlank { "Listener" } }
+            }
+            AnimatedVisibility(
+                visible = !searching,
+                enter = expandVertically(tween(260, easing = FastOutSlowInEasing)) + fadeIn(tween(220)),
+                exit = shrinkVertically(tween(220, easing = FastOutSlowInEasing)) + fadeOut(tween(160)),
+            ) {
+                MochySettingsRecapHeader(
+                    username = setupCardName,
+                    onOpenRecap = { com.music.bitchord.ui.SpotifyModState.showRecapModal.value = true },
+                    onOpenRewrap = { com.music.bitchord.ui.SpotifyModState.showRewrapModal.value = true },
+                )
+            }
+            if (searching) {
+                Spacer(Modifier.statusBarsPadding().height(56.dp))
+            } else {
+                Spacer(Modifier.height(10.dp))
+            }
+            // Single persistent Mochy SearchField — never unmounts while typing so focus/keyboard never drops!
+            SettingsInlineSearchBar(
                 query = searchQuery,
                 onQueryChange = { searchQuery = it },
-                onSubmit = {},
-                placeholder = stringResource(R.string.settings_search_hint),
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp),
+                modifier = Modifier.padding(horizontal = 24.dp),
             )
+            Spacer(Modifier.height(6.dp))
 
             if (searching) {
             SearchableSettingsGroup(search) {
@@ -709,6 +781,9 @@ fun SettingsScreen(
             // Authentic Mochy-Music Settings Layout (MochySettingsScreen.kt + SettingsRecommendations.kt)
             if (!searching) {
                 SettingsCategoryList(
+                    username = account?.name ?: "STUDIOS",
+                    searchQuery = searchQuery,
+                    onSearchQueryChange = { searchQuery = it },
                     onOpen = onOpenSection,
                     onAccountScrobbling = onAccountScrobbling,
                     onListenTogether = onListenTogether,
@@ -1164,18 +1239,322 @@ fun SettingsScreen(
             }
         }
 
-        if (shows(SettingsCategory.APPEARANCE)) {
+        var appBrandExpanded by rememberSaveable { mutableStateOf(true) }
+        var appPlayerStyleExpanded by rememberSaveable { mutableStateOf(false) }
+        var appModExpanded by rememberSaveable { mutableStateOf(false) }
+        var appThemeExpanded by rememberSaveable { mutableStateOf(false) }
+        val inAppearancePage = section == SettingsCategory.APPEARANCE && !searching
+
+        if (inAppearancePage) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                MochyBentoGridCard(
+                    title = "Brand & App Style",
+                    icon = Icons.Rounded.AutoAwesome,
+                    selected = appBrandExpanded,
+                    onClick = { appBrandExpanded = !appBrandExpanded },
+                    modifier = Modifier.fillMaxWidth(),
+                    artwork = { MochyCardArtworkWave(Color(0xFF3E3556)) },
+                )
+                AnimatedVisibility(
+                    visible = appBrandExpanded,
+                    enter = expandVertically(tween(300, easing = FastOutSlowInEasing)) + fadeIn(tween(240)),
+                    exit = shrinkVertically(tween(240, easing = FastOutSlowInEasing)) + fadeOut(tween(180)),
+                ) {
+                    com.music.bitchord.ui.BrandStyleSelectorCard(
+                        modifier = Modifier.padding(vertical = 4.dp),
+                    )
+                }
+
+                MochyBentoGridCard(
+                    title = "Media Player Style",
+                    icon = SfIcons.GraphicEq,
+                    selected = appPlayerStyleExpanded,
+                    onClick = { appPlayerStyleExpanded = !appPlayerStyleExpanded },
+                    modifier = Modifier.fillMaxWidth(),
+                    artwork = { MochyCardArtworkRings(Color(0xFF4B334E)) },
+                )
+                AnimatedVisibility(
+                    visible = appPlayerStyleExpanded,
+                    enter = expandVertically(tween(300, easing = FastOutSlowInEasing)) + fadeIn(tween(240)),
+                    exit = shrinkVertically(tween(240, easing = FastOutSlowInEasing)) + fadeOut(tween(180)),
+                ) {
+                    val activeStyle by SpotifyModState.mediaPlayerStyle.collectAsStateWithLifecycle()
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(Color(0xFF141418))
+                            .border(0.8.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(20.dp))
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        com.music.bitchord.ui.MediaPlayerStyle.entries.forEach { styleOpt ->
+                            val selected = styleOpt == activeStyle
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (selected) Color.White else Color(0xFF1E1E24))
+                                    .clickable {
+                                        SpotifyModState.mediaPlayerStyle.value = styleOpt
+                                        SpotifyModPrefs.saveAll()
+                                    }
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        text = styleOpt.label,
+                                        fontSize = 14.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (selected) Color.Black else Color.White,
+                                    )
+                                    Text(
+                                        text = styleOpt.subtitle,
+                                        fontSize = 12.sp,
+                                        color = if (selected) Color(0xFF3A3A40) else Color(0xFF9A9AA4),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                if (selected) {
+                                    Icon(
+                                        imageVector = SfIcons.Check,
+                                        contentDescription = "Selected",
+                                        tint = Color.Black,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color(0xFF25252E))
+                                .border(0.7.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(14.dp))
+                                .clickable {
+                                    SpotifyModState.openNowPlayingTrigger.value = System.currentTimeMillis()
+                                    SpotifyModState.playerStyleSelectorOpen.value = true
+                                }
+                                .padding(horizontal = 14.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "Open Live Style Carousel (Hold Player)",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White,
+                            )
+                        }
+                    }
+                }
+
+                MochyBentoGridCard(
+                    title = "STUDIOS Mod & Overlays",
+                    icon = Icons.Rounded.Tune,
+                    selected = appModExpanded,
+                    onClick = { appModExpanded = !appModExpanded },
+                    modifier = Modifier.fillMaxWidth(),
+                    artwork = { MochyCardArtworkBars(Color(0xFF2D4B43)) },
+                )
+            }
+        } else if (shows(SettingsCategory.APPEARANCE)) {
             com.music.bitchord.ui.BrandStyleSelectorCard(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
         }
-        if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(search, header = stringResource(R.string.appearance)) {
-            val uiStyleV2On by com.music.bitchord.ui.SpotifyModState.uiStyleV2.collectAsStateWithLifecycle()
-            val uiStyleCtx = LocalContext.current
-            row("UI Style V2 (Mochy)", "v2", "mochy", "hero", "listening together", "cards", "style") {
+
+        AnimatedVisibility(
+            visible = shows(SettingsCategory.APPEARANCE) && (!inAppearancePage || appModExpanded),
+            enter = expandVertically(tween(300, easing = FastOutSlowInEasing)) + fadeIn(tween(240)),
+            exit = shrinkVertically(tween(240, easing = FastOutSlowInEasing)) + fadeOut(tween(180)),
+        ) {
+        SearchableSettingsGroup(search, header = "STUDIOS Mod") {
+            val modCtx = LocalContext.current
+            val modUiScale by SpotifyModState.globalUiScale.collectAsStateWithLifecycle()
+            val modNavLabels by SpotifyModState.navbarShowLabels.collectAsStateWithLifecycle()
+            val modAnimOn by SpotifyModState.animationsEnabled.collectAsStateWithLifecycle()
+            val modAnimSpeed by SpotifyModState.animationSpeed.collectAsStateWithLifecycle()
+            val modElementBlur by SpotifyModState.elementBlurEnabled.collectAsStateWithLifecycle()
+            val modFloatLyrics by SpotifyModState.floatingLyricsEnabled.collectAsStateWithLifecycle()
+            val modHyperIsland by SpotifyModState.dynamicIslandLyricsEnabled.collectAsStateWithLifecycle()
+            row("UI Scale", "density", "size", "mod") {
+                SettingsRow(
+                    icon = Icons.Rounded.Fullscreen,
+                    title = "UI Scale",
+                    subtitle = "Global interface scale across screens",
+                    value = "${(modUiScale * 100).roundToInt()}%",
+                )
+                Slider(
+                    value = modUiScale,
+                    onValueChange = { SpotifyModState.globalUiScale.value = it },
+                    onValueChangeFinished = { SpotifyModPrefs.saveAll() },
+                    valueRange = 0.85f..1.20f,
+                    modifier = Modifier.padding(horizontal = ROW_INSET),
+                )
+            }
+            row("Navbar Labels", "bottom bar", "tabs", "mod") {
+                SettingsRow(
+                    icon = Icons.Rounded.Apps,
+                    title = "Navbar Labels",
+                    subtitle = "Show text labels under bottom navigation icons",
+                    trailing = {
+                        IosSwitch(
+                            checked = modNavLabels,
+                            onCheckedChange = { SpotifyModState.navbarShowLabels.value = it; SpotifyModPrefs.saveAll() },
+                        )
+                    },
+                    onClick = { SpotifyModState.navbarShowLabels.value = !modNavLabels; SpotifyModPrefs.saveAll() },
+                )
+            }
+            row("Motion Animations", "transitions", "speed", "mod") {
+                SettingsRow(
+                    icon = Icons.Rounded.Animation,
+                    title = "Motion Animations",
+                    subtitle = "Enable fluid transitions and interactive motion",
+                    trailing = {
+                        IosSwitch(
+                            checked = modAnimOn,
+                            onCheckedChange = { SpotifyModState.animationsEnabled.value = it; SpotifyModPrefs.saveAll() },
+                        )
+                    },
+                    onClick = { SpotifyModState.animationsEnabled.value = !modAnimOn; SpotifyModPrefs.saveAll() },
+                )
+            }
+            if (modAnimOn) {
+                row("Animation Speed", "snappy", "smooth", "mod") {
+                    val speeds = listOf("Snappy" to 0.75f, "Normal" to 0.95f, "Smooth" to 1.15f)
+                    val selIdx = speeds.indexOfFirst { abs(modAnimSpeed - it.second) < 0.08f }.coerceAtLeast(1)
+                    SettingsRow(icon = Icons.Rounded.Tune, title = "Animation Speed")
+                    SegmentedControl(
+                        options = speeds.map { it.first },
+                        selectedIndex = selIdx,
+                        onSelect = { SpotifyModState.animationSpeed.value = speeds[it].second; SpotifyModPrefs.saveAll() },
+                        modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                    )
+                }
+                row("Transition Blur", "blur", "glass", "mod") {
+                    SettingsRow(
+                        icon = Icons.Rounded.BlurOn,
+                        title = "Transition Blur",
+                        subtitle = "Soft dynamic blur during screen transitions",
+                        trailing = {
+                            IosSwitch(
+                                checked = modElementBlur,
+                                onCheckedChange = { SpotifyModState.elementBlurEnabled.value = it; SpotifyModPrefs.saveAll() },
+                            )
+                        },
+                        onClick = { SpotifyModState.elementBlurEnabled.value = !modElementBlur; SpotifyModPrefs.saveAll() },
+                    )
+                }
+            }
+            row("Hyper Island Live Lyrics", "xiaomi", "dynamic island", "overlay", "mod") {
                 SettingsRow(
                     icon = Icons.Rounded.AutoAwesome,
-                    title = "UI Style V2 (Mochy)",
+                    title = "Hyper Island Live Lyrics",
+                    subtitle = "Show synced lyrics on HyperOS / status island",
+                    trailing = {
+                        IosSwitch(
+                            checked = modHyperIsland,
+                            onCheckedChange = {
+                                SpotifyModState.dynamicIslandLyricsEnabled.value = it
+                                SpotifyModPrefs.saveAll()
+                                if (!it) com.music.bitchord.floating.XiaomiHyperIslandLyrics.cancel(modCtx)
+                            },
+                        )
+                    },
+                    onClick = {
+                        val next = !modHyperIsland
+                        SpotifyModState.dynamicIslandLyricsEnabled.value = next
+                        SpotifyModPrefs.saveAll()
+                        if (!next) com.music.bitchord.floating.XiaomiHyperIslandLyrics.cancel(modCtx)
+                    },
+                )
+            }
+            row("Floating Lyrics Overlay", "window", "lyrics", "mod") {
+                SettingsRow(
+                    icon = Icons.AutoMirrored.Rounded.Notes,
+                    title = "Floating Lyrics Overlay",
+                    subtitle = "Floating cover pill & speech-bubble lyrics over other apps",
+                    trailing = {
+                        IosSwitch(
+                            checked = modFloatLyrics,
+                            onCheckedChange = { on ->
+                                if (on && !com.music.bitchord.floating.SpotifyFloatingLyricsManager.canDrawOverlays(modCtx)) {
+                                    com.music.bitchord.floating.SpotifyFloatingLyricsManager.requestOverlayPermission(modCtx)
+                                } else {
+                                    SpotifyModState.floatingLyricsEnabled.value = on
+                                    SpotifyModPrefs.saveAll()
+                                    com.music.bitchord.floating.SpotifyFloatingLyricsManager.syncState(modCtx)
+                                }
+                            },
+                        )
+                    },
+                    onClick = {
+                        val next = !modFloatLyrics
+                        if (next && !com.music.bitchord.floating.SpotifyFloatingLyricsManager.canDrawOverlays(modCtx)) {
+                            com.music.bitchord.floating.SpotifyFloatingLyricsManager.requestOverlayPermission(modCtx)
+                        } else {
+                            SpotifyModState.floatingLyricsEnabled.value = next
+                            SpotifyModPrefs.saveAll()
+                            com.music.bitchord.floating.SpotifyFloatingLyricsManager.syncState(modCtx)
+                        }
+                    },
+                )
+            }
+            row("Poster Maker & Lyrics Chords", "studio", "poster", "chords", "mod") {
+                SettingsRow(
+                    icon = Icons.Rounded.Draw,
+                    title = "Advanced Studio & Poster Tools",
+                    subtitle = "Open Poster Maker, Chords & Overlay tuning",
+                    onClick = { SpotifyModOverlays.openStudio(0) },
+                )
+            }
+        }
+        }
+        if (inAppearancePage) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 6.dp),
+            ) {
+                MochyBentoGridCard(
+                    title = "Theme, Fonts & Liquid Glass",
+                    icon = SfIcons.Appearance,
+                    selected = appThemeExpanded,
+                    onClick = { appThemeExpanded = !appThemeExpanded },
+                    modifier = Modifier.fillMaxWidth(),
+                    artwork = { MochyCardArtworkRings(Color(0xFF2E3F5E)) },
+                )
+            }
+        }
+        AnimatedVisibility(
+            visible = shows(SettingsCategory.APPEARANCE) && (!inAppearancePage || appThemeExpanded),
+            enter = expandVertically(tween(300, easing = FastOutSlowInEasing)) + fadeIn(tween(240)),
+            exit = shrinkVertically(tween(240, easing = FastOutSlowInEasing)) + fadeOut(tween(180)),
+        ) {
+        SearchableSettingsGroup(search, header = stringResource(R.string.appearance)) {
+            val uiStyleV2On by com.music.bitchord.ui.SpotifyModState.uiStyleV2.collectAsStateWithLifecycle()
+            val uiStyleCtx = LocalContext.current
+            row("UI Style V2", "v2", "modern", "hero", "listening together", "cards", "style") {
+                SettingsRow(
+                    icon = Icons.Rounded.AutoAwesome,
+                    title = "UI Style V2",
                     subtitle = "Modern animated style for Listening Together & Hero Cards",
                     trailing = {
                         IosSwitch(
@@ -1207,11 +1586,11 @@ fun SettingsScreen(
                 )
             }
                         val predictiveBackOn by com.music.bitchord.ui.SpotifyModState.predictiveBackEnabled.collectAsStateWithLifecycle()
-            row("Prediksi Animasi Back (Android)", "predictive", "gesture", "back") {
+            row("Predictive Back Gesture", "predictive", "gesture", "back") {
                 SettingsRow(
                     icon = Icons.Rounded.Animation,
-                    title = "Prediksi Animasi Back (Android)",
-                    subtitle = "Matikan untuk menonaktifkan total animasi gesture back bawaan Android",
+                    title = "Predictive Back Gesture",
+                    subtitle = "Disable to turn off Android's system predictive back animation",
                     trailing = {
                         IosSwitch(
                             checked = predictiveBackOn,
@@ -1347,11 +1726,20 @@ fun SettingsScreen(
                         },
                     )
                 }
-                row("Liquid Glass Tuning", "glass", "blur", "refraction", "tint", "vibrancy", "rim", "lens", divided = false) {
+                var glassTuningExpanded by rememberSaveable { mutableStateOf(false) }
+                row("Fine-Tune Liquid Glass", "glass", "blur", "refraction", "tint", "vibrancy", "rim", "lens", divided = false) {
+                    SettingsRow(
+                        icon = Icons.Rounded.Tune,
+                        title = "Fine-Tune Liquid Glass",
+                        subtitle = if (glassTuningExpanded) "Hide blur, refraction & specular sliders" else "Blur radius, refraction, vibrancy & rim sliders",
+                        value = if (glassTuningExpanded) "Hide" else "Edit",
+                        onClick = { glassTuningExpanded = !glassTuningExpanded },
+                    )
+                    AnimatedVisibility(visible = glassTuningExpanded) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 52.dp, end = 20.dp, top = 6.dp, bottom = 12.dp),
+                            .padding(start = 52.dp, end = 20.dp, top = 4.dp, bottom = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         @Composable
@@ -1453,6 +1841,63 @@ fun SettingsScreen(
                             modifier = Modifier.align(Alignment.End),
                         ) {
                             Text("Reset Liquid Glass Defaults")
+                        }
+                    }
+                    }
+                }
+                row("Liquid Glass Pill Position", "pill", "hud", "volume", "popup", "position", "top", divided = false) {
+                    val hudPos by com.music.bitchord.ui.SpotifyModState.hudPillPosition.collectAsStateWithLifecycle()
+                    val hudCtx = LocalContext.current
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = "Liquid Glass Pill Position",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "Choose where the Liquid Glass volume & status pill enters with directional spring animation.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        androidx.compose.foundation.layout.FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            com.music.bitchord.ui.HudPillPosition.entries.forEach { pos ->
+                                val selected = pos == hudPos
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (selected) Color.White
+                                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                        )
+                                        .clickable {
+                                            com.music.bitchord.ui.SpotifyModState.hudPillPosition.value = pos
+                                            hudCtx.getSharedPreferences("studios_hud_prefs", Context.MODE_PRIVATE)
+                                                .edit().putString("hud_pill_position", pos.key).apply()
+                                            com.music.bitchord.ui.SpotifyModState.volumeHudEvent.tryEmit(
+                                                Triple(0.65f, 1, System.currentTimeMillis()),
+                                            )
+                                        }
+                                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = pos.label,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (selected) Color.Black else MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -1727,6 +2172,8 @@ fun SettingsScreen(
                     )
                 }
             }
+        }
+
         }
 
         if (shows(SettingsCategory.PERFORMANCE)) SearchableSettingsGroup(search, header = stringResource(R.string.performance)) {
@@ -3402,6 +3849,9 @@ private val MochyIconBgColor = Color(0xFF333338)
 
 @Composable
 private fun SettingsCategoryList(
+    username: String,
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
     onOpen: (SettingsCategory) -> Unit,
     onAccountScrobbling: () -> Unit,
     onListenTogether: () -> Unit,
@@ -3409,190 +3859,554 @@ private fun SettingsCategoryList(
     onToggleAudioQuality: () -> Unit,
     audioQualityContent: @Composable () -> Unit,
 ) {
-    Spacer(Modifier.height(16.dp))
+    var isGridView by rememberSaveable { mutableStateOf(true) }
+    val isNarrowScreen = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
+    val gridMorphEnabled = isGridView && isNarrowScreen
+    val openCategory: (SettingsCategory) -> Unit = { cat ->
+        com.music.bitchord.ui.components.MochyContainerRegistry.settingsGridTransformActive = gridMorphEnabled
+        onOpen(cat)
+    }
 
-    // Mochy Recap ID & Rewrap Card in Settings (ported from Mochy ProfileScreen.kt)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .height(82.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .background(MochyBubbleColor)
-                .clickable { com.music.bitchord.ui.SpotifyModState.showRecapModal.value = true }
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Recap ID", fontWeight = FontWeight.Bold, fontSize = 16.5.sp, color = Color.White)
-                Text("Scratch & Story", fontSize = 12.sp, color = Color.White.copy(alpha = 0.56f))
+
+
+
+    AnimatedContent(
+        targetState = isGridView,
+        transitionSpec = {
+            (fadeIn(tween(220)) + scaleIn(initialScale = 0.97f, animationSpec = spring(0.84f, 380f))) togetherWith
+                (fadeOut(tween(140)) + scaleOut(targetScale = 0.97f, animationSpec = tween(140)))
+        },
+        label = "mochySettingsLayoutSwitch",
+    ) { gridMode ->
+        if (gridMode) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+            ) {
+                // Section 1: Audio & Playback
+                MochyGridSectionTitle(text = "Audio & Playback", topPadding = 22.dp)
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        MochyBentoGridCard(
+                            title = stringResource(SettingsCategory.PLAYBACK.title),
+                            icon = SettingsCategory.PLAYBACK.icon,
+                            selected = false,
+                            onClick = { openCategory(SettingsCategory.PLAYBACK) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .materialSharedBounds(key = "settings-card-${SettingsCategory.PLAYBACK.name}", enabled = gridMorphEnabled, isSourceCard = true, cardCornerRadius = 20.dp),
+                            artwork = { MochyCardArtworkBars(Color(0xFF3A5238)) },
+                        )
+                        MochyBentoGridCard(
+                            title = stringResource(SettingsCategory.DOWNLOADS.title),
+                            icon = SettingsCategory.DOWNLOADS.icon,
+                            selected = false,
+                            onClick = { openCategory(SettingsCategory.DOWNLOADS) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .materialSharedBounds(key = "settings-card-${SettingsCategory.DOWNLOADS.name}", enabled = gridMorphEnabled, isSourceCard = true, cardCornerRadius = 20.dp),
+                            artwork = { MochyCardArtworkRings(Color(0xFF2D4356)) },
+                        )
+                    }
+                    MochyBentoGridCard(
+                        title = stringResource(R.string.audio_quality),
+                        icon = SfIcons.GraphicEq,
+                        selected = audioQualityExpanded,
+                        onClick = onToggleAudioQuality,
+                        modifier = Modifier.fillMaxWidth(),
+                        artwork = { MochyCardArtworkWave(Color(0xFF4A3D5C)) },
+                    )
+                    AnimatedVisibility(
+                        visible = audioQualityExpanded,
+                        enter = expandVertically(spring(dampingRatio = 0.85f, stiffness = 360f)) + fadeIn(tween(200)),
+                        exit = shrinkVertically(tween(180)) + fadeOut(tween(140)),
+                    ) {
+                        Box(modifier = Modifier.padding(vertical = 4.dp)) {
+                            audioQualityContent()
+                        }
+                    }
+                }
+
+                // Section 2: Behaviour & Looks
+                MochyGridSectionTitle(text = "Behaviour & Looks", topPadding = 22.dp)
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    MochyBentoGridCard(
+                        title = stringResource(SettingsCategory.APPEARANCE.title),
+                        icon = SettingsCategory.APPEARANCE.icon,
+                        selected = false,
+                        onClick = { openCategory(SettingsCategory.APPEARANCE) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .materialSharedBounds(key = "settings-card-${SettingsCategory.APPEARANCE.name}", enabled = gridMorphEnabled, isSourceCard = true, cardCornerRadius = 20.dp),
+                        artwork = { MochyCardArtworkRings(Color(0xFF52433A)) },
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        MochyBentoGridCard(
+                            title = stringResource(SettingsCategory.PERFORMANCE.title),
+                            icon = SettingsCategory.PERFORMANCE.icon,
+                            selected = false,
+                            onClick = { openCategory(SettingsCategory.PERFORMANCE) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .materialSharedBounds(key = "settings-card-${SettingsCategory.PERFORMANCE.name}", enabled = gridMorphEnabled, isSourceCard = true, cardCornerRadius = 20.dp),
+                            artwork = { MochyCardArtworkBars(Color(0xFF4C3A4E)) },
+                        )
+                        MochyBentoGridCard(
+                            title = stringResource(SettingsCategory.CONTENT_PREFERENCES.title),
+                            icon = SettingsCategory.CONTENT_PREFERENCES.icon,
+                            selected = false,
+                            onClick = { openCategory(SettingsCategory.CONTENT_PREFERENCES) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .materialSharedBounds(key = "settings-card-${SettingsCategory.CONTENT_PREFERENCES.name}", enabled = gridMorphEnabled, isSourceCard = true, cardCornerRadius = 20.dp),
+                            artwork = { MochyCardArtworkDots(Color(0xFF3E4A59)) },
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        MochyBentoGridCard(
+                            title = stringResource(SettingsCategory.LANGUAGE.title),
+                            icon = SettingsCategory.LANGUAGE.icon,
+                            selected = false,
+                            onClick = { openCategory(SettingsCategory.LANGUAGE) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .materialSharedBounds(key = "settings-card-${SettingsCategory.LANGUAGE.name}", enabled = gridMorphEnabled, isSourceCard = true, cardCornerRadius = 20.dp),
+                            artwork = { MochyCardArtworkRings(Color(0xFF394F49)) },
+                        )
+                        MochyBentoGridCard(
+                            title = stringResource(SettingsCategory.MISCELLANEOUS.title),
+                            icon = SettingsCategory.MISCELLANEOUS.icon,
+                            selected = false,
+                            onClick = { openCategory(SettingsCategory.MISCELLANEOUS) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .materialSharedBounds(key = "settings-card-${SettingsCategory.MISCELLANEOUS.name}", enabled = gridMorphEnabled, isSourceCard = true, cardCornerRadius = 20.dp),
+                            artwork = { MochyCardArtworkDots(Color(0xFF47474E)) },
+                        )
+                    }
+                }
+
+                // Section 3: Account & Library
+                MochyGridSectionTitle(text = "Account & Library", topPadding = 22.dp)
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        MochyBentoGridCard(
+                            title = stringResource(R.string.account_integrations),
+                            icon = SfIcons.Person,
+                            selected = false,
+                            onClick = onAccountScrobbling,
+                            modifier = Modifier.weight(1f),
+                            artwork = { MochyCardArtworkRings(Color(0xFF3A4458)) },
+                        )
+                        MochyBentoGridCard(
+                            title = stringResource(R.string.listen_together),
+                            icon = SfIcons.AutoAwesome,
+                            selected = false,
+                            onClick = onListenTogether,
+                            modifier = Modifier.weight(1f),
+                            artwork = { MochyCardArtworkWave(Color(0xFF2F4F3E)) },
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        MochyBentoGridCard(
+                            title = stringResource(SettingsCategory.LOCAL_MUSIC.title),
+                            icon = SettingsCategory.LOCAL_MUSIC.icon,
+                            selected = false,
+                            onClick = { openCategory(SettingsCategory.LOCAL_MUSIC) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .materialSharedBounds(key = "settings-card-${SettingsCategory.LOCAL_MUSIC.name}", enabled = gridMorphEnabled, isSourceCard = true, cardCornerRadius = 20.dp),
+                            artwork = { MochyCardArtworkBars(Color(0xFF4F4638)) },
+                        )
+                        MochyBentoGridCard(
+                            title = stringResource(SettingsCategory.YOUR_DATA.title),
+                            icon = SettingsCategory.YOUR_DATA.icon,
+                            selected = false,
+                            onClick = { openCategory(SettingsCategory.YOUR_DATA) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .materialSharedBounds(key = "settings-card-${SettingsCategory.YOUR_DATA.name}", enabled = gridMorphEnabled, isSourceCard = true, cardCornerRadius = 20.dp),
+                            artwork = { MochyCardArtworkDots(Color(0xFF463B52)) },
+                        )
+                    }
+                }
+
+                // Section 4: App Usage
+                MochyGridSectionTitle(text = "App Usage", topPadding = 22.dp)
+                MochyBentoGridCard(
+                    title = stringResource(SettingsCategory.STORAGE.title),
+                    icon = SettingsCategory.STORAGE.icon,
+                    selected = false,
+                    onClick = { openCategory(SettingsCategory.STORAGE) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .materialSharedBounds(key = "settings-card-${SettingsCategory.STORAGE.name}", enabled = gridMorphEnabled, isSourceCard = true, cardCornerRadius = 20.dp),
+                    artwork = { MochyCardArtworkBars(Color(0xFF3E444D)) },
+                )
             }
-        }
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .height(82.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .background(Color(0xFF1E2638))
-                .clickable { com.music.bitchord.ui.SpotifyModState.showRewrapModal.value = true }
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Rewrap", fontWeight = FontWeight.Bold, fontSize = 16.5.sp, color = Color.White)
-                Text("Yearly Story", fontSize = 12.sp, color = Color(0xFF8AB4F8))
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(top = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                MochyCategoryBubble(
+                    title = stringResource(R.string.account_integrations),
+                    icon = SfIcons.Person,
+                    onClick = onAccountScrobbling,
+                )
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    MochyCategoryBubble(
+                        title = stringResource(R.string.audio_quality),
+                        icon = SfIcons.GraphicEq,
+                        onClick = onToggleAudioQuality,
+                        selected = audioQualityExpanded,
+                    )
+                    audioQualityContent()
+                }
+
+                SettingsCategory.entries.forEach { category ->
+                    MochyCategoryBubble(
+                        title = stringResource(category.title),
+                        icon = category.icon,
+                        onClick = { openCategory(category) },
+                    )
+                }
             }
         }
     }
-    Spacer(Modifier.height(14.dp))
 
-    // Mochy RecommendedCard style for Spotify Mod Studio controls
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(MochyBubbleColor)
-            .padding(horizontal = 8.dp, vertical = 10.dp),
-    ) {
-        Text(
-            text = "Spotify Mod Studio",
-            fontWeight = FontWeight.Medium,
-            fontSize = 13.sp,
-            color = Color.White.copy(alpha = 0.55f),
-            modifier = Modifier.padding(start = 10.dp, top = 8.dp, bottom = 4.dp),
-        )
-        MochyRecommendedRow(
-            icon = SfIcons.Appearance,
-            title = "Display & Motion",
-            crumb = "Mod Studio",
-            onClick = { SpotifyModOverlays.openStudio(0) },
-        )
-        MochyCardDivider()
-        MochyRecommendedRow(
-            icon = SfIcons.Tune,
-            title = "Lyrics & Chords",
-            crumb = "Mod Studio",
-            onClick = { SpotifyModOverlays.openStudio(1) },
-        )
-        MochyCardDivider()
-        MochyRecommendedRow(
-            icon = SfIcons.Performance,
-            title = "Hyper Island & Overlay",
-            crumb = "Mod Studio",
-            onClick = { SpotifyModOverlays.openStudio(2) },
-        )
-    }
-
-    Spacer(Modifier.height(18.dp))
-
-    // Mochy Divider between RecommendedCard and separate CategoryBubble pills
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp)
-            .height(0.8.dp)
-            .background(Color.White.copy(alpha = 0.1f)),
+    // Authentic Mochy-Music SettingsViewSwitcher sliding pill at the bottom
+    MochySettingsViewSwitcher(
+        isGridView = isGridView,
+        onSelectGrid = { isGridView = it },
     )
-
-    Spacer(Modifier.height(18.dp))
-
-    // Separate Mochy CategoryBubble pills (exact MochySettingsScreen.kt geometry & colors)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        MochyCategoryBubble(
-            title = stringResource(R.string.account_integrations),
-            icon = SfIcons.Person,
-            onClick = onAccountScrobbling,
-        )
-        Column(modifier = Modifier.fillMaxWidth()) {
-            MochyCategoryBubble(
-                title = stringResource(R.string.audio_quality),
-                icon = SfIcons.GraphicEq,
-                onClick = onToggleAudioQuality,
-                selected = audioQualityExpanded,
-            )
-            audioQualityContent()
-        }
-        MochyCategoryBubble(
-            title = "Spotify Connect & Import",
-            icon = SfIcons.AutoAwesome,
-            onClick = { SpotifyModOverlays.openSpotifyConnect() },
-        )
-        SettingsCategory.entries.forEach { category ->
-            MochyCategoryBubble(
-                title = stringResource(category.title),
-                icon = category.icon,
-                onClick = { onOpen(category) },
-            )
-        }
-    }
 }
 
 @Composable
-private fun MochyCardDivider() {
+private fun MochyGridSectionTitle(
+    text: String,
+    topPadding: Dp = 20.dp,
+) {
+    Text(
+        text = text,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 14.5.sp,
+        color = Color(0xFFAEAEB2),
+        modifier = Modifier.padding(top = topPadding, bottom = 10.dp, start = 4.dp),
+    )
+}
+
+@Composable
+private fun MochyGridDivider() {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 66.dp, end = 10.dp)
+            .padding(horizontal = 18.dp)
             .height(0.8.dp)
             .background(Color.White.copy(alpha = 0.08f)),
     )
 }
 
 @Composable
-private fun MochyRecommendedRow(
+private fun MochyGridRecommendationItem(
     icon: ImageVector,
     title: String,
     crumb: String,
     onClick: () -> Unit,
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
-            .padding(10.dp),
+            .padding(horizontal = 20.dp, vertical = 16.dp),
     ) {
-        Box(
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = title,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 16.5.sp,
+            lineHeight = 21.sp,
+            color = Color.White,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = crumb,
+            fontSize = 12.5.sp,
+            lineHeight = 16.sp,
+            color = Color.White.copy(alpha = 0.55f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun MochyBentoGridCard(
+    title: String,
+    icon: ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    artwork: @Composable BoxScope.() -> Unit = {},
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scaleState = animateFloatAsState(
+        targetValue = if (pressed) 0.96f else 1f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = 500f),
+        label = "mochyGridCardScale",
+    )
+    val bg = if (selected) Color(0xFF2B2B2F) else Color(0xFF171718)
+    val shape = remember { RoundedCornerShape(20.dp) }
+    Box(
+        modifier = modifier
+            .height(108.dp)
+            .graphicsLayer {
+                val s = scaleState.value
+                scaleX = s
+                scaleY = s
+            }
+            .clip(shape)
+            .background(bg)
+            .then(
+                if (selected) Modifier.border(1.dp, Color.White.copy(alpha = 0.14f), shape) else Modifier
+            )
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+    ) {
+        artwork()
+        Column(
             modifier = Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(MochyIconBgColor),
-            contentAlignment = Alignment.Center,
+                .align(Alignment.BottomStart)
+                .padding(start = 18.dp, end = 18.dp, bottom = 17.dp),
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = Color.White,
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(23.dp),
             )
-        }
-        Spacer(modifier = Modifier.width(12.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Spacer(Modifier.height(9.dp))
             Text(
                 text = title,
-                fontWeight = FontWeight.Bold,
-                fontSize = 15.5.sp,
-                color = Color.White,
-                maxLines = 2,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 16.sp,
+                lineHeight = 20.sp,
+                color = Color.White.copy(alpha = 0.94f),
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                text = crumb,
-                fontSize = 13.sp,
-                color = Color.White.copy(alpha = 0.55f),
+        }
+    }
+}
+
+@Composable
+private fun BoxScope.MochyCardArtworkBars(accent: Color) {
+    Box(
+        modifier = Modifier
+            .matchParentSize()
+            .drawWithCache {
+                val barW = 14.dp.toPx()
+                val corner = CornerRadius(barW / 2f, barW / 2f)
+                val gap = 20.dp.toPx()
+                val baseX = size.width * 0.68f
+                val pivot = Offset(size.width * 0.78f, size.height * 0.28f)
+                val c1 = accent.copy(alpha = 0.55f)
+                val c2 = accent.copy(alpha = 0.85f)
+                val c3 = accent.copy(alpha = 0.45f)
+                onDrawBehind {
+                    rotate(degrees = 18f, pivot = pivot) {
+                        drawRoundRect(c1, Offset(baseX - gap, size.height * 0.18f), Size(barW, size.height * 0.52f), corner)
+                        drawRoundRect(c2, Offset(baseX, -size.height * 0.06f), Size(barW, size.height * 0.76f), corner)
+                        drawRoundRect(c3, Offset(baseX + gap, size.height * 0.08f), Size(barW, size.height * 0.58f), corner)
+                    }
+                }
+            },
+    )
+}
+
+@Composable
+private fun BoxScope.MochyCardArtworkRings(accent: Color) {
+    Box(
+        modifier = Modifier
+            .matchParentSize()
+            .drawWithCache {
+                val center = Offset(size.width * 0.88f, size.height * 0.22f)
+                val stroke = Stroke(width = 9.dp.toPx())
+                val r1 = 28.dp.toPx()
+                val r2 = 50.dp.toPx()
+                val c1 = accent.copy(alpha = 0.45f)
+                val c2 = accent.copy(alpha = 0.30f)
+                onDrawBehind {
+                    drawCircle(c1, radius = r1, center = center, style = stroke)
+                    drawCircle(c2, radius = r2, center = center, style = stroke)
+                }
+            },
+    )
+}
+
+@Composable
+private fun BoxScope.MochyCardArtworkWave(accent: Color) {
+    Box(
+        modifier = Modifier
+            .matchParentSize()
+            .drawWithCache {
+                val path = Path().apply {
+                    moveTo(size.width * 0.42f, size.height * 0.55f)
+                    cubicTo(
+                        size.width * 0.58f, size.height * 0.08f,
+                        size.width * 0.72f, size.height * 0.82f,
+                        size.width * 1.04f, size.height * 0.25f,
+                    )
+                }
+                val stroke = Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round)
+                val c = accent.copy(alpha = 0.65f)
+                onDrawBehind {
+                    drawPath(path = path, color = c, style = stroke)
+                }
+            },
+    )
+}
+
+@Composable
+private fun BoxScope.MochyCardArtworkDots(accent: Color) {
+    Box(
+        modifier = Modifier
+            .matchParentSize()
+            .drawWithCache {
+                val startX = size.width * 0.64f
+                val startY = size.height * 0.16f
+                val step = 18.dp.toPx()
+                val rad = 5.dp.toPx()
+                val cEven = accent.copy(alpha = 0.72f)
+                val cOdd = accent.copy(alpha = 0.36f)
+                onDrawBehind {
+                    for (r in 0..2) {
+                        for (c in 0..2) {
+                            drawCircle(
+                                color = if ((r + c) % 2 == 0) cEven else cOdd,
+                                radius = rad,
+                                center = Offset(startX + c * step, startY + r * step),
+                            )
+                        }
+                    }
+                }
+            },
+    )
+}
+
+@Composable
+private fun MochySettingsViewSwitcher(
+    isGridView: Boolean,
+    onSelectGrid: (Boolean) -> Unit,
+) {
+    val pillWidth = 132.dp
+    val pillHeight = 48.dp
+    val innerPad = 4.dp
+    val segmentWidth = (pillWidth - innerPad * 2) / 2
+    val pillShape = RoundedCornerShape(21.dp)
+    val thumbShape = RoundedCornerShape(17.dp)
+
+    val slideFraction by animateFloatAsState(
+        targetValue = if (isGridView) 0f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "mochySettingsViewPill",
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp),
+    ) {
+        MochyGridSectionTitle(text = "Settings View", topPadding = 24.dp)
+        Box(
+            modifier = Modifier
+                .size(width = pillWidth, height = pillHeight)
+                .clip(pillShape)
+                .background(Color(0xFF232325)),
+        ) {
+            Box(
+                modifier = Modifier
+                    .padding(innerPad)
+                    .size(width = segmentWidth, height = pillHeight - innerPad * 2)
+                    .graphicsLayer {
+                        translationX = slideFraction * size.width
+                    }
+                    .clip(thumbShape)
+                    .background(Color(0xFF3E3E42)),
             )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .width(1.dp)
+                    .height(16.dp)
+                    .background(Color.White.copy(alpha = 0.22f)),
+            )
+            Row(modifier = Modifier.fillMaxSize()) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) { onSelectGrid(true) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.GridView,
+                        contentDescription = "Grid View",
+                        tint = Color.White.copy(alpha = if (isGridView) 0.95f else 0.55f),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) { onSelectGrid(false) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.FormatListBulleted,
+                        contentDescription = "List View",
+                        tint = Color.White.copy(alpha = if (!isGridView) 0.95f else 0.55f),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
         }
     }
 }
@@ -3607,7 +4421,7 @@ private fun MochyCategoryBubble(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(64.dp)
+            .height(72.dp)
             .clip(RoundedCornerShape(22.dp))
             .background(if (selected) Color(0xFF3A3A3E) else MochyBubbleColor)
             .clickable(onClick = onClick)
@@ -3620,7 +4434,7 @@ private fun MochyCategoryBubble(
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(44.dp)
                     .clip(CircleShape)
                     .background(MochyIconBgColor),
                 contentAlignment = Alignment.Center,
@@ -3828,6 +4642,101 @@ internal fun <T> ChoiceGroup(
                         contentDescription = stringResource(R.string.selected),
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsInlineSearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    var focused by remember { mutableStateOf(false) }
+
+    androidx.activity.compose.BackHandler(enabled = focused || query.isNotBlank()) {
+        onQueryChange("")
+        focused = false
+        focusManager.clearFocus()
+    }
+
+    // Authentic Mochy SearchField (SearchDesign.kt): 48dp full-pill, #141416 -> #1E1E21 focus animation
+    val pillBackground by androidx.compose.animation.animateColorAsState(
+        targetValue = if (focused) Color(0xFF1E1E21) else Color(0xFF141416),
+        animationSpec = tween(220),
+        label = "studiosSettingsSearchBg",
+    )
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clip(RoundedCornerShape(50))
+            .background(pillBackground)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Search,
+            contentDescription = "Search settings",
+            tint = Color(0xFF9A9AA0),
+            modifier = Modifier.size(19.dp),
+        )
+        Spacer(Modifier.width(10.dp))
+        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            if (query.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.settings_search_hint),
+                    color = Color(0xFF77777D),
+                    fontSize = 15.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            androidx.compose.foundation.text.BasicTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 15.sp),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    imeAction = androidx.compose.ui.text.input.ImeAction.Search,
+                ),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(
+                    onSearch = { focusManager.clearFocus() },
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { focused = it.isFocused },
+            )
+        }
+        AnimatedVisibility(
+            visible = query.isNotEmpty() || focused,
+            enter = fadeIn(tween(180)) + scaleIn(tween(180), initialScale = 0.8f),
+            exit = fadeOut(tween(140)) + scaleOut(tween(140), targetScale = 0.8f),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.width(10.dp))
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.10f))
+                        .clickable {
+                            onQueryChange("")
+                            focused = false
+                            focusManager.clearFocus()
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Clear search",
+                        tint = Color(0xFF9A9AA0),
+                        modifier = Modifier.size(15.dp),
                     )
                 }
             }

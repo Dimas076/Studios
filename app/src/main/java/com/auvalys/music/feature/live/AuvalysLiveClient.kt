@@ -502,7 +502,7 @@ object AuvalysLiveClient {
                 }
             } catch (e: Throwable) {
                 Log.w(TAG, "signInAsGuest error: ${e.message}")
-                _errorBanner.value = "Could not reach Auvalys server."
+                _errorBanner.value = "Could not reach live server."
             } finally {
                 _authBusy.value = false
                 withContext(Dispatchers.Main) { onDone(ok) }
@@ -551,7 +551,7 @@ object AuvalysLiveClient {
                     }
                 }
             } catch (_: Throwable) {
-                _errorBanner.value = "Could not reach Auvalys server."
+                _errorBanner.value = "Could not reach live server."
             } finally {
                 _authBusy.value = false
                 withContext(Dispatchers.Main) { onDone(ok) }
@@ -607,7 +607,7 @@ object AuvalysLiveClient {
                     val user = root.optJSONObject("user")
                     val id = user?.optString("id", "").orEmpty()
                     if (token.isBlank() || id.isBlank()) {
-                        _errorBanner.value = "Invalid sign-in response from Auvalys server."
+                        _errorBanner.value = "Invalid sign-in response from live server."
                         return@use
                     }
                     val acc = AuvalysAccount(
@@ -629,7 +629,7 @@ object AuvalysLiveClient {
                 }
             } catch (e: Throwable) {
                 Log.w(TAG, "handoff error: ${e.message}")
-                _errorBanner.value = "Could not reach Auvalys server."
+                _errorBanner.value = "Could not reach live server."
             } finally {
                 _authBusy.value = false
             }
@@ -688,7 +688,7 @@ object AuvalysLiveClient {
                     }
                 }
             } catch (_: Throwable) {
-                _errorBanner.value = "Could not reach Auvalys server."
+                _errorBanner.value = "Could not reach live server."
             } finally {
                 _authBusy.value = false
                 withContext(Dispatchers.Main) { onDone(ok) }
@@ -866,7 +866,7 @@ object AuvalysLiveClient {
                     .put("suggest", allowSuggest)
                     .put("n", nextNonce()),
             )
-            if (!sent) _errorBanner.value = "Not connected to Auvalys server yet."
+            if (!sent) _errorBanner.value = "Not connected to live server yet."
         }
     }
 
@@ -884,7 +884,7 @@ object AuvalysLiveClient {
                     .put("code", code)
                     .put("n", nextNonce()),
             )
-            if (!sent) _errorBanner.value = "Not connected to Auvalys server yet."
+            if (!sent) _errorBanner.value = "Not connected to live server yet."
         }
     }
 
@@ -1151,7 +1151,7 @@ object AuvalysLiveClient {
                 val msg = o.optString("message", "").takeIf { it.isNotBlank() }
                 _errorBanner.value = msg ?: when (code) {
                     "need_username" -> "Set a @username first to join or create a room."
-                    "need_account" -> "Guest Mode active · Sign in with Google for Auvalys Global Rooms."
+                    "need_account" -> "Guest Mode active · Sign in with Google for STUDIOS Global Rooms."
                     "not_found" -> "Room not found or already ended."
                     "full" -> "This room is full."
                     "forbidden" -> "You don't have permission for that action."

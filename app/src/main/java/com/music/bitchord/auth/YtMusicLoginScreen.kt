@@ -27,57 +27,29 @@ private const val MUSIC_ORIGIN = "https://music.youtube.com"
 private const val LOGIN_URL =
     "https://accounts.google.com/ServiceLogin" +
         "?ltmpl=music&service=youtube&prompt=select_account" +
-    "&continue=https%3A%2F%2Fmusic.youtube.com%2F"
+        "&continue=https%3A%2F%2Fmusic.youtube.com%2F"
 
 private const val TAG = "BitChord"
 
-/**
- * In-app Google sign-in for YouTube Music, and the way to change which channel
- * it listens as.
- *
- * [WebSessionMode.SIGN_IN] loads the standard Google web login with
- * `continue=music.youtube.com`. The user authenticates directly against
- * accounts.google.com (2FA, passkeys etc. all work — it's the real page). When
- * Google redirects back to music.youtube.com the listener confirms the profile
- * shown by the live page. This deliberately leaves a multiple-channel account
- * enough time to choose its Personal or Brand identity before anything is
- * saved. The browser's local Google cookies are cleared on the way in without
- * visiting Google's logout endpoint, so adding an account cannot invalidate a
- * previously saved session.
- *
- * [WebSessionMode.SWITCH_CHANNEL] keeps those cookies and opens YouTube Music
- * itself, so the listener can use the avatar menu's own Accounts list — the one
- * screen that authoritatively knows which channels exist and which is which.
- * Nothing is taken automatically there: the session is read when they say so,
- * by raising [captureRequest].
- *
- * Either way what is read is the page's own `ytcfg`, not a guess made later
- * from a server-side fetch. The credential itself never passes through app code.
- */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun YtMusicLoginScreen(
     mode: WebSessionMode,
-    /** Cookie snapshot to install before opening an existing account's channel picker. */
     initialCookie: String? = null,
     onCaptured: (CapturedSession) -> Unit,
     modifier: Modifier = Modifier,
-    /**
-     * Raise to take the session from the page as it stands. Ignored at its
-     * initial value, so arriving on the screen doesn't capture anything.
-     */
     captureRequest: Int = 0,
-    /** Told when a capture was asked for and there was no session to take. */
     onCaptureUnavailable: () -> Unit = {},
-    /** True once a signed-in YouTube Music page is available for confirmation. */
     onPageReady: (Boolean) -> Unit = {},
-    /** For a host that needs the WebView set up differently — the TV app, for its remote. */
+    onLoadProgress: (Float) -> Unit = {},
+    onUrlChange: (String) -> Unit = {},
     configureWebView: (WebView) -> Unit = {},
 ) {
     var webView by remember { mutableStateOf<WebView?>(null) }
     val currentOnCaptured by rememberUpdatedState(onCaptured)
     val currentOnUnavailable by rememberUpdatedState(onCaptureUnavailable)
     val currentOnPageReady by rememberUpdatedState(onPageReady)
+    val currentOnUrlChange by rememberUpdatedState(onUrlChange)
 
     LaunchedEffect(captureRequest) {
         if (captureRequest == 0) return@LaunchedEffect
@@ -93,6 +65,13 @@ fun YtMusicLoginScreen(
                 BrowserSession.clearGoogleCookies()
             } else initialCookie?.let(BrowserSession::installGoogleCookies)
             WebView(context).apply {
+                layoutParams = android.view.ViewGroup.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                )
+                setBackgroundColor(android.graphics.Color.WHITE)
+                CookieManager.getInstance().setAcceptCookie(true)
+                CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                 if (mode == WebSessionMode.SIGN_IN) {
                     clearCache(true)
                     clearHistory()
@@ -100,35 +79,46 @@ fun YtMusicLoginScreen(
                 }
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
-                webChromeClient = QuietWebChromeClient()
+                webChromeClient = object : QuietWebChromeClient() {
+                    override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                        onLoadProgress((newProgress / 100f).coerceIn(0f, 1f))
+                    }
+                }
                 configureWebView(this)
 
+                var autoCapturedOnce = false
                 webViewClient = object : WebViewClient() {
+                    override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                        onLoadProgress(0.15f)
+                        url?.takeIf { it.isNotBlank() }?.let(currentOnUrlChange)
+                    }
+
                     override fun onPageFinished(view: WebView?, url: String?) {
-                        // Reaching the Music origin only enables confirmation.
-                        // A multi-channel login can still be waiting for the
-                        // listener to choose an identity on this very page.
-                        // Capturing automatically here is the race that used to
-                        // create a fake "Personal" profile and close too soon.
-                        currentOnPageReady(url?.startsWith(MUSIC_ORIGIN) == true)
+                        onLoadProgress(1f)
+                        url?.takeIf { it.isNotBlank() }?.let(currentOnUrlChange)
+                        val atMusic = url?.startsWith(MUSIC_ORIGIN) == true
+                        currentOnPageReady(atMusic)
+                        if (atMusic && mode == WebSessionMode.SIGN_IN && !autoCapturedOnce && view != null) {
+                            val ck = CookieManager.getInstance().getCookie(MUSIC_ORIGIN)
+                            if (ck != null && AuthStore.hasApiSid(ck)) {
+                                autoCapturedOnce = true
+                                captureFrom(view, currentOnCaptured) {
+                                    autoCapturedOnce = false
+                                }
+                            }
+                        }
                     }
                 }
 
                 webView = this
-                loadUrl(if (mode == WebSessionMode.SIGN_IN) LOGIN_URL else "$MUSIC_ORIGIN/")
+                val startUrl = if (mode == WebSessionMode.SIGN_IN) LOGIN_URL else "$MUSIC_ORIGIN/"
+                currentOnUrlChange(startUrl)
+                loadUrl(startUrl)
             }
         },
     )
 }
 
-/**
- * Takes the session from [view], if it is holding one.
- *
- * @return whether there was one to take. False means the cookie jar has no
- *   signing secret in it yet — the page is mid-login, or is not a YouTube page
- *   at all — and the caller should leave the screen open rather than saving
- *   something that cannot sign a request. See [AuthStore.hasApiSid].
- */
 private fun captureFrom(
     view: WebView,
     onCaptured: (CapturedSession) -> Unit,
@@ -139,9 +129,6 @@ private fun captureFrom(
         onUnavailable()
         return
     }
-    // Flushed here rather than left to the WebView's own schedule: the screen
-    // is usually closing in the next frame, and a cookie jar written after
-    // that is a jar the next sign-in reads instead of this one.
     CookieManager.getInstance().flush()
 
     view.evaluateJavascript(YTCFG_PROBE) { raw ->
@@ -158,8 +145,6 @@ private fun captureFrom(
         onCaptured(
             CapturedSession(
                 cookie = cookies,
-                // A delegated identity is the most specific answer the live
-                // page can give. Otherwise normalise its DATASYNC_ID.
                 dataSyncId = pageId ?: normalizeDataSyncId(config.string("dataSyncId")),
                 pageId = pageId,
                 authUser = config.string("authUser"),
@@ -171,14 +156,6 @@ private fun captureFrom(
     }
 }
 
-/**
- * The identity of the page as the page itself has it.
- *
- * Returns an object rather than a string so the WebView serialises it — a
- * probe that stringified its own result would come back double-encoded. A page
- * without `ytcfg` (an error page, a redirect that hasn't landed) returns null,
- * which is a fine answer and not an error.
- */
 private const val YTCFG_PROBE = """
 (function () {
   try {
@@ -203,7 +180,6 @@ private const val YTCFG_PROBE = """
 
 private val json = Json { ignoreUnknownKeys = true }
 
-/** The probe's result, or null for anything that isn't the object it promises. */
 private fun String?.parseConfig(): JsonObject? =
     this?.let { runCatching { json.parseToJsonElement(it).jsonObject }.getOrNull() }
 

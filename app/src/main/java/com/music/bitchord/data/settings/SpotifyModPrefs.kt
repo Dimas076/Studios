@@ -72,6 +72,8 @@ object SpotifyModPrefs {
         SpotifyModState.floatingLyricsTheme.value = p.getString("floatingLyricsTheme", "GLASS_DARK") ?: "GLASS_DARK"
         SpotifyModState.floatingLyricsPosX.value = p.getInt("floatingLyricsPosX", 40)
         SpotifyModState.floatingLyricsPosY.value = p.getInt("floatingLyricsPosY", 220)
+        SpotifyModState.floatingLyricsDockRight.value = p.getBoolean("floatingLyricsDockRight", false)
+        SpotifyModState.mediaPlayerStyle.value = com.music.bitchord.ui.PlayerStyle.fromKey(p.getString("playerStyle", null))
 
         SpotifyModState.playerArtworkCornerDp.value = p.getFloat("playerArtworkCornerDp", 14f).coerceIn(0f, 32f)
         SpotifyModState.playerMeshIntensity.value = p.getFloat("playerMeshIntensity", 1.0f).coerceIn(0.4f, 1.4f)
@@ -146,6 +148,8 @@ object SpotifyModPrefs {
             .putString("floatingLyricsTheme", SpotifyModState.floatingLyricsTheme.value)
             .putInt("floatingLyricsPosX", SpotifyModState.floatingLyricsPosX.value)
             .putInt("floatingLyricsPosY", SpotifyModState.floatingLyricsPosY.value)
+            .putBoolean("floatingLyricsDockRight", SpotifyModState.floatingLyricsDockRight.value)
+            .putString("playerStyle", SpotifyModState.mediaPlayerStyle.value.key)
             .putFloat("playerArtworkCornerDp", SpotifyModState.playerArtworkCornerDp.value)
             .putFloat("playerMeshIntensity", SpotifyModState.playerMeshIntensity.value)
             .putFloat("playerScrubberHeightDp", SpotifyModState.playerScrubberHeightDp.value)

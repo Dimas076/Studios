@@ -1,983 +1,941 @@
 package com.music.bitchord.ui.onboarding
 
-import android.app.Activity
 import android.content.Context
-import android.content.ContextWrapper
-import android.graphics.Paint
-import android.graphics.Path as AndroidPath
-import android.graphics.PathMeasure
-import android.graphics.Typeface
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.os.Build
-import android.view.TextureView
 import androidx.activity.compose.BackHandler
-import androidx.annotation.OptIn
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.EaseInOut
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.asComposePath
-import androidx.compose.ui.graphics.asComposeRenderEffect
-import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalFontFamilyResolver
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.content.res.ResourcesCompat
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
-import androidx.media3.common.AudioAttributes
-import androidx.media3.common.C
-import androidx.media3.common.MediaItem
-import androidx.media3.common.Player
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.RawResourceDataSource
-import androidx.media3.exoplayer.ExoPlayer
-import com.music.bitchord.R
-import com.music.bitchord.ui.SpotifyModState
-import kotlinx.coroutines.Job
+import androidx.compose.ui.zIndex
+import com.music.bitchord.auth.ImportProviderCardRow
+import com.music.bitchord.auth.SpotifyLinkImportBody
+import com.music.bitchord.auth.StudiosImportProvider
+import com.music.bitchord.data.model.PlaylistPrivacy
+import com.music.bitchord.data.model.Song
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.PI
-import kotlin.math.pow
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
+import kotlin.random.Random
 
-private const val UI_ENTER_START_MS = 11_000L    // Exact 00:11 UI entrance trigger
-private const val CLOUD_MOON_PAUSE_MS = 13_000L
-private const val SLOWDOWN_WINDOW_MS = 1_600L
-private const val SLOWDOWN_START_MS = CLOUD_MOON_PAUSE_MS - SLOWDOWN_WINDOW_MS // 11_400ms
-private const val RESUME_RAMP_MS = 1_600L
-private const val MIN_RAMP_SPEED = 0.16f
-private const val BLUR_BRIDGE_START_MS = 20_408L // Exact 2.0s before video ends (22.408s)
-private const val LOOP_AUDIO_FADE_MS = 3_500L    // 3.5-second smooth fade-in ONLY on audio loop
+// ---------------------------------------------------------------------------
+// Design tokens
+// ---------------------------------------------------------------------------
 
-private const val HELLO_PHRASE = "Who Listening?"
-
-// Exact design tokens from studios_login_alt_buttons.html
-private val ColorLightPrimary = Color(0xFF134235)
-private val ColorLightPrimaryContainer = Color(0xFF2D5A4C)
-private val ColorLightOnPrimary = Color(0xFFFFFFFF)
-private val ColorLightSurfaceLowest95 = Color(0xF2FFFFFF)
-private val ColorLightOnSurface = Color(0xFF1A1C1B)
-private val ColorLightOnSurfaceVariant = Color(0xFF404945)
-private val ColorLightOutlineVariant = Color(0xFFC0C8C3)
-private val ColorLightInverseSurface90 = Color(0xE62E312F)
-private val ColorLightInverseSurface100 = Color(0xFF2E312F)
-private val ColorLightInverseOnSurface = Color(0xFFF0F1EE)
-private val ColorConnectedTint = Color(0xFFA1D1BF)
-
-private enum class OnboardingStage {
-    INTRO_PLAYING,
-    AWAITING_NAME,
-    SUBMITTING,
-    OUTRO_PLAYING,
-    FINISHED,
+private object SetupPalette {
+    val Page = Color(0xFF1C1C1C)
+    val Card = Color(0xFF2C2C2C)
+    val Field = Color(0xFF2C2C2C)
+    val Dot = Color(0xFF3A3A3E)
+    val OutlineWord = Color(0xFF343434)
+    val Title = Color.White
+    val Subtitle = Color(0xFFBDBDBD)
+    val Muted = Color(0xFF8C8C8C)
+    val ButtonPrimary = Color(0xFF5E5E5E)
+    val ButtonSecondary = Color(0xFF353535)
+    val Badge = Color(0xFFD9D9D9)
+    val CurtainFill = Color(0xFFD9D9D9)
+    val CurtainOutline = Color(0xFFB4B4B4)
 }
 
-private enum class HelloAnimMode {
-    KINETIC_SCATTER,
-    SVG_LIQUID,
-    KINETIC_WAVE,
-    KINETIC_FLIP,
-    SVG_GLIDE,
-    KINETIC_CONVERGE,
-    STROKE_REDRAW,
-}
+private val TitleTracking = (-0.04).em
+private val SubtitleTracking = (-0.035).em
 
-private data class HelloFontSpec(
-    val resId: Int,
-    val family: FontFamily,
-    val sizeSp: Float,
-    val weight: FontWeight,
+private val CurtainSpan = 1.45f
+private val CurtainTravel = 1f + CurtainSpan
+private val CurtainEasing = CubicBezierEasing(0.37f, 0f, 0.63f, 1f)
+private const val IdCardAspect = 1.89f
+private const val HelloMomentMillis = 2900L
+private const val DoneMomentMillis = 2200L
+
+private val WELCOME_WORDS = listOf(
+    "Welcome",
+    "Selamat Datang",
+    "Bienvenue",
+    "Willkommen",
+    "Bienvenido",
+    "Benvenuto",
+    "Bem-vindo",
+    "ようこそ",
+    "환영합니다",
+    "欢迎",
+    "Добро пожаловать",
+    "أهلاً وسهلاً",
+    "स्वागत है",
+    "Välkommen",
+    "Welkom",
+    "Hoş Geldiniz",
+    "Καλώς ήρθατε",
+    "Witamy",
+    "Chào mừng",
+    "ยินดีต้อนรับ",
 )
 
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
+private enum class SetupStep {
+    WELCOME,
+    IMPORT_ASK,
+    PROVIDERS,
+    SPOTIFY_LINK,
+    PROFILE,
+    HELLO_CARD,
+    DONE,
 }
 
-private fun easeInOutCubic(t: Float): Float =
-    if (t < 0.5f) 4f * t * t * t else 1f - (-2f * t + 2f).pow(3) / 2f
+private data class SetupCardInfo(
+    val username: String,
+    val cardNumber: String,
+    val joinedText: String,
+)
+
+private data class DotRippleWave(
+    val origin: Offset,
+    val startSec: Float,
+)
+
+private enum class GridShapeKind { SQUARE, TRIANGLE, CIRCLE, CROSS_X }
+
+private data class GridHollowShape(
+    val kind: GridShapeKind,
+    val baseNormX: Float,
+    val baseNormY: Float,
+    val driftSpeedX: Float,
+    val driftSpeedY: Float,
+    val phase: Float,
+    val radiusDp: Float,
+    val color: Color,
+)
 
 /**
- * First-install cinematic video onboarding powered by Media3 ExoPlayer + TextureView + Preferences DataStore,
- * with a 100% native Jetpack Compose recreation of the Studios Login UI & choreography:
- *
- * - Runs in true immersive fullscreen (status bar & navigation bar hidden during intro, restored on exit).
- * - At 00:11 (11_000ms), the bottom login controls rise smoothly from below while scaling up from 0.72x -> 1.0x,
- *   while the top "Studios" mark + 3-bar equalizer logo enters with a smooth Morph Fade.
- * - Video smoothly decelerates over 1.6s (11.4s -> 13.0s) to pause cleanly on the native cloud & moon frame.
- * - Authentic Apple "hello"-style multi-morph & kinetic letter "Who Listening?" heading with all 4 Google Fonts
- *   (Dancing Script, Pacifico, Caveat, Sacramento) and all 7 animation modes (scatter, liquid morph, wave,
- *   3D flip, glide morph, converge, and real native PathMeasure stroke-draw).
- * - Unified white pill input with integrated circular forest-green submit arrow + direct Google / YouTube Music
- *   login button ("Continue with Google") wired directly to BitChord's YtMusicLoginScreen.
- * - On submit (arrow tap or IME Go), the input pill smoothly shrinks & slides into the circular arrow button
- *   as the text glides into it, then all UI elements dissolve with a smooth Morph Fade before the video
- *   accelerates back to 1.0x and triggers the 4.5-second cross-screen progressive blur bridge into Home.
+ * Low-pass filtered gyroscope / tilt sensor reader for smooth parallax on the Setup dot grid.
  */
-@OptIn(UnstableApi::class)
+@Composable
+private fun rememberGyroParallax(): Pair<FloatState, FloatState> {
+    val context = LocalContext.current
+    val gyroX = remember { mutableFloatStateOf(0f) }
+    val gyroY = remember { mutableFloatStateOf(0f) }
+
+    DisposableEffect(context) {
+        val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        val gyro = sm?.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
+        val accel = sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        val sensor = gyro ?: accel
+
+        var targetX = 0f
+        var targetY = 0f
+        var lastNs = 0L
+
+        val listener = object : SensorEventListener {
+            override fun onSensorChanged(event: SensorEvent) {
+                if (event.sensor.type == Sensor.TYPE_GYROSCOPE) {
+                    val now = event.timestamp
+                    if (lastNs != 0L) {
+                        val dt = ((now - lastNs) / 1_000_000_000f).coerceIn(0f, 0.05f)
+                        // Integrate angular velocity with gentle spring decay back toward center
+                        targetX = ((targetX + event.values[1] * dt * 64f) * 0.975f).coerceIn(-76f, 76f)
+                        targetY = ((targetY + event.values[0] * dt * 64f) * 0.975f).coerceIn(-76f, 76f)
+                        gyroX.floatValue = gyroX.floatValue * 0.66f + targetX * 0.34f
+                        gyroY.floatValue = gyroY.floatValue * 0.66f + targetY * 0.34f
+                    }
+                    lastNs = now
+                } else if (event.sensor.type == Sensor.TYPE_ACCELEROMETER) {
+                    targetX = (-event.values[0] * 8.8f).coerceIn(-72f, 72f)
+                    targetY = ((event.values[1] - 4.5f) * 8.0f).coerceIn(-72f, 72f)
+                    gyroX.floatValue = gyroX.floatValue * 0.72f + targetX * 0.28f
+                    gyroY.floatValue = gyroY.floatValue * 0.72f + targetY * 0.28f
+                }
+            }
+
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+        }
+
+        if (sm != null && sensor != null) {
+            sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
+        }
+        onDispose {
+            sm?.unregisterListener(listener)
+        }
+    }
+    return gyroX to gyroY
+}
+
 @Composable
 fun OnboardingScreen(
     signedIn: Boolean,
     initialName: String,
-    accountName: String = "",
+    accountName: String,
     onNameChosen: (String) -> Unit,
     onSignIn: () -> Unit,
-    onFinish: () -> Unit,
     isTestMode: Boolean = false,
+    onImportPlaylist: (title: String, privacy: PlaylistPrivacy, songs: List<Song>) -> Unit = { _, _, _ -> },
+    onFinish: () -> Unit,
 ) {
-    BackHandler(enabled = true) {
-        if (isTestMode) onFinish()
-    }
-
-    val context = LocalContext.current
-    val view = LocalView.current
-    val density = LocalDensity.current
     val scope = rememberCoroutineScope()
-    val focusManager = LocalFocusManager.current
-    val keyboardController = LocalSoftwareKeyboardController.current
+    var step by remember { mutableStateOf(SetupStep.WELCOME) }
+    var username by remember { mutableStateOf(initialName.ifBlank { accountName }) }
+    var importedPlaylistCount by remember { mutableIntStateOf(0) }
 
-    // Immersive fullscreen: hide status bar & nav bar while video plays; restore cleanly on exit
-    DisposableEffect(view) {
-        val window = context.findActivity()?.window
-        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
-        controller?.apply {
-            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            hide(WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.navigationBars())
-        }
-        onDispose {
-            controller?.show(WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.navigationBars())
+    val wipeProgress = remember { Animatable(0f) }
+    var wiping by remember { mutableStateOf(false) }
+
+    val cardNumber = remember {
+        val code = (1000..9999).random()
+        "STD-$code"
+    }
+    val joinedText = remember {
+        val fmt = SimpleDateFormat("MMM yyyy", Locale.US)
+        "Joined ${fmt.format(Date())}"
+    }
+
+    LaunchedEffect(accountName) {
+        if (username.isBlank() && accountName.isNotBlank()) {
+            username = accountName
         }
     }
 
-    // Native Instrument Sans font family (exact match to HTML)
-    val instrumentSans = remember {
-        FontFamily(
-            Font(R.font.font_instrument_sans_regular, FontWeight.Normal),
-            Font(R.font.font_instrument_sans_medium, FontWeight.Medium),
-            Font(R.font.font_instrument_sans_semibold, FontWeight.SemiBold),
-        )
-    }
-
-    // 4 cursive/script fonts for the Apple "hello"-style "Who Listening?" heading
-    val helloFonts = remember {
-        listOf(
-            HelloFontSpec(
-                resId = R.font.font_dancing_script_bold,
-                family = FontFamily(Font(R.font.font_dancing_script_bold, FontWeight.Bold)),
-                sizeSp = 50f,
-                weight = FontWeight.Bold,
-            ),
-            HelloFontSpec(
-                resId = R.font.font_pacifico_regular,
-                family = FontFamily(Font(R.font.font_pacifico_regular, FontWeight.Normal)),
-                sizeSp = 42f,
-                weight = FontWeight.Normal,
-            ),
-            HelloFontSpec(
-                resId = R.font.font_caveat_bold,
-                family = FontFamily(Font(R.font.font_caveat_bold, FontWeight.Bold)),
-                sizeSp = 56f,
-                weight = FontWeight.Bold,
-            ),
-            HelloFontSpec(
-                resId = R.font.font_sacramento_regular,
-                family = FontFamily(Font(R.font.font_sacramento_regular, FontWeight.Normal)),
-                sizeSp = 54f,
-                weight = FontWeight.Normal,
-            ),
-        )
-    }
-
-    val helloTypefaces = remember(context) {
-        helloFonts.map { spec ->
-            runCatching { ResourcesCompat.getFont(context, spec.resId) }.getOrNull() ?: Typeface.SERIF
-        }
-    }
-
-    var stage by remember { mutableStateOf(OnboardingStage.INTRO_PLAYING) }
-    var nameInput by remember { mutableStateOf(initialName) }
-    var inputFocused by remember { mutableStateOf(false) }
-    var statusMessage by remember { mutableStateOf("") }
-    var audioPart2Started by remember { mutableStateOf(false) }
-    var blurBridgeFired by remember { mutableStateOf(false) }
-    var loopFadeJob by remember { mutableStateOf<Job?>(null) }
-
-    // Detect when Google / YouTube Music sign-in completes while on the onboarding screen
-    var prevSignedIn by remember { mutableStateOf(signedIn) }
-    LaunchedEffect(signedIn, accountName) {
-        if (signedIn && !prevSignedIn) {
-            if (nameInput.isBlank() && accountName.isNotBlank()) {
-                nameInput = accountName
-            }
-            statusMessage = if (accountName.isNotBlank()) {
-                "Connected to YouTube Music · $accountName"
-            } else {
-                "Connected to YouTube Music."
-            }
-        }
-        prevSignedIn = signedIn
-    }
-
-    // Core choreography animatables
-    var uiRevealTriggered by remember { mutableStateOf(false) }
-    val scrimAlpha = remember { Animatable(0f) }
-    val brandMorphIn = remember { Animatable(0f) }   // Top "Studios" + logo Morph Fade In
-    val bottomRiseIn = remember { Animatable(0f) }   // Bottom UI rise from below + scale up
-    val pillCollapse = remember { Animatable(0f) }   // 0 -> 1: pill shrinks right into arrow button
-    val arrowPulse = remember { Animatable(1f) }     // Tactile absorb pulse when pill enters arrow
-    val uiMorphExit = remember { Animatable(0f) }    // 0 -> 1: all elements smooth morph fade out
-
-    LaunchedEffect(uiRevealTriggered) {
-        if (uiRevealTriggered) {
-            launch {
-                scrimAlpha.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(durationMillis = 850, easing = FastOutSlowInEasing),
-                )
-            }
-            launch {
-                // Top "Studios" + 3-bar equalizer logo: smooth Morph Fade In
-                brandMorphIn.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(durationMillis = 980, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
-                )
-            }
-            launch {
-                // Bottom login UI: rises from bottom while scaling smoothly from small -> full native size
-                bottomRiseIn.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(durationMillis = 1050, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
-                )
-            }
-        }
-    }
-
-    val audioAttrs = remember {
-        AudioAttributes.Builder()
-            .setUsage(C.USAGE_MEDIA)
-            .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
-            .build()
-    }
-
-    // Video-only ExoPlayer rendered to TextureView so parent RenderEffect blur & alpha fade work seamlessly
-    val videoPlayer = remember(context) {
-        ExoPlayer.Builder(context).build().apply {
-            volume = 0f
-            videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING
-            repeatMode = Player.REPEAT_MODE_OFF
-            val uri = RawResourceDataSource.buildRawResourceUri(R.raw.onboarding_video)
-            setMediaItem(MediaItem.fromUri(uri))
-            prepare()
-            playWhenReady = true
-        }
-    }
-
-    // Audio Part 1 (00:00 -> 00:13)
-    val audioPart1Player = remember(context) {
-        ExoPlayer.Builder(context).build().apply {
-            setAudioAttributes(audioAttrs, false)
-            repeatMode = Player.REPEAT_MODE_OFF
-            val uri = RawResourceDataSource.buildRawResourceUri(R.raw.onboarding_audio_part1)
-            setMediaItem(MediaItem.fromUri(uri))
-            prepare()
-            playWhenReady = true
-        }
-    }
-
-    // Audio Part 2 (00:13 -> end), manual loop via STATE_ENDED so ONLY loops get the 3.5-second fade-in
-    val audioPart2Player = remember(context) {
-        ExoPlayer.Builder(context).build().apply {
-            setAudioAttributes(audioAttrs, false)
-            repeatMode = Player.REPEAT_MODE_OFF
-            val uri = RawResourceDataSource.buildRawResourceUri(R.raw.onboarding_audio_part2)
-            setMediaItem(MediaItem.fromUri(uri))
-            prepare()
-            playWhenReady = false
-        }
-    }
-
-    fun startPart2FirstPassIfNeeded() {
-        if (!audioPart2Started) {
-            audioPart2Started = true
-            runCatching {
-                audioPart1Player.pause()
-                audioPart2Player.seekTo(0L)
-                audioPart2Player.volume = 1f
-                audioPart2Player.playWhenReady = true
-            }
-        }
-    }
-
-    // Listeners for video end, Part 1 -> Part 2 handoff, and Part 2 loop-only 3.5-second fade-in
-    DisposableEffect(videoPlayer, audioPart1Player, audioPart2Player) {
-        val part1Listener = object : Player.Listener {
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_ENDED) {
-                    startPart2FirstPassIfNeeded()
-                }
-            }
-        }
-        val part2Listener = object : Player.Listener {
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_ENDED && stage != OnboardingStage.FINISHED) {
-                    loopFadeJob?.cancel()
-                    runCatching {
-                        audioPart2Player.seekTo(0L)
-                        audioPart2Player.volume = 0f
-                        audioPart2Player.playWhenReady = true
-                    }
-                    // Smooth 3.5-second volume fade-in ONLY on audio loop
-                    loopFadeJob = scope.launch {
-                        val steps = 56
-                        val stepDelay = LOOP_AUDIO_FADE_MS / steps
-                        for (i in 1..steps) {
-                            if (!isActive || stage == OnboardingStage.FINISHED) break
-                            val t = i.toFloat() / steps.toFloat()
-                            val smooth = t * t * (3f - 2f * t)
-                            runCatching { audioPart2Player.volume = smooth }
-                            delay(stepDelay)
-                        }
-                        if (stage != OnboardingStage.FINISHED) {
-                            runCatching { audioPart2Player.volume = 1f }
-                        }
-                    }
-                }
-            }
-        }
-        val videoListener = object : Player.Listener {
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_ENDED && stage == OnboardingStage.OUTRO_PLAYING) {
-                    if (!blurBridgeFired) {
-                        blurBridgeFired = true
-                        SpotifyModState.onboardingBlurBridgeTrigger.value = System.nanoTime()
-                    }
-                    stage = OnboardingStage.FINISHED
-                }
-            }
-        }
-        audioPart1Player.addListener(part1Listener)
-        audioPart2Player.addListener(part2Listener)
-        videoPlayer.addListener(videoListener)
-        onDispose {
-            loopFadeJob?.cancel()
-            audioPart1Player.removeListener(part1Listener)
-            audioPart2Player.removeListener(part2Listener)
-            videoPlayer.removeListener(videoListener)
-            runCatching { videoPlayer.clearVideoTextureView(null) }
-            runCatching { videoPlayer.release() }
-            runCatching { audioPart1Player.release() }
-            runCatching { audioPart2Player.release() }
-        }
-    }
-
-    // Monitor video timeline:
-    // - 00:11 (11_000ms): Trigger UI entrance (bottom rise + scale up, top Studios morph fade)
-    // - 11.4s -> 13.0s: 1.6-second smooth deceleration (1.0x -> 0.16x) into exact pause on cloud & moon frame
-    // - OUTRO_PLAYING: 1.6-second smooth acceleration (0.16x -> 1.0x), trigger 4.5s cross-screen blur bridge at last 2.0s
-    LaunchedEffect(stage) {
-        when (stage) {
-            OnboardingStage.INTRO_PLAYING -> {
-                while (isActive && stage == OnboardingStage.INTRO_PLAYING) {
-                    val pos = videoPlayer.currentPosition
-                    if (pos >= UI_ENTER_START_MS && !uiRevealTriggered) {
-                        uiRevealTriggered = true
-                    }
-                    if (pos >= SLOWDOWN_START_MS && pos < CLOUD_MOON_PAUSE_MS) {
-                        val frac = ((pos - SLOWDOWN_START_MS).toFloat() / SLOWDOWN_WINDOW_MS.toFloat())
-                            .coerceIn(0f, 1f)
-                        val eased = 1f - (1f - frac) * (1f - frac)
-                        val targetSpeed = (1f - (1f - MIN_RAMP_SPEED) * eased).coerceIn(MIN_RAMP_SPEED, 1f)
-                        runCatching { videoPlayer.setPlaybackSpeed(targetSpeed) }
-                    }
-                    if (pos >= CLOUD_MOON_PAUSE_MS) {
-                        if (!uiRevealTriggered) uiRevealTriggered = true
-                        runCatching {
-                            videoPlayer.pause()
-                            videoPlayer.seekTo(CLOUD_MOON_PAUSE_MS)
-                            videoPlayer.setPlaybackSpeed(1f)
-                        }
-                        startPart2FirstPassIfNeeded()
-                        stage = OnboardingStage.AWAITING_NAME
-                        break
-                    }
-                    delay(24L)
-                }
-            }
-
-            OnboardingStage.OUTRO_PLAYING -> {
-                val rampStartWall = System.currentTimeMillis()
-                runCatching {
-                    videoPlayer.setPlaybackSpeed(MIN_RAMP_SPEED)
-                    videoPlayer.playWhenReady = true
-                }
-                while (isActive && stage == OnboardingStage.OUTRO_PLAYING) {
-                    val elapsedRamp = System.currentTimeMillis() - rampStartWall
-                    if (elapsedRamp <= RESUME_RAMP_MS) {
-                        val frac = (elapsedRamp.toFloat() / RESUME_RAMP_MS.toFloat()).coerceIn(0f, 1f)
-                        val eased = frac * frac * (3f - 2f * frac)
-                        val targetSpeed = (MIN_RAMP_SPEED + (1f - MIN_RAMP_SPEED) * eased)
-                            .coerceIn(MIN_RAMP_SPEED, 1f)
-                        runCatching { videoPlayer.setPlaybackSpeed(targetSpeed) }
-                    } else {
-                        runCatching { videoPlayer.setPlaybackSpeed(1f) }
-                    }
-
-                    val pos = videoPlayer.currentPosition
-                    val dur = videoPlayer.duration
-                    val triggerAt = if (dur > 3_000L) dur - 2_000L else BLUR_BRIDGE_START_MS
-                    if (!blurBridgeFired && pos >= triggerAt) {
-                        blurBridgeFired = true
-                        SpotifyModState.onboardingBlurBridgeTrigger.value = System.nanoTime()
-                    }
-                    if (dur > 0L && pos >= dur - 60L) {
-                        stage = OnboardingStage.FINISHED
-                        break
-                    }
-                    delay(24L)
-                }
-            }
-
-            OnboardingStage.FINISHED -> {
-                loopFadeJob?.cancel()
-                val startVol = runCatching { audioPart2Player.volume }.getOrDefault(1f)
-                for (i in 1..16) {
-                    val v = startVol * (1f - i / 16f)
-                    runCatching { audioPart2Player.volume = v.coerceAtLeast(0f) }
-                    delay(28L)
-                }
-                runCatching {
-                    audioPart1Player.pause()
-                    audioPart2Player.pause()
-                }
-                onFinish()
-            }
-
-            else -> Unit
-        }
-    }
-
-    // Submit choreography:
-    // 1. Pill smoothly shrinks & slides right into the circular arrow button while text glides inside it (520ms)
-    // 2. Subtle absorption pulse on the arrow button
-    // 3. Smooth Morph Fade-Out of all UI elements (620ms), overlapping the smooth video resume!
-    fun handleSubmitName() {
-        if (stage != OnboardingStage.AWAITING_NAME) return
-        val trimmed = nameInput.trim()
-        val finalName = trimmed.ifBlank {
-            accountName.ifBlank { initialName.ifBlank { "Listener" } }
-        }
-        keyboardController?.hide()
-        focusManager.clearFocus()
-        statusMessage = "Welcome to Studios, $finalName."
-        onNameChosen(finalName)
-        stage = OnboardingStage.SUBMITTING
-
+    fun triggerWelcomeWipe() {
+        if (wiping) return
+        wiping = true
         scope.launch {
-            if (!isTestMode) {
-                runCatching { OnboardingPreferences.saveUserName(context, finalName) }
-            }
-            // Step 1: Pill shrinks smoothly toward & into the circular arrow button
-            pillCollapse.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(
-                    durationMillis = 520,
-                    easing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f),
-                ),
+            wipeProgress.snapTo(0f)
+            wipeProgress.animateTo(
+                targetValue = 1.05f,
+                animationSpec = tween(durationMillis = 480, easing = CurtainEasing),
             )
-            // Step 2: Gentle tactile absorption pulse on the arrow button
-            arrowPulse.animateTo(1.13f, animationSpec = tween(110, easing = FastOutSlowInEasing))
-            arrowPulse.animateTo(1.0f, animationSpec = spring(dampingRatio = 0.65f, stiffness = 420f))
-            delay(80L)
-
-            // Step 3: Smooth Morph Fade-Out of ALL UI elements + seamlessly kick off video acceleration
-            val exitJob = launch {
-                uiMorphExit.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(
-                        durationMillis = 640,
-                        easing = CubicBezierEasing(0.32f, 0f, 0.22f, 1f),
-                    ),
-                )
-            }
-            // Start smooth video acceleration overlapping the final 45% of the morph-out so it feels one fluid motion
-            delay(340L)
-            stage = OnboardingStage.OUTRO_PLAYING
-            exitJob.join()
+            step = SetupStep.IMPORT_ASK
+            wipeProgress.animateTo(
+                targetValue = CurtainTravel,
+                animationSpec = tween(durationMillis = 520, easing = CurtainEasing),
+            )
+            wipeProgress.snapTo(0f)
+            wiping = false
         }
     }
 
-    val exitProgress = uiMorphExit.value
-    val exitAlpha = (1f - exitProgress).coerceIn(0f, 1f)
-    val exitScale = 1f - 0.055f * exitProgress
-    val exitBlurPx = exitProgress * 14f
-    val blurEffectCache = remember { HashMap<Int, androidx.compose.ui.graphics.RenderEffect>(24) }
-    fun cachedBlur(radiusPx: Float): androidx.compose.ui.graphics.RenderEffect? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
-        val q = radiusPx.toInt()
-        if (q < 1) return null
-        return blurEffectCache.getOrPut(q) {
-            android.graphics.RenderEffect
-                .createBlurEffect(q.toFloat(), q.toFloat(), android.graphics.Shader.TileMode.CLAMP)
-                .asComposeRenderEffect()
+    BackHandler(enabled = step != SetupStep.HELLO_CARD && step != SetupStep.DONE) {
+        when (step) {
+            SetupStep.WELCOME -> if (isTestMode) onFinish()
+            SetupStep.IMPORT_ASK -> step = SetupStep.WELCOME
+            SetupStep.PROVIDERS -> step = SetupStep.IMPORT_ASK
+            SetupStep.SPOTIFY_LINK -> step = SetupStep.PROVIDERS
+            SetupStep.PROFILE -> step = SetupStep.IMPORT_ASK
+            SetupStep.HELLO_CARD, SetupStep.DONE -> Unit
         }
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black),
+            .zIndex(500f)
+            .background(SetupPalette.Page),
     ) {
-        // Layer 1: Native full-bleed TextureView video (pauses directly on the 00:13 cloud & moon frame)
-        AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { ctx ->
-                TextureView(ctx).apply {
-                    isOpaque = true
-                    videoPlayer.setVideoTextureView(this)
+        AnimatedContent(
+            targetState = step,
+            transitionSpec = {
+                if (initialState == SetupStep.WELCOME && targetState == SetupStep.IMPORT_ASK) {
+                    fadeIn(tween(1)) togetherWith fadeOut(tween(1))
+                } else if (targetState == SetupStep.HELLO_CARD || targetState == SetupStep.DONE) {
+                    fadeIn(tween(340, easing = FastOutSlowInEasing)) togetherWith
+                        fadeOut(tween(240, easing = FastOutSlowInEasing))
+                } else {
+                    val forward = targetState.ordinal > initialState.ordinal
+                    val enter = slideInHorizontally(tween(340, easing = FastOutSlowInEasing)) {
+                        if (forward) it / 3 else -it / 3
+                    } + fadeIn(tween(260))
+                    val exit = slideOutHorizontally(tween(280, easing = FastOutSlowInEasing)) {
+                        if (forward) -it / 4 else it / 4
+                    } + fadeOut(tween(200))
+                    enter togetherWith exit
                 }
             },
-            update = { tv ->
-                videoPlayer.setVideoTextureView(tv)
+            label = "setupStep",
+        ) { currentStep ->
+            when (currentStep) {
+                SetupStep.WELCOME -> {
+                    WelcomeStepContent(
+                        isHiding = wiping,
+                        onNext = { triggerWelcomeWipe() },
+                    )
+                }
+
+                SetupStep.IMPORT_ASK -> {
+                    ImportAskPage(
+                        onImportClick = { step = SetupStep.PROVIDERS },
+                        onSkipClick = { step = SetupStep.PROFILE },
+                    )
+                }
+
+                SetupStep.PROVIDERS -> {
+                    ProvidersSetupPage(
+                        signedIn = signedIn,
+                        importedCount = importedPlaylistCount,
+                        onBack = { step = SetupStep.IMPORT_ASK },
+                        onYouTubeClick = onSignIn,
+                        onSpotifyClick = { step = SetupStep.SPOTIFY_LINK },
+                        onContinue = { step = SetupStep.PROFILE },
+                    )
+                }
+
+                SetupStep.SPOTIFY_LINK -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(SetupPalette.Page)
+                            .statusBarsPadding()
+                            .navigationBarsPadding()
+                            .imePadding()
+                            .padding(horizontal = 24.dp, vertical = 20.dp),
+                    ) {
+                        SpotifyLinkImportBody(
+                            signedIn = signedIn,
+                            onBack = { step = SetupStep.PROVIDERS },
+                            onImported = { title, privacy, songs ->
+                                importedPlaylistCount++
+                                onImportPlaylist(title, privacy, songs)
+                            },
+                            onDone = { step = SetupStep.PROVIDERS },
+                        )
+                    }
+                }
+
+                SetupStep.PROFILE -> {
+                    ProfileSetupPage(
+                        username = username,
+                        cardNumber = cardNumber,
+                        joinedText = joinedText,
+                        onUsernameChange = { username = it },
+                        onBack = { step = SetupStep.IMPORT_ASK },
+                        onContinue = {
+                            val clean = username.trim()
+                            if (clean.isNotEmpty()) onNameChosen(clean)
+                            step = SetupStep.HELLO_CARD
+                        },
+                    )
+                }
+
+                SetupStep.HELLO_CARD -> {
+                    HelloCardStep(
+                        card = SetupCardInfo(
+                            username = username.trim().ifEmpty { "Listener" },
+                            cardNumber = cardNumber,
+                            joinedText = joinedText,
+                        ),
+                        onFinished = { step = SetupStep.DONE },
+                    )
+                }
+
+                SetupStep.DONE -> {
+                    DoneStep(
+                        card = SetupCardInfo(
+                            username = username.trim().ifEmpty { "Listener" },
+                            cardNumber = cardNumber,
+                            joinedText = joinedText,
+                        ),
+                        onFinished = onFinish,
+                    )
+                }
+            }
+        }
+
+        if (wiping || wipeProgress.value > 0f) {
+            WipeCurtain(
+                progress = { wipeProgress.value },
+                modifier = Modifier.zIndex(50f),
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Step 1: Welcome
+// - Gyroscope-coupled dot grid + touch glow + finger-follow + 3D ripple wave
+// - Crisp non-fading hollow geometric elements (Square, Triangle, Circle, X) lit on the dot grid
+// - Rich 8-font kinetic "STUDIOS" wordmark with multi-variation graffiti transition effects
+// - Centered full-white rounded pill "Continue" button
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun WelcomeStepContent(
+    isHiding: Boolean,
+    onNext: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val seconds = remember { mutableFloatStateOf(0f) }
+    val (gyroX, gyroY) = rememberGyroParallax()
+
+    var touchPoint by remember { mutableStateOf(Offset.Unspecified) }
+    val touchGlow = remember { Animatable(0f) }
+    val gridShiftX = remember { Animatable(0f) }
+    val gridShiftY = remember { Animatable(0f) }
+    val waves = remember { mutableStateListOf<DotRippleWave>() }
+
+    // 4 simple hollow geometric shapes (Square, Triangle, Circle, X) with refined muted colors
+    val gridShapes = remember {
+        listOf(
+            GridHollowShape(GridShapeKind.CIRCLE, 0.62f, 0.22f, 0.018f, 0.011f, 0.0f, 72f, Color(0xFF4B9EFF)),
+            GridHollowShape(GridShapeKind.TRIANGLE, 0.30f, 0.46f, -0.015f, 0.013f, 1.8f, 68f, Color(0xFFFF6B57)),
+            GridHollowShape(GridShapeKind.SQUARE, 0.64f, 0.68f, 0.014f, -0.012f, 3.3f, 64f, Color(0xFFFFA84C)),
+            GridHollowShape(GridShapeKind.CROSS_X, 0.28f, 0.78f, 0.016f, 0.010f, 4.9f, 56f, Color(0xFF3FD8C9)),
+        )
+    }
+
+    LaunchedEffect(Unit) {
+        var last = -1L
+        var t = 0f
+        while (true) {
+            withFrameNanos { now ->
+                if (last >= 0L) {
+                    t += ((now - last) / 1_000_000_000f).coerceAtMost(0.05f)
+                }
+                last = now
+                seconds.floatValue = t
+                if (waves.isNotEmpty()) {
+                    waves.removeAll { t - it.startSec > 2.2f }
+                }
+            }
+        }
+    }
+
+    val enter = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        enter.animateTo(1f, tween(650, easing = FastOutSlowInEasing))
+    }
+    val leave by animateFloatAsState(
+        targetValue = if (isHiding) 1f else 0f,
+        animationSpec = tween(360, easing = FastOutSlowInEasing),
+        label = "welcomeLeave",
+    )
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(SetupPalette.Page)
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val startPos = down.position
+                    touchPoint = down.position
+                    val nowSec = seconds.floatValue
+                    if (waves.size > 5) waves.removeAt(0)
+                    waves.add(DotRippleWave(down.position, nowSec))
+                    scope.launch {
+                        touchGlow.animateTo(1f, tween(140, easing = FastOutSlowInEasing))
+                    }
+                    var lastWaveAt = nowSec
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id }
+                        if (change == null || !change.pressed) {
+                            scope.launch {
+                                touchGlow.animateTo(0f, tween(620, easing = FastOutSlowInEasing))
+                            }
+                            scope.launch {
+                                gridShiftX.animateTo(0f, spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessLow))
+                            }
+                            scope.launch {
+                                gridShiftY.animateTo(0f, spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessLow))
+                            }
+                            break
+                        }
+                        val pos = change.position
+                        touchPoint = pos
+                        val dx = ((pos.x - startPos.x) * 0.14f).coerceIn(-28f, 28f)
+                        val dy = ((pos.y - startPos.y) * 0.14f).coerceIn(-28f, 28f)
+                        scope.launch { gridShiftX.snapTo(dx) }
+                        scope.launch { gridShiftY.snapTo(dy) }
+                        val curSec = seconds.floatValue
+                        if (curSec - lastWaveAt > 0.24f) {
+                            lastWaveAt = curSec
+                            if (waves.size > 5) waves.removeAt(0)
+                            waves.add(DotRippleWave(pos, curSec))
+                        }
+                    }
+                }
             },
+    ) {
+        val w = maxWidth.value
+        val h = maxHeight.value
+        val u = if (w / h < 0.9f) {
+            min(w / 393f, h / 820f).coerceIn(0.8f, 1.85f)
+        } else {
+            min(w / 900f, h / 520f).coerceIn(0.7f, 1.8f)
+        }
+        val titleStart = max(24f, 34f * u).dp
+        val titleTop = max(62f, 76f * u).dp
+        val wordsSize = (120f * u).dp
+        val wordsTop = (h * 0.25f).dp
+        val dotsSpacing = (15.5f * u).dp
+        val fadeHeight = (h * 0.34f).dp
+
+        InteractiveWelcomeDots(
+            spacing = dotsSpacing,
+            seconds = seconds,
+            touchPoint = { touchPoint },
+            touchGlow = { touchGlow.value },
+            shiftX = { gridShiftX.value + gyroX.floatValue },
+            shiftY = { gridShiftY.value + gyroY.floatValue },
+            waves = waves,
+            shapes = gridShapes,
         )
 
-        // Layer 2: Entire Studios Login UI overlay (only mounted while visible & not fully morphed out)
-        if (uiRevealTriggered && exitAlpha > 0.004f) {
+        WelcomeWords(
+            seconds = seconds,
+            fontSize = wordsSize,
+            firstRowTop = wordsTop,
+        )
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .height(fadeHeight)
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        0.52f to SetupPalette.Page.copy(alpha = 0.88f),
+                        1f to SetupPalette.Page,
+                    ),
+                ),
+        )
+
+        Column(
+            modifier = Modifier
+                .statusBarsPadding()
+                .padding(start = titleStart, top = titleTop, end = 24.dp)
+                .graphicsLayer {
+                    alpha = enter.value * (1f - leave)
+                    translationY = (1f - enter.value) * 18.dp.toPx()
+                },
+        ) {
+            Text(
+                text = "Welcome to",
+                color = Color(0xFFA7A7A7),
+                fontSize = (24f * u).sp,
+                lineHeight = (28f * u).sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = TitleTracking,
+            )
+            Spacer(Modifier.height(6.dp))
+            StudiosKineticMultiFontTitle(scale = u)
+        }
+
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 52.dp)
+                .graphicsLayer {
+                    alpha = enter.value * (1f - leave)
+                    translationY = (1f - enter.value) * 16.dp.toPx()
+                },
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = "Let's listen",
+                color = Color(0xFFD4D4D8),
+                fontSize = (18f * u).sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = TitleTracking,
+            )
+            Spacer(Modifier.height(16.dp))
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        alpha = exitAlpha
-                        scaleX = exitScale
-                        scaleY = exitScale
-                        renderEffect = cachedBlur(exitBlurPx)
-                    },
+                    .widthIn(min = 212.dp)
+                    .height(54.dp)
+                    .clip(CircleShape)
+                    .background(Color.White)
+                    .clickable(onClick = onNext)
+                    .padding(horizontal = 36.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                // Lighter, ultra-smooth multi-stop top & bottom vignettes
-                val sAlpha = scrimAlpha.value
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .height(96.dp)
-                        .graphicsLayer { alpha = sAlpha }
-                        .background(
-                            Brush.verticalGradient(
-                                0.0f to Color.Black.copy(alpha = 0.42f),
-                                0.28f to Color.Black.copy(alpha = 0.26f),
-                                0.58f to Color.Black.copy(alpha = 0.11f),
-                                0.82f to Color.Black.copy(alpha = 0.03f),
-                                1.0f to Color.Transparent,
-                            ),
-                        ),
+                Text(
+                    text = "Continue",
+                    color = Color(0xFF101012),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.015).em,
                 )
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .fillMaxHeight(0.46f)
-                        .graphicsLayer { alpha = sAlpha }
-                        .background(
-                            Brush.verticalGradient(
-                                0.0f to Color.Transparent,
-                                0.25f to Color.Black.copy(alpha = 0.05f),
-                                0.52f to Color.Black.copy(alpha = 0.16f),
-                                0.78f to Color.Black.copy(alpha = 0.30f),
-                                1.0f to Color.Black.copy(alpha = 0.44f),
-                            ),
-                        ),
-                )
+            }
+        }
+    }
+}
 
-                // Top-center brand mark: 3-bar equalizer logo + "Studios" with Morph Fade In (nudged slightly lower)
-                val brandT = brandMorphIn.value
-                val brandBlurPx = (1f - brandT) * 10f
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .statusBarsPadding()
-                        .padding(top = 56.dp)
-                        .graphicsLayer {
-                            alpha = brandT
-                            val sc = 0.88f + 0.12f * brandT
-                            scaleX = sc
-                            scaleY = sc
-                            translationY = with(density) { (-8.dp).toPx() } * (1f - brandT)
-                            renderEffect = cachedBlur(brandBlurPx)
-                        },
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    StudiosEqualizerLogo(
-                        modifier = Modifier.size(16.dp),
-                        color = ColorLightOnPrimary,
-                    )
-                    Text(
-                        text = "Studios",
-                        style = TextStyle(
-                            fontFamily = instrumentSans,
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp,
-                            letterSpacing = 0.4.sp,
-                            color = ColorLightOnPrimary,
-                        ),
-                    )
-                }
+private enum class LetterRenderMode {
+    SOLID,
+    HOLLOW_TO_FILL,
+    DOUBLE_OUTLINE,
+    STENCIL_GHOST,
+}
 
-                // Bottom-anchored Login Controls: rises smoothly from bottom while scaling up from 0.72x -> 1.0x
-                val riseT = bottomRiseIn.value
-                val riseOffsetY = with(density) { 170.dp.toPx() } * (1f - riseT)
-                val riseScale = 0.72f + 0.28f * riseT
-                val riseAlpha = (riseT * 1.35f).coerceIn(0f, 1f)
+private data class LetterStyleSpec(
+    val family: FontFamily,
+    val weight: FontWeight,
+    val style: FontStyle,
+    val renderMode: LetterRenderMode,
+    val skewX: Float = 0f,
+)
 
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .imePadding()
-                        .padding(horizontal = 24.dp)
-                        .padding(bottom = 52.dp)
-                        .graphicsLayer {
-                            translationY = riseOffsetY
-                            scaleX = riseScale
-                            scaleY = riseScale
-                            alpha = riseAlpha
-                            transformOrigin = TransformOrigin(0.5f, 0.85f)
-                        },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    // Apple "hello"-style multi-morph & kinetic letter "Who Listening?" heading
-                    HelloKineticHeading(
-                        fonts = helloFonts,
-                        typefaces = helloTypefaces,
-                        isActiveCycle = stage == OnboardingStage.AWAITING_NAME || stage == OnboardingStage.INTRO_PLAYING,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(106.dp),
-                    )
+/**
+ * Rich 8-font kinetic "STUDIOS" wordmark with distinct per-letter font transitions
+ * AND multi-variation graffiti effects (spray scatter, diagonal slash, paint drips,
+ * stencil echo, chalk starburst) triggered on every font shift.
+ */
+@Composable
+private fun StudiosKineticMultiFontTitle(scale: Float) {
+    val letters = remember { listOf("S", "T", "U", "D", "I", "O", "S") }
+    var cycleTick by remember { mutableIntStateOf(0) }
+    val graffitiBurst = remember { Animatable(0f) }
 
-                    Spacer(modifier = Modifier.height(14.dp))
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1550L)
+            cycleTick++
+            graffitiBurst.snapTo(1f)
+            graffitiBurst.animateTo(0f, tween(560, easing = FastOutSlowInEasing))
+        }
+    }
 
-                    // Unified Pill Input with integrated circular submit button + collapse-into-arrow animation
-                    val collapse = pillCollapse.value
-                    val hasText = nameInput.trim().isNotEmpty()
-                    val arrowHasTextScale by animateFloatAsState(
-                        targetValue = if (hasText && collapse < 0.05f) 1.05f else 1.0f,
-                        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
-                        label = "arrowHasTextScale",
-                    )
-                    val borderColor by animateColorAsState(
-                        targetValue = if (inputFocused && collapse < 0.1f) {
-                            ColorLightPrimary
-                        } else {
-                            ColorLightOutlineVariant
-                        },
-                        animationSpec = tween(durationMillis = 150),
-                        label = "pillBorderColor",
-                    )
-                    val submitInteraction = remember { MutableInteractionSource() }
-                    val submitPressed by submitInteraction.collectIsPressedAsState()
-                    val submitBg by animateColorAsState(
-                        targetValue = if (submitPressed) ColorLightPrimaryContainer else ColorLightPrimary,
-                        animationSpec = tween(durationMillis = 160),
-                        label = "submitBg",
-                    )
-                    val submitPressScale by animateFloatAsState(
-                        targetValue = if (submitPressed) 0.94f else 1.0f,
-                        animationSpec = spring(dampingRatio = 0.7f, stiffness = 450f),
-                        label = "submitPressScale",
-                    )
+    val measurer = rememberTextMeasurer()
+    val fontSizeSp = (52f * scale).sp
+    val graffitiVariant = cycleTick % 5
 
-                    BoxWithConstraints(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(64.dp),
-                        contentAlignment = Alignment.CenterEnd,
-                    ) {
-                        val fullPillWidth = maxWidth
-                        val collapsedPillWidth = 64.dp // 48dp circular arrow + 8dp padding each side
-                        val currentPillWidth = collapsedPillWidth + (fullPillWidth - collapsedPillWidth) * (1f - collapse)
+    Box(contentAlignment = Alignment.CenterStart) {
+        // Multi-variation Graffiti Overlay Effect triggered on each font transition
+        val burst = graffitiBurst.value
+        if (burst > 0.01f) {
+            Canvas(
+                modifier = Modifier
+                    .matchParentSize()
+                    .graphicsLayer { alpha = burst },
+            ) {
+                val w = size.width
+                val h = size.height
+                val rng = Random(cycleTick * 31 + 7)
+                when (graffitiVariant) {
+                    0 -> {
+                        // Variation 1: Spray-paint scatter mist around the wordmark
+                        repeat(28) {
+                            val px = rng.nextFloat() * w
+                            val py = rng.nextFloat() * h
+                            val r = (1.1f + rng.nextFloat() * 2.4f) * density
+                            drawCircle(
+                                Color.White.copy(alpha = 0.72f * burst),
+                                radius = r,
+                                center = Offset(px, py),
+                            )
+                        }
+                    }
 
-                        Row(
-                            modifier = Modifier
-                                .width(currentPillWidth)
-                                .height(64.dp)
-                                .clip(CircleShape)
-                                .background(ColorLightSurfaceLowest95)
-                                .border(
-                                    width = if (inputFocused && collapse < 0.1f) 1.5.dp else 1.dp,
-                                    color = borderColor,
-                                    shape = CircleShape,
+                    1 -> {
+                        // Variation 2: Bold diagonal graffiti tag slashes
+                        val strokeW = 2.4.dp.toPx()
+                        val p = 1f - burst
+                        drawLine(
+                            color = Color.White.copy(alpha = 0.82f * burst),
+                            start = Offset(w * (0.05f + p * 0.1f), h * 0.85f),
+                            end = Offset(w * (0.95f - p * 0.05f), h * 0.18f),
+                            strokeWidth = strokeW,
+                            cap = StrokeCap.Round,
+                        )
+                        drawLine(
+                            color = Color(0xFFBDBDBD).copy(alpha = 0.55f * burst),
+                            start = Offset(w * 0.12f, h * 0.94f),
+                            end = Offset(w * 0.78f, h * 0.34f),
+                            strokeWidth = strokeW * 0.65f,
+                            cap = StrokeCap.Round,
+                        )
+                    }
+
+                    2 -> {
+                        // Variation 3: Street graffiti vertical paint drips under letters
+                        val dripCount = 6
+                        for (i in 0 until dripCount) {
+                            val x = w * (0.08f + i * 0.165f)
+                            val dripLen = (10f + rng.nextFloat() * 20f) * density * (1f - burst * 0.4f)
+                            drawLine(
+                                color = Color.White.copy(alpha = 0.78f * burst),
+                                start = Offset(x, h * 0.72f),
+                                end = Offset(x, h * 0.72f + dripLen),
+                                strokeWidth = 2.2.dp.toPx(),
+                                cap = StrokeCap.Round,
+                            )
+                            drawCircle(
+                                Color.White.copy(alpha = 0.85f * burst),
+                                radius = 2.1.dp.toPx(),
+                                center = Offset(x, h * 0.72f + dripLen),
+                            )
+                        }
+                    }
+
+                    3 -> {
+                        // Variation 4: Stencil underline + double accent bar
+                        val y1 = h * 0.96f
+                        val y2 = h * 1.04f
+                        drawLine(
+                            Color.White.copy(alpha = 0.85f * burst),
+                            Offset(0f, y1),
+                            Offset(w * (0.35f + 0.65f * (1f - burst)), y1),
+                            strokeWidth = 2.6.dp.toPx(),
+                            cap = StrokeCap.Round,
+                        )
+                        drawLine(
+                            Color.White.copy(alpha = 0.45f * burst),
+                            Offset(w * 0.18f, y2),
+                            Offset(w * 0.82f, y2),
+                            strokeWidth = 1.4.dp.toPx(),
+                            cap = StrokeCap.Round,
+                        )
+                    }
+
+                    else -> {
+                        // Variation 5: Chalk starburst sparks at corners
+                        val centers = listOf(Offset(w * 0.04f, h * 0.16f), Offset(w * 0.96f, h * 0.22f), Offset(w * 0.52f, h * 0.08f))
+                        centers.forEach { c ->
+                            for (a in 0 until 6) {
+                                val rad = (a * 60.0) * PI / 180.0
+                                val r0 = 3.dp.toPx()
+                                val r1 = (9f + (1f - burst) * 7f).dp.toPx()
+                                drawLine(
+                                    Color.White.copy(alpha = 0.80f * burst),
+                                    Offset(c.x + cos(rad).toFloat() * r0, c.y + sin(rad).toFloat() * r0),
+                                    Offset(c.x + cos(rad).toFloat() * r1, c.y + sin(rad).toFloat() * r1),
+                                    strokeWidth = 1.6.dp.toPx(),
+                                    cap = StrokeCap.Round,
                                 )
-                                .padding(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.End,
-                        ) {
-                            // Text input smoothly slides right & fades into the circular arrow button
-                            if (collapse < 0.92f) {
-                                val textFade = (1f - collapse * 2.1f).coerceIn(0f, 1f)
-                                val textSlideX = with(density) { 56.dp.toPx() } * collapse
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight()
-                                        .clipToBounds()
-                                        .padding(start = 16.dp, end = 8.dp)
-                                        .graphicsLayer {
-                                            alpha = textFade
-                                            translationX = textSlideX
-                                        },
-                                    contentAlignment = Alignment.CenterStart,
-                                ) {
-                                    if (nameInput.isEmpty()) {
-                                        Text(
-                                            text = "Your Name",
-                                            maxLines = 1,
-                                            style = TextStyle(
-                                                fontFamily = instrumentSans,
-                                                fontWeight = FontWeight.Normal,
-                                                fontSize = 16.sp,
-                                                lineHeight = 24.sp,
-                                                color = ColorLightOnSurfaceVariant,
-                                            ),
-                                        )
-                                    }
-                                    BasicTextField(
-                                        value = nameInput,
-                                        onValueChange = { if (it.length <= 28) nameInput = it },
-                                        enabled = stage == OnboardingStage.AWAITING_NAME,
-                                        singleLine = true,
-                                        textStyle = TextStyle(
-                                            fontFamily = instrumentSans,
-                                            fontWeight = FontWeight.Normal,
-                                            fontSize = 16.sp,
-                                            lineHeight = 24.sp,
-                                            color = ColorLightOnSurface,
-                                        ),
-                                        cursorBrush = SolidColor(ColorLightPrimary),
-                                        keyboardOptions = KeyboardOptions(
-                                            capitalization = KeyboardCapitalization.Words,
-                                            imeAction = ImeAction.Go,
-                                        ),
-                                        keyboardActions = KeyboardActions(
-                                            onGo = { handleSubmitName() },
-                                        ),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .onFocusChanged { inputFocused = it.isFocused },
-                                    )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy((1.5f * scale).dp),
+        ) {
+            letters.forEachIndexed { idx, ch ->
+                val styleIdx = (cycleTick + idx * 3) % 8
+                val transVariant = (cycleTick + idx) % 4
+                AnimatedContent(
+                    targetState = styleIdx,
+                    transitionSpec = {
+                        when (transVariant) {
+                            0 -> (fadeIn(tween(300)) + slideInVertically(tween(320, easing = FastOutSlowInEasing)) { -it / 3 }) togetherWith
+                                (fadeOut(tween(200)) + slideOutVertically(tween(220)) { it / 3 })
+                            1 -> (fadeIn(tween(300)) + scaleIn(tween(320, easing = FastOutSlowInEasing), initialScale = 0.72f)) togetherWith
+                                fadeOut(tween(200))
+                            2 -> (fadeIn(tween(300)) + slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { if (idx % 2 == 0) 14 else -14 }) togetherWith
+                                (fadeOut(tween(200)) + slideOutHorizontally(tween(220)) { if (idx % 2 == 0) -10 else 10 })
+                            else -> (fadeIn(tween(300)) + slideInVertically(tween(320, easing = FastOutSlowInEasing)) { it / 3 }) togetherWith
+                                (fadeOut(tween(200)) + slideOutVertically(tween(220)) { -it / 3 })
+                        }
+                    },
+                    label = "studiosLetter_$idx",
+                ) { mode ->
+                    val spec = when (mode) {
+                        0 -> LetterStyleSpec(FontFamily.SansSerif, FontWeight.Black, FontStyle.Normal, LetterRenderMode.SOLID)
+                        1 -> LetterStyleSpec(FontFamily.Serif, FontWeight.Bold, FontStyle.Italic, LetterRenderMode.SOLID)
+                        2 -> LetterStyleSpec(FontFamily.Monospace, FontWeight.ExtraBold, FontStyle.Normal, LetterRenderMode.HOLLOW_TO_FILL)
+                        3 -> LetterStyleSpec(FontFamily.SansSerif, FontWeight.Thin, FontStyle.Normal, LetterRenderMode.SOLID)
+                        4 -> LetterStyleSpec(FontFamily.Serif, FontWeight.Black, FontStyle.Normal, LetterRenderMode.DOUBLE_OUTLINE)
+                        5 -> LetterStyleSpec(FontFamily.SansSerif, FontWeight.ExtraBold, FontStyle.Italic, LetterRenderMode.STENCIL_GHOST, skewX = -4f)
+                        6 -> LetterStyleSpec(FontFamily.Monospace, FontWeight.Medium, FontStyle.Italic, LetterRenderMode.HOLLOW_TO_FILL)
+                        else -> LetterStyleSpec(FontFamily.Cursive, FontWeight.Bold, FontStyle.Normal, LetterRenderMode.SOLID)
+                    }
+
+                    val textStyle = TextStyle(
+                        fontFamily = spec.family,
+                        fontWeight = spec.weight,
+                        fontStyle = spec.style,
+                        fontSize = fontSizeSp,
+                        lineHeight = (58f * scale).sp,
+                        letterSpacing = TitleTracking,
+                    )
+
+                    when (spec.renderMode) {
+                        LetterRenderMode.SOLID -> {
+                            Text(
+                                text = ch,
+                                color = Color.White,
+                                style = textStyle,
+                            )
+                        }
+
+                        LetterRenderMode.HOLLOW_TO_FILL -> {
+                            val hollowFill = remember(mode, cycleTick) { Animatable(0f) }
+                            LaunchedEffect(mode, cycleTick) {
+                                hollowFill.snapTo(0f)
+                                delay(380L)
+                                hollowFill.animateTo(1f, tween(480, easing = FastOutSlowInEasing))
+                            }
+                            val layout = remember(ch, textStyle) { measurer.measure(ch, textStyle) }
+                            val wDp = with(LocalDensity.current) { layout.size.width.toDp() + 3.dp }
+                            val hDp = with(LocalDensity.current) { layout.size.height.toDp() }
+                            Canvas(modifier = Modifier.size(wDp, hDp)) {
+                                drawText(layout, color = Color.White, drawStyle = Stroke(width = 1.65.dp.toPx()))
+                                val f = hollowFill.value
+                                if (f > 0.02f) {
+                                    drawText(layout, color = Color.White.copy(alpha = f))
                                 }
                             }
+                        }
 
-                            // Integrated circular forest-green submit arrow button (48dp x 48dp)
-                            val totalBtnScale = arrowHasTextScale * submitPressScale * arrowPulse.value
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .graphicsLayer {
-                                        scaleX = totalBtnScale
-                                        scaleY = totalBtnScale
-                                    }
-                                    .clip(CircleShape)
-                                    .background(submitBg)
-                                    .clickable(
-                                        interactionSource = submitInteraction,
-                                        indication = null,
-                                        enabled = stage == OnboardingStage.AWAITING_NAME,
-                                        onClick = { handleSubmitName() },
-                                    ),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                                    contentDescription = "Continue with name",
-                                    tint = ColorLightOnPrimary,
-                                    modifier = Modifier.size(21.dp),
+                        LetterRenderMode.DOUBLE_OUTLINE -> {
+                            val layout = remember(ch, textStyle) { measurer.measure(ch, textStyle) }
+                            val wDp = with(LocalDensity.current) { layout.size.width.toDp() + 5.dp }
+                            val hDp = with(LocalDensity.current) { layout.size.height.toDp() }
+                            Canvas(modifier = Modifier.size(wDp, hDp)) {
+                                drawText(
+                                    layout,
+                                    color = Color.White.copy(alpha = 0.36f),
+                                    topLeft = Offset(2.6.dp.toPx(), 2.dp.toPx()),
+                                    drawStyle = Stroke(width = 1.2.dp.toPx()),
                                 )
+                                drawText(layout, color = Color.White, drawStyle = Stroke(width = 1.7.dp.toPx()))
+                            }
+                        }
+
+                        LetterRenderMode.STENCIL_GHOST -> {
+                            val layout = remember(ch, textStyle) { measurer.measure(ch, textStyle) }
+                            val wDp = with(LocalDensity.current) { layout.size.width.toDp() + 5.dp }
+                            val hDp = with(LocalDensity.current) { layout.size.height.toDp() }
+                            Canvas(
+                                modifier = Modifier
+                                    .size(wDp, hDp)
+                                    .graphicsLayer { rotationZ = spec.skewX },
+                            ) {
+                                drawText(
+                                    layout,
+                                    color = Color.White.copy(alpha = 0.28f),
+                                    topLeft = Offset(3.dp.toPx(), 0f),
+                                )
+                                drawText(layout, color = Color.White)
                             }
                         }
                     }
-
-                    Spacer(modifier = Modifier.height(20.dp))
-
-                    // Thicker pill Google / YouTube Music Login button
-                    val googleInteraction = remember { MutableInteractionSource() }
-                    val googlePressed by googleInteraction.collectIsPressedAsState()
-                    val googleScale by animateFloatAsState(
-                        targetValue = if (googlePressed) 0.98f else 1.0f,
-                        animationSpec = spring(dampingRatio = 0.72f, stiffness = 450f),
-                        label = "googleBtnScale",
-                    )
-                    val googleBg by animateColorAsState(
-                        targetValue = if (googlePressed) ColorLightInverseSurface100 else ColorLightInverseSurface90,
-                        animationSpec = tween(durationMillis = 150),
-                        label = "googleBtnBg",
-                    )
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 56.dp)
-                            .graphicsLayer {
-                                scaleX = googleScale
-                                scaleY = googleScale
-                            }
-                            .clip(CircleShape)
-                            .background(googleBg)
-                            .border(
-                                width = 1.dp,
-                                color = if (signedIn) ColorConnectedTint.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.20f),
-                                shape = CircleShape,
-                            )
-                            .clickable(
-                                interactionSource = googleInteraction,
-                                indication = null,
-                                enabled = stage == OnboardingStage.AWAITING_NAME,
-                                onClick = {
-                                    keyboardController?.hide()
-                                    focusManager.clearFocus()
-                                    if (signedIn) {
-                                        statusMessage = "Already connected with Google."
-                                        handleSubmitName()
-                                    } else {
-                                        statusMessage = "Continuing with Google..."
-                                        onSignIn()
-                                    }
-                                },
-                            )
-                            .padding(horizontal = 24.dp, vertical = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        GoogleGLogo(modifier = Modifier.size(20.dp))
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = if (signedIn) "Connected with Google" else "Continue with Google",
-                            style = TextStyle(
-                                fontFamily = instrumentSans,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 15.sp,
-                                lineHeight = 20.sp,
-                                letterSpacing = 0.1.sp,
-                                color = ColorLightInverseOnSurface,
-                            ),
-                        )
-                        if (signedIn) {
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Icon(
-                                imageVector = Icons.Rounded.CheckCircle,
-                                contentDescription = null,
-                                tint = ColorConnectedTint,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    // Live interactive status feedback
-                    val statusAlpha by animateFloatAsState(
-                        targetValue = if (statusMessage.isNotBlank()) 1f else 0f,
-                        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
-                        label = "statusAlpha",
-                    )
-                    Text(
-                        text = statusMessage,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                        style = TextStyle(
-                            fontFamily = instrumentSans,
-                            fontWeight = FontWeight.Normal,
-                            fontSize = 14.sp,
-                            lineHeight = 20.sp,
-                            letterSpacing = 0.1.sp,
-                            color = ColorLightOnPrimary,
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 20.dp)
-                            .graphicsLayer { alpha = statusAlpha },
-                    )
                 }
             }
         }
@@ -985,514 +943,1121 @@ fun OnboardingScreen(
 }
 
 /**
- * Exact 3-bar rounded equalizer brand mark from studios_login_alt_buttons.html (viewBox 18x18).
+ * Gyroscope-coupled interactive dot grid with:
+ * - Smooth parallax shifting from phone gyroscope + finger drag
+ * - Smooth touch illumination + 3D expanding wave ripples
+ * - Simple HOLLOW shapes (Square, Triangle, Circle, X) lit strictly ON/OFF (zero fade!) on the grid dots
  */
 @Composable
-private fun StudiosEqualizerLogo(
+private fun InteractiveWelcomeDots(
+    spacing: Dp,
+    seconds: FloatState,
+    touchPoint: () -> Offset,
+    touchGlow: () -> Float,
+    shiftX: () -> Float,
+    shiftY: () -> Float,
+    waves: List<DotRippleWave>,
+    shapes: List<GridHollowShape>,
     modifier: Modifier = Modifier,
-    color: Color = Color.White,
 ) {
-    Canvas(modifier = modifier) {
-        val sx = size.width / 18f
-        val sy = size.height / 18f
-        val r = 1.5f * sx
-        val cr = CornerRadius(r, r)
-        drawRoundRect(
-            color = color,
-            topLeft = Offset(2f * sx, 5f * sy),
-            size = Size(3f * sx, 8f * sy),
-            cornerRadius = cr,
-        )
-        drawRoundRect(
-            color = color,
-            topLeft = Offset(7.5f * sx, 2f * sy),
-            size = Size(3f * sx, 14f * sy),
-            cornerRadius = cr,
-        )
-        drawRoundRect(
-            color = color,
-            topLeft = Offset(13f * sx, 6f * sy),
-            size = Size(3f * sx, 6f * sy),
-            cornerRadius = cr,
-        )
+    Canvas(modifier = modifier.fillMaxSize()) {
+        val step = spacing.toPx()
+        val baseRadius = 1.4.dp.toPx()
+        val touchRadiusPx = 155.dp.toPx()
+        val sx = shiftX()
+        val sy = shiftY()
+        val tp = touchPoint()
+        val glow = touchGlow()
+        val t = seconds.floatValue
+        val waveSpeed = 290.dp.toPx()
+        val waveWidth = 56.dp.toPx()
+        val hollowBandPx = step * 0.92f
+
+        // Precompute current drifting centers & radii of the 4 simple hollow shapes
+        val shapeCx = FloatArray(shapes.size)
+        val shapeCy = FloatArray(shapes.size)
+        val shapeR = FloatArray(shapes.size)
+        for (i in shapes.indices) {
+            val sh = shapes[i]
+            shapeCx[i] = size.width * (sh.baseNormX + sin(t * 0.42f + sh.phase) * 0.14f) + sx * 0.7f
+            shapeCy[i] = size.height * (sh.baseNormY + cos(t * 0.36f + sh.phase) * 0.08f) + sy * 0.7f
+            shapeR[i] = sh.radiusDp.dp.toPx()
+        }
+
+        val startX = -step + ((sx % step) + step) % step
+        val startY = -step + ((sy % step) + step) % step
+
+        var y = startY
+        while (y < size.height + step) {
+            var x = startX
+            while (x < size.width + step) {
+                var radiusScale = 1f
+                var brightness = 0f
+
+                // Ambient 3D wave across grid
+                val ambient = sin(x * 0.011f + y * 0.008f - t * 1.45f)
+                if (ambient > 0.25f) {
+                    val aBoost = (ambient - 0.25f) / 0.75f
+                    radiusScale += aBoost * 0.34f
+                    brightness += aBoost * 0.10f
+                }
+
+                // Smooth touch glow
+                if (glow > 0.005f && tp != Offset.Unspecified) {
+                    val d = hypot(x - tp.x, y - tp.y)
+                    if (d < touchRadiusPx) {
+                        val norm = 1f - (d / touchRadiusPx)
+                        val smooth = norm * norm * (3f - 2f * norm) * glow
+                        radiusScale += smooth * 1.35f
+                        brightness += smooth * 0.85f
+                    }
+                }
+
+                // Expanding 3D wave rings from touch
+                for (i in waves.indices) {
+                    val w = waves[i]
+                    val age = t - w.startSec
+                    if (age in 0f..2.1f) {
+                        val waveR = age * waveSpeed
+                        val dist = abs(hypot(x - w.origin.x, y - w.origin.y) - waveR)
+                        if (dist < waveWidth) {
+                            val crest = exp(-((dist / (waveWidth * 0.48f)) * (dist / (waveWidth * 0.48f))))
+                            val lifeFade = (1f - age / 2.1f).coerceIn(0f, 1f)
+                            val wBoost = crest * lifeFade
+                            radiusScale += wBoost * 1.45f
+                            brightness += wBoost * 0.72f
+                        }
+                    }
+                }
+
+                // Check crisp ON/OFF hollow geometric shapes (Square, Triangle, Circle, X — NO fade!)
+                var litShapeColor: Color? = null
+                for (i in shapes.indices) {
+                    val sh = shapes[i]
+                    val dx = x - shapeCx[i]
+                    val dy = y - shapeCy[i]
+                    val r = shapeR[i]
+                    val onEdge = when (sh.kind) {
+                        GridShapeKind.CIRCLE -> {
+                            val dist = hypot(dx, dy)
+                            abs(dist - r) <= hollowBandPx
+                        }
+
+                        GridShapeKind.SQUARE -> {
+                            val ax = abs(dx)
+                            val ay = abs(dy)
+                            val maxD = max(ax, ay)
+                            abs(maxD - r) <= hollowBandPx
+                        }
+
+                        GridShapeKind.TRIANGLE -> {
+                            // Equilateral upright triangle hollow perimeter check
+                            val v0x = 0f
+                            val v0y = -r * 1.12f
+                            val v1x = -r * 0.98f
+                            val v1y = r * 0.68f
+                            val v2x = r * 0.98f
+                            val v2y = r * 0.68f
+                            val dEdge = min(
+                                distToSegment(dx, dy, v0x, v0y, v1x, v1y),
+                                min(
+                                    distToSegment(dx, dy, v1x, v1y, v2x, v2y),
+                                    distToSegment(dx, dy, v2x, v2y, v0x, v0y),
+                                ),
+                            )
+                            dEdge <= hollowBandPx
+                        }
+
+                        GridShapeKind.CROSS_X -> {
+                            // Hollow X outline (two diagonal arms, hollow inside center!)
+                            val arm = r * 0.88f
+                            val d1 = distToSegment(dx, dy, -arm, -arm, arm, arm)
+                            val d2 = distToSegment(dx, dy, -arm, arm, arm, -arm)
+                            val minArm = min(d1, d2)
+                            val centerHole = hypot(dx, dy) > step * 1.1f
+                            minArm <= hollowBandPx * 0.85f && centerHole
+                        }
+                    }
+                    if (onEdge) {
+                        litShapeColor = sh.color
+                        break
+                    }
+                }
+
+                if (litShapeColor != null && brightness < 0.35f) {
+                    // Pure crisp ON (no fade!)
+                    drawCircle(
+                        color = litShapeColor,
+                        radius = baseRadius * max(1.18f, radiusScale.coerceIn(1f, 3.0f)),
+                        center = Offset(x, y),
+                    )
+                } else {
+                    val b = brightness.coerceIn(0f, 1f)
+                    val dotColor = Color(
+                        red = lerpFloat(SetupPalette.Dot.red, 1f, b),
+                        green = lerpFloat(SetupPalette.Dot.green, 1f, b),
+                        blue = lerpFloat(SetupPalette.Dot.blue, 1f, b),
+                        alpha = lerpFloat(0.68f, 1f, b),
+                    )
+                    drawCircle(
+                        color = dotColor,
+                        radius = baseRadius * radiusScale.coerceIn(1f, 3.1f),
+                        center = Offset(x, y),
+                    )
+                }
+                x += step
+            }
+            y += step
+        }
     }
 }
 
-/**
- * Authentic 4-color Google "G" vector icon (viewBox 24x24).
- */
-@Composable
-private fun GoogleGLogo(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        val sx = w / 24f
-        val sy = h / 24f
-
-        // Blue
-        val blue = Path().apply {
-            moveTo(23.745f * sx, 12.27f * sy)
-            cubicTo(23.745f * sx, 11.57f * sy, 23.685f * sx, 10.87f * sy, 23.555f * sx, 10.20f * sy)
-            lineTo(12f * sx, 10.20f * sy)
-            lineTo(12f * sx, 14.71f * sy)
-            lineTo(18.60f * sx, 14.71f * sy)
-            cubicTo(18.31f * sx, 16.23f * sy, 17.46f * sx, 17.53f * sy, 16.20f * sx, 18.39f * sy)
-            lineTo(16.20f * sx, 21.44f * sy)
-            lineTo(20.08f * sx, 21.44f * sy)
-            cubicTo(22.35f * sx, 19.35f * sy, 23.745f * sx, 16.27f * sy, 23.745f * sx, 12.27f * sy)
-            close()
-        }
-        drawPath(blue, color = Color(0xFF4285F4))
-
-        // Green
-        val green = Path().apply {
-            moveTo(12f * sx, 24f * sy)
-            cubicTo(15.24f * sx, 24f * sy, 17.95f * sx, 22.92f * sy, 19.93f * sx, 21.09f * sy)
-            lineTo(16.05f * sx, 18.04f * sy)
-            cubicTo(14.97f * sx, 18.76f * sy, 13.60f * sx, 19.20f * sy, 12f * sx, 19.20f * sy)
-            cubicTo(8.88f * sx, 19.20f * sy, 6.23f * sx, 17.09f * sy, 5.28f * sx, 14.24f * sy)
-            lineTo(1.29f * sx, 14.24f * sy)
-            lineTo(1.29f * sx, 17.38f * sy)
-            cubicTo(3.26f * sx, 21.30f * sy, 7.31f * sx, 24f * sy, 12f * sx, 24f * sy)
-            close()
-        }
-        drawPath(green, color = Color(0xFF34A853))
-
-        // Yellow
-        val yellow = Path().apply {
-            moveTo(5.28f * sx, 14.24f * sy)
-            cubicTo(5.04f * sx, 13.52f * sy, 4.90f * sx, 12.75f * sy, 4.90f * sx, 12f * sy)
-            cubicTo(4.90f * sx, 11.25f * sy, 5.04f * sx, 10.48f * sy, 5.28f * sx, 9.76f * sy)
-            lineTo(5.28f * sx, 6.62f * sy)
-            lineTo(1.29f * sx, 6.62f * sy)
-            cubicTo(0.47f * sx, 8.24f * sy, 0f, 10.06f * sy, 0f, 12f * sy)
-            cubicTo(0f, 13.94f * sy, 0.47f * sx, 15.76f * sy, 1.29f * sx, 17.38f * sy)
-            lineTo(5.28f * sx, 14.24f * sy)
-            close()
-        }
-        drawPath(yellow, color = Color(0xFFFBBC05))
-
-        // Red
-        val red = Path().apply {
-            moveTo(12f * sx, 4.75f * sy)
-            cubicTo(13.77f * sx, 4.75f * sy, 15.35f * sx, 5.36f * sy, 16.60f * sx, 6.55f * sy)
-            lineTo(20.02f * sx, 3.13f * sy)
-            cubicTo(17.95f * sx, 1.19f * sy, 15.24f * sx, 0f, 12f * sx, 0f)
-            cubicTo(7.31f * sx, 0f, 3.26f * sx, 2.70f * sy, 1.29f * sx, 6.62f * sy)
-            lineTo(5.28f * sx, 9.76f * sy)
-            cubicTo(6.23f * sx, 6.91f * sy, 8.88f * sx, 4.75f * sy, 12f * sx, 4.75f * sy)
-            close()
-        }
-        drawPath(red, color = Color(0xFFEA4335))
-    }
+private fun distToSegment(px: Float, py: Float, x1: Float, y1: Float, x2: Float, y2: Float): Float {
+    val vx = x2 - x1
+    val vy = y2 - y1
+    val lenSq = vx * vx + vy * vy
+    if (lenSq <= 0.0001f) return hypot(px - x1, py - y1)
+    val t = (((px - x1) * vx + (py - y1) * vy) / lenSq).coerceIn(0f, 1f)
+    return hypot(px - (x1 + t * vx), py - (y1 + t * vy))
 }
 
-/**
- * Native Jetpack Compose recreation of the Apple "hello"-style multi-morph & kinetic letter heading
- * from studios_login_alt_buttons.html:
- * - Starts with a true vector stroke-draw intro (Paint.getTextPath + PathMeasure -> fill white over 2.1s).
- * - Continuous 4.6s gentle floating idle motion.
- * - Cycles automatically every 5.0s (or on tap) across all 7 animation modes and 4 bundled cursive fonts:
- *   1. Kinetic Scatter  2. Liquid Morph  3. Kinetic Wave  4. Kinetic 3D Flip
- *   5. Glide Morph      6. Kinetic Converge  7. Stroke Redraw
- */
+private fun lerpFloat(a: Float, b: Float, t: Float): Float = a + (b - a) * t
+
 @Composable
-private fun HelloKineticHeading(
-    fonts: List<HelloFontSpec>,
-    typefaces: List<Typeface>,
-    isActiveCycle: Boolean,
+private fun WelcomeWords(
+    seconds: FloatState,
+    fontSize: Dp,
+    firstRowTop: Dp,
     modifier: Modifier = Modifier,
+) {
+    val density = LocalDensity.current
+    val resolver = LocalFontFamilyResolver.current
+    val layouts by produceState<List<TextLayoutResult>?>(null, fontSize, density) {
+        value = withContext(Dispatchers.Default) {
+            val measurer = TextMeasurer(resolver, density, LayoutDirection.Ltr, 0)
+            val style = TextStyle(
+                fontWeight = FontWeight.Bold,
+                fontSize = with(density) { fontSize.toSp() },
+                letterSpacing = (-0.02).em,
+            )
+            WELCOME_WORDS.map { measurer.measure(it, style, TextOverflow.Clip, softWrap = false, maxLines = 1) }
+        }
+    }
+    val fade = remember { Animatable(0f) }
+    LaunchedEffect(layouts != null) {
+        if (layouts != null) fade.animateTo(1f, tween(700))
+    }
+
+    Spacer(
+        modifier
+            .fillMaxSize()
+            .graphicsLayer { alpha = fade.value }
+            .drawWithCache {
+                val list = layouts
+                val font = fontSize.toPx()
+                val gap = font * 0.45f
+                val pitch = font * 0.92f
+                val top = firstRowTop.toPx()
+                val outline = Stroke(width = 1.dp.toPx())
+                val rows = if (list == null) 0 else ceil((size.height - top) / pitch).toInt().coerceAtLeast(1)
+                val order = Array(rows) { row -> IntArray(WELCOME_WORDS.size) { (it + row * 7) % WELCOME_WORDS.size } }
+                val starts = Array(rows) { FloatArray(WELCOME_WORDS.size) }
+                var length = 0f
+                if (list != null) {
+                    for (row in 0 until rows) {
+                        var x = 0f
+                        for (i in order[row].indices) {
+                            starts[row][i] = x
+                            x += list[order[row][i]].size.width + gap
+                        }
+                        length = x
+                    }
+                }
+                val speed = font * 0.18f
+                onDrawBehind {
+                    val t = seconds.floatValue
+                    if (list == null || length <= 0f) return@onDrawBehind
+                    for (row in 0 until rows) {
+                        val direction = if (row % 2 == 0) 1f else -1f
+                        val shift = ((t * speed * direction + row * length * 0.37f) % length + length) % length
+                        val y = top + row * pitch
+                        for (i in order[row].indices) {
+                            val layout = list[order[row][i]]
+                            val w = layout.size.width
+                            val home = starts[row][i] - shift
+                            for (loop in -1..1) {
+                                val x = home + loop * length
+                                if (x > size.width || x + w < 0f) continue
+                                drawText(layout, color = SetupPalette.OutlineWord, topLeft = Offset(x, y), drawStyle = outline)
+                            }
+                        }
+                    }
+                }
+            },
+    )
+}
+
+@Composable
+private fun WipeCurtain(progress: () -> Float, modifier: Modifier = Modifier) {
+    val measurer = rememberTextMeasurer()
+    Spacer(
+        modifier = modifier
+            .fillMaxSize()
+            .drawWithCache {
+                val style = TextStyle(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = (size.width * 0.42f).toSp(),
+                    letterSpacing = (-0.03).em,
+                )
+                val word = measurer.measure("STUDIOSSTUDIOSSTUDIOS", style, softWrap = false)
+                val outline = Stroke(width = 1.6.dp.toPx())
+                onDrawBehind {
+                    val p = progress()
+                    if (p <= 0f || p >= CurtainTravel) return@onDrawBehind
+                    val right = size.width * p
+                    val left = right - size.width * CurtainSpan
+                    clipRect(left = left.coerceAtLeast(0f), right = right.coerceAtMost(size.width)) {
+                        drawRect(SetupPalette.CurtainFill)
+                        val drift = p / CurtainTravel * size.height * 0.12f
+                        val edge = right - word.size.height - size.width * 0.06f
+                        translate(left = edge, top = size.height + word.size.width * 0.04f - drift) {
+                            rotate(degrees = -90f, pivot = Offset.Zero) {
+                                drawText(word, color = SetupPalette.CurtainOutline, drawStyle = outline)
+                            }
+                        }
+                    }
+                }
+            },
+    )
+}
+
+// ---------------------------------------------------------------------------
+// Shared Setup Shell & Pills
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun SetupPageShell(
+    badgeIcon: ImageVector,
+    title: String,
+    subtitle: String,
+    onBack: (() -> Unit)? = null,
+    content: @Composable () -> Unit,
+    bottomButtons: @Composable () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(SetupPalette.Page)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding()
+            .padding(horizontal = 24.dp, vertical = 18.dp),
+    ) {
+        if (onBack != null) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(SetupPalette.Card)
+                    .clickable(onClick = onBack),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "Back",
+                    tint = Color.White,
+                    modifier = Modifier.size(19.dp),
+                )
+            }
+            Spacer(Modifier.height(18.dp))
+        } else {
+            Spacer(Modifier.height(24.dp))
+        }
+
+        Box(
+            modifier = Modifier
+                .size(52.dp)
+                .clip(CircleShape)
+                .background(SetupPalette.Badge),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = badgeIcon,
+                contentDescription = null,
+                tint = SetupPalette.Page,
+                modifier = Modifier.size(26.dp),
+            )
+        }
+
+        Spacer(Modifier.height(18.dp))
+
+        Text(
+            text = title,
+            color = SetupPalette.Title,
+            fontSize = 34.sp,
+            lineHeight = 38.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = TitleTracking,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = subtitle,
+            color = SetupPalette.Subtitle,
+            fontSize = 15.sp,
+            lineHeight = 21.sp,
+            fontWeight = FontWeight.Medium,
+            letterSpacing = SubtitleTracking,
+        )
+
+        Spacer(Modifier.height(24.dp))
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+        ) {
+            content()
+        }
+
+        Spacer(Modifier.height(14.dp))
+        bottomButtons()
+    }
+}
+
+@Composable
+private fun SetupPillButton(
+    text: String,
+    primary: Boolean,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(54.dp)
+            .clip(CircleShape)
+            .background(
+                when {
+                    !enabled -> SetupPalette.ButtonSecondary.copy(alpha = 0.55f)
+                    primary -> SetupPalette.ButtonPrimary
+                    else -> SetupPalette.ButtonSecondary
+                },
+            )
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            color = if (enabled) Color.White else SetupPalette.Muted,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = (-0.02).em,
+        )
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Step 2: Import Ask
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun ImportAskPage(
+    onImportClick: () -> Unit,
+    onSkipClick: () -> Unit,
+) {
+    SetupPageShell(
+        badgeIcon = Icons.Rounded.LibraryMusic,
+        title = "Bring your\nmusic over?",
+        subtitle = "Sync your YouTube Music library or import your Spotify playlists directly into STUDIOS.",
+        content = {
+            Spacer(Modifier.height(8.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(SetupPalette.Card)
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = "Seamless sync",
+                    color = Color.White,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = "Sign in to YouTube Music for full library, liked songs & playlist sync, or paste any public Spotify playlist link to match it automatically.",
+                    color = SetupPalette.Subtitle,
+                    fontSize = 13.5.sp,
+                    lineHeight = 19.sp,
+                )
+            }
+        },
+        bottomButtons = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SetupPillButton(text = "Import music", primary = true, onClick = onImportClick)
+                SetupPillButton(text = "Start fresh", primary = false, onClick = onSkipClick)
+            }
+        },
+    )
+}
+
+// ---------------------------------------------------------------------------
+// Step 3: Providers List
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun ProvidersSetupPage(
+    signedIn: Boolean,
+    importedCount: Int,
+    onBack: () -> Unit,
+    onYouTubeClick: () -> Unit,
+    onSpotifyClick: () -> Unit,
+    onContinue: () -> Unit,
+) {
+    SetupPageShell(
+        badgeIcon = Icons.Rounded.MusicNote,
+        title = "Choose a\nservice",
+        subtitle = "Connect your account or paste a playlist link. You can also import more anytime from Library.",
+        onBack = onBack,
+        content = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                ImportProviderCardRow(
+                    provider = StudiosImportProvider.YOUTUBE_MUSIC,
+                    title = "YouTube Music",
+                    subtitle = if (signedIn) "Connected · Library syncing" else "Sign in with Google to sync your library",
+                    connected = signedIn,
+                    onClick = onYouTubeClick,
+                )
+                ImportProviderCardRow(
+                    provider = StudiosImportProvider.SPOTIFY,
+                    title = "Spotify Playlist",
+                    subtitle = if (importedCount > 0) {
+                        "$importedCount playlist${if (importedCount > 1) "s" else ""} imported · Tap to add another"
+                    } else {
+                        "Paste a Spotify playlist URL to match tracks"
+                    },
+                    connected = importedCount > 0,
+                    onClick = onSpotifyClick,
+                )
+            }
+        },
+        bottomButtons = {
+            SetupPillButton(
+                text = if (signedIn || importedCount > 0) "Continue" else "Skip for now",
+                primary = signedIn || importedCount > 0,
+                onClick = onContinue,
+            )
+        },
+    )
+}
+
+// ---------------------------------------------------------------------------
+// Step 4: Profile Page with live ProfileIdCard
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun ProfileSetupPage(
+    username: String,
+    cardNumber: String,
+    joinedText: String,
+    onUsernameChange: (String) -> Unit,
+    onBack: () -> Unit,
+    onContinue: () -> Unit,
+) {
+    SetupPageShell(
+        badgeIcon = Icons.Rounded.Person,
+        title = "Make it\nyours",
+        subtitle = "Pick the display name for your STUDIOS member card and Listen Together rooms.",
+        onBack = onBack,
+        content = {
+            StudiosProfileIdCard(
+                username = username,
+                cardNumber = cardNumber,
+                joinedText = joinedText,
+                silver = false,
+            )
+            Spacer(Modifier.height(20.dp))
+            Text(
+                text = "DISPLAY NAME",
+                color = SetupPalette.Muted,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.08.em,
+            )
+            Spacer(Modifier.height(8.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(SetupPalette.Field)
+                    .padding(horizontal = 18.dp, vertical = 16.dp),
+            ) {
+                if (username.isEmpty()) {
+                    Text(
+                        text = "Enter your name",
+                        color = SetupPalette.Muted,
+                        fontSize = 16.sp,
+                    )
+                }
+                BasicTextField(
+                    value = username,
+                    onValueChange = { if (it.length <= 28) onUsernameChange(it) },
+                    singleLine = true,
+                    textStyle = TextStyle(
+                        color = Color.White,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    cursorBrush = SolidColor(Color.White),
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Words,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { onContinue() }),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        bottomButtons = {
+            SetupPillButton(
+                text = "Continue",
+                primary = true,
+                onClick = onContinue,
+            )
+        },
+    )
+}
+
+// ---------------------------------------------------------------------------
+// Step 5: HelloCardStep
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun HelloCardStep(
+    card: SetupCardInfo,
+    onFinished: () -> Unit,
 ) {
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
+    val currentOnFinished by rememberUpdatedState(onFinished)
 
-    var currentFontIdx by remember { mutableIntStateOf(0) }
-    var targetFontIdx by remember { mutableIntStateOf(0) }
-    var animModeIdx by remember { mutableIntStateOf(0) }
-    var activeMode by remember { mutableStateOf<HelloAnimMode?>(HelloAnimMode.STROKE_REDRAW) }
-    var manualTapNonce by remember { mutableIntStateOf(0) }
-    var isAnimating by remember { mutableStateOf(false) }
+    var time by remember { mutableFloatStateOf(0f) }
+    val tiltX = remember { Animatable(0f) }
+    val tiltY = remember { Animatable(0f) }
+    val confetti = remember { SetupConfetti.burst(count = 90, seed = card.cardNumber.hashCode()) }
 
-    // Progress animatable driven per active transition mode
-    val transitionProgress = remember { Animatable(0f) }
-
-    // Continuous 4.6s Apple "hello" idle float
-    val idleTransition = rememberInfiniteTransition(label = "helloFloatIdle")
-    val floatT by idleTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2300, easing = EaseInOut),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "helloFloatT",
-    )
-    val floatOffsetY = with(density) { (-4.dp).toPx() } * floatT
-    val floatScale = 1f + 0.012f * floatT
-
-    // Initial Apple "hello" stroke-draw intro
     LaunchedEffect(Unit) {
-        isAnimating = true
-        activeMode = HelloAnimMode.STROKE_REDRAW
-        transitionProgress.snapTo(0f)
-        transitionProgress.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(
-                durationMillis = 2100,
-                easing = CubicBezierEasing(0.37f, 0f, 0.22f, 1f),
-            ),
-        )
-        activeMode = null
-        isAnimating = false
-    }
-
-    fun triggerNextMode() {
-        if (isAnimating) return
-        val nextFont = (currentFontIdx + 1) % fonts.size
-        val mode = HelloAnimMode.entries[animModeIdx]
-        animModeIdx = (animModeIdx + 1) % HelloAnimMode.entries.size
-
-        scope.launch {
-            isAnimating = true
-            targetFontIdx = nextFont
-            activeMode = mode
-            transitionProgress.snapTo(0f)
-
-            val durationMs = when (mode) {
-                HelloAnimMode.SVG_LIQUID, HelloAnimMode.SVG_GLIDE -> 1100
-                HelloAnimMode.STROKE_REDRAW -> 2100
-                HelloAnimMode.KINETIC_SCATTER,
-                HelloAnimMode.KINETIC_WAVE,
-                HelloAnimMode.KINETIC_FLIP,
-                HelloAnimMode.KINETIC_CONVERGE,
-                -> 1280
-            }
-            val easing = when (mode) {
-                HelloAnimMode.STROKE_REDRAW -> CubicBezierEasing(0.37f, 0f, 0.22f, 1f)
-                else -> CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
-            }
-            transitionProgress.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(durationMillis = durationMs, easing = easing),
-            )
-            currentFontIdx = nextFont
-            activeMode = null
-            isAnimating = false
-        }
-    }
-
-    // Auto-cycle every 5.0 seconds (resets timer on manual tap)
-    LaunchedEffect(isActiveCycle, manualTapNonce) {
-        if (!isActiveCycle) return@LaunchedEffect
-        while (isActive) {
-            delay(5_000L)
-            if (isActiveCycle && !isAnimating) {
-                triggerNextMode()
+        var start = 0L
+        while (time * 1000f < HelloMomentMillis) {
+            withFrameNanos { now ->
+                if (start == 0L) start = now
+                time = (now - start) / 1_000_000_000f
             }
         }
+        currentOnFinished()
     }
 
-    val p = transitionProgress.value
-    val tapInteraction = remember { MutableInteractionSource() }
-
-    Box(
-        modifier = modifier
-            .graphicsLayer {
-                translationY = floatOffsetY
-                scaleX = floatScale
-                scaleY = floatScale
-            }
-            .clickable(
-                interactionSource = tapInteraction,
-                indication = null,
-                onClick = {
-                    manualTapNonce++
-                    triggerNextMode()
-                },
-            ),
-        contentAlignment = Alignment.Center,
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.radialGradient(listOf(Color(0xFF2A2A2A), Color(0xFF0E0E0E)), radius = 1400f))
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragEnd = {
+                        scope.launch { tiltX.animateTo(0f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessLow)) }
+                        scope.launch { tiltY.animateTo(0f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessLow)) }
+                    },
+                ) { change, drag ->
+                    change.consume()
+                    scope.launch { tiltY.snapTo((tiltY.value + drag.x * 0.12f).coerceIn(-35f, 35f)) }
+                    scope.launch { tiltX.snapTo((tiltX.value - drag.y * 0.12f).coerceIn(-35f, 35f)) }
+                }
+            },
     ) {
-        when (val mode = activeMode) {
-            HelloAnimMode.STROKE_REDRAW -> {
-                val spec = fonts[targetFontIdx]
-                val tf = typefaces[targetFontIdx]
-                StrokeDrawHeadingCanvas(
-                    text = HELLO_PHRASE,
-                    typeface = tf,
-                    fontSizeSp = spec.sizeSp,
-                    progress = p,
-                    modifier = Modifier.fillMaxSize(),
+        val cardWidth = min(maxWidth.value * 0.86f, 420f).dp
+        val cardCenterFromTop = 0.42f
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        renderEffect = BlurEffect(
+                            with(density) { 52.dp.toPx() },
+                            with(density) { 52.dp.toPx() },
+                            TileMode.Decal,
+                        )
+                    }
+                    alpha = (time / 0.5f).coerceIn(0f, 1f)
+                },
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val c = Offset(size.width / 2f, size.height * cardCenterFromTop)
+                for (i in 0 until 4) {
+                    val a = time * (0.6f + i * 0.17f) + i * 1.7f
+                    drawCircle(
+                        color = Color(0xFFD7D9DE).copy(alpha = 0.22f - i * 0.04f),
+                        radius = size.width * (0.28f + 0.05f * i),
+                        center = c + Offset(cos(a) * size.width * 0.12f, sin(a * 1.3f) * size.width * 0.1f),
+                    )
+                }
+            }
+        }
+
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val c = Offset(size.width / 2f, size.height * cardCenterFromTop)
+            val far = hypot(size.width, size.height)
+            val p = easeOutCubic((time / 0.9f).coerceIn(0f, 1f))
+            if (p < 1f) drawCircle(Color.White.copy(alpha = 0.10f * (1f - p)), radius = far * p, center = c)
+            val ring = easeOutCubic(((time - 0.12f) / 1.1f).coerceIn(0f, 1f))
+            if (ring in 0.001f..0.999f) {
+                drawCircle(
+                    Color.White.copy(alpha = 0.35f * (1f - ring)),
+                    radius = far * 0.75f * ring,
+                    center = c,
+                    style = Stroke(width = 3.dp.toPx() * (1f - ring) + 1f),
                 )
             }
+        }
 
-            HelloAnimMode.SVG_LIQUID, HelloAnimMode.SVG_GLIDE -> {
-                val t = easeInOutCubic(p)
-                val outSpec = fonts[currentFontIdx]
-                val inSpec = fonts[targetFontIdx]
-                val blurFactor = sin(p * PI).toFloat()
-                val blurX = if (mode == HelloAnimMode.SVG_LIQUID) {
-                    blurFactor * with(density) { 3.6.dp.toPx() }
-                } else {
-                    blurFactor * with(density) { 4.4.dp.toPx() }
-                }
-                val blurY = if (mode == HelloAnimMode.SVG_LIQUID) {
-                    blurX
-                } else {
-                    blurFactor * with(density) { 1.1.dp.toPx() }
-                }
-                val glidePx = with(density) { 22.dp.toPx() }
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            confetti.draw(this, origin = Offset(size.width / 2f, size.height * cardCenterFromTop), time = time - 0.15f)
+        }
 
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            if (blurX >= 0.5f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                                val qx = ((blurX * 2f).toInt() / 2f).coerceAtLeast(0.5f)
-                                val qy = ((blurY * 2f).toInt() / 2f).coerceAtLeast(0.5f)
-                                renderEffect = android.graphics.RenderEffect
-                                    .createBlurEffect(qx, qy, android.graphics.Shader.TileMode.CLAMP)
-                                    .asComposeRenderEffect()
-                            } else {
-                                renderEffect = null
-                            }
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    // Outgoing font layer
-                    Text(
-                        text = HELLO_PHRASE,
-                        maxLines = 1,
-                        style = TextStyle(
-                            fontFamily = outSpec.family,
-                            fontWeight = outSpec.weight,
-                            fontSize = outSpec.sizeSp.sp,
-                            color = Color.White,
-                        ),
-                        modifier = Modifier.graphicsLayer {
-                            alpha = (1f - t).coerceIn(0f, 1f).pow(1.25f)
-                            if (mode == HelloAnimMode.SVG_LIQUID) {
-                                val s = 1f - 0.05f * t
-                                scaleX = s
-                                scaleY = s
-                            } else {
-                                translationX = -glidePx * t
-                            }
-                        },
-                    )
-                    // Incoming font layer
-                    Text(
-                        text = HELLO_PHRASE,
-                        maxLines = 1,
-                        style = TextStyle(
-                            fontFamily = inSpec.family,
-                            fontWeight = inSpec.weight,
-                            fontSize = inSpec.sizeSp.sp,
-                            color = Color.White,
-                        ),
-                        modifier = Modifier.graphicsLayer {
-                            alpha = t.coerceIn(0f, 1f).pow(1.25f)
-                            if (mode == HelloAnimMode.SVG_LIQUID) {
-                                val s = 1.05f - 0.05f * t
-                                scaleX = s
-                                scaleY = s
-                            } else {
-                                translationX = glidePx * (1f - t)
-                            }
-                        },
-                    )
-                }
+        StudiosProfileIdCard(
+            username = card.username,
+            cardNumber = card.cardNumber,
+            joinedText = card.joinedText,
+            silver = true,
+            sheen = { 0.5f + (tiltY.value + cos(time * 1.4f) * 7f) / 45f },
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = (maxHeight * cardCenterFromTop - (cardWidth / IdCardAspect) / 2).coerceAtLeast(0.dp))
+                .width(cardWidth)
+                .graphicsLayer {
+                    val enter = easeOutBack((time / 0.75f).coerceIn(0f, 1f))
+                    val s = 0.6f + 0.4f * enter
+                    scaleX = s
+                    scaleY = s
+                    alpha = (time / 0.25f).coerceIn(0f, 1f)
+                    rotationZ = -8f * enter
+                    rotationY = (1f - enter) * -55f + tiltY.value + cos(time * 1.4f) * 7f
+                    rotationX = tiltX.value + sin(time * 1.1f) * 4f
+                    cameraDistance = 14f * this.density
+                },
+        )
+
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .navigationBarsPadding()
+                .padding(start = 28.dp, end = 28.dp, bottom = 40.dp)
+                .graphicsLayer {
+                    val p = easeOutCubic(((time - 0.35f) / 0.6f).coerceIn(0f, 1f))
+                    alpha = p
+                    translationY = (1f - p) * 40.dp.toPx()
+                },
+        ) {
+            Text(
+                text = "Hello",
+                color = Color.White,
+                fontSize = 64.sp,
+                lineHeight = 66.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-2).sp,
+            )
+            Text(
+                text = "Welcome to STUDIOS",
+                color = Color.White,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Step 6: DoneStep
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun DoneStep(
+    card: SetupCardInfo,
+    onFinished: () -> Unit,
+) {
+    var time by remember { mutableFloatStateOf(0f) }
+    val currentOnFinished by rememberUpdatedState(onFinished)
+
+    LaunchedEffect(Unit) {
+        var start = 0L
+        while (time * 1000f < DoneMomentMillis) {
+            withFrameNanos { now ->
+                if (start == 0L) start = now
+                time = (now - start) / 1_000_000_000f
             }
+        }
+        currentOnFinished()
+    }
 
-            HelloAnimMode.KINETIC_SCATTER,
-            HelloAnimMode.KINETIC_WAVE,
-            HelloAnimMode.KINETIC_FLIP,
-            HelloAnimMode.KINETIC_CONVERGE,
-            -> {
-                val chars = remember { HELLO_PHRASE.toList() }
-                val halfLen = chars.size / 2f
-                val showNewFont = p >= 0.48f
-                val activeSpec = if (showNewFont) fonts[targetFontIdx] else fonts[currentFontIdx]
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(SetupPalette.Page),
+    ) {
+        val cardWidth = min(maxWidth.value * 0.86f, 420f).dp
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    chars.forEachIndexed { idx, ch ->
-                        // Per-character staggered phase matching 22ms-24ms HTML stagger
-                        val stagger = (idx.toFloat() / chars.size.toFloat()) * 0.22f
-                        val localOut = ((p - stagger * 0.6f) / 0.36f).coerceIn(0f, 1f)
-                        val localIn = ((p - 0.44f - stagger * 0.7f) / 0.38f).coerceIn(0f, 1f)
-                        val intensity = if (!showNewFont) {
-                            easeInOutCubic(localOut)
-                        } else {
-                            1f - easeInOutCubic(localIn)
-                        }
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val ring = easeOutCubic(((time - 0.1f) / 1.0f).coerceIn(0f, 1f))
+            if (ring in 0.001f..0.999f) {
+                drawCircle(
+                    Color.White.copy(alpha = 0.22f * (1f - ring)),
+                    radius = size.width * 0.9f * ring,
+                    center = Offset(size.width / 2f, size.height / 2f),
+                    style = Stroke(width = 2.dp.toPx()),
+                )
+            }
+        }
 
+        Column(
+            modifier = Modifier.align(Alignment.Center),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(68.dp)
+                    .graphicsLayer {
+                        val s = easeOutBack((time / 0.5f).coerceIn(0f, 1f))
+                        scaleX = s
+                        scaleY = s
+                    }
+                    .clip(CircleShape)
+                    .background(SetupPalette.Badge),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = SetupPalette.Page,
+                    modifier = Modifier.size(34.dp),
+                )
+            }
+            Spacer(Modifier.height(18.dp))
+            Text(
+                text = "All good!",
+                color = SetupPalette.Subtitle,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.graphicsLayer { alpha = ((time - 0.2f) / 0.4f).coerceIn(0f, 1f) },
+            )
+            Spacer(Modifier.height(36.dp))
+            StudiosProfileIdCard(
+                username = card.username,
+                cardNumber = card.cardNumber,
+                joinedText = card.joinedText,
+                silver = true,
+                sheen = { 0.3f + time / 2.5f },
+                modifier = Modifier
+                    .width(cardWidth)
+                    .graphicsLayer {
+                        val p = easeOutBack(((time - 0.15f) / 0.8f).coerceIn(0f, 1f))
+                        translationY = (1f - p) * size.height * 1.4f
+                        alpha = ((time - 0.15f) / 0.3f).coerceIn(0f, 1f)
+                        rotationZ = -6f + (1f - p) * 10f
+                        rotationY = sin(time * 1.2f) * 6f
+                        cameraDistance = 14f * this.density
+                    },
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Profile ID Card
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun StudiosProfileIdCard(
+    username: String,
+    cardNumber: String,
+    joinedText: String,
+    modifier: Modifier = Modifier,
+    silver: Boolean = false,
+    sheen: () -> Float = { 0.5f },
+) {
+    val displayName = username.trim().ifEmpty { "Listener" }
+    val initial = displayName.first().uppercaseChar().toString()
+    val shape = RoundedCornerShape(24.dp)
+    val bodyText = if (silver) Color(0xFF111114) else Color(0xFFE0E0E0)
+    val mutedText = if (silver) Color(0xFF3A3A40) else Color(0xFF8A8A8A)
+    val cardSurface = Color(0xFF171717)
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .aspectRatio(IdCardAspect)
+            .clip(shape)
+            .then(if (silver) Modifier.silverSurface(sheen) else Modifier.background(cardSurface)),
+    ) {
+        val unit = maxWidth / 332f
+        Row(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .padding(start = unit * 20f, top = unit * 15f, end = unit * 10f, bottom = unit * 14f),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.MusicNote,
+                    contentDescription = null,
+                    tint = mutedText,
+                    modifier = Modifier.size(unit * 16f),
+                )
+                Spacer(Modifier.weight(1f))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(unit * 78f)
+                            .clip(CircleShape)
+                            .background(if (silver) Color(0xFF3F3F46) else Color(0xFFD0D0D0)),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Text(
-                            text = if (ch == ' ') "\u00A0" else ch.toString(),
-                            style = TextStyle(
-                                fontFamily = activeSpec.family,
-                                fontWeight = activeSpec.weight,
-                                fontSize = activeSpec.sizeSp.sp,
-                                color = Color.White,
-                            ),
-                            modifier = Modifier.graphicsLayer {
-                                cameraDistance = 12f * density.density
-                                when (mode) {
-                                    HelloAnimMode.KINETIC_SCATTER -> {
-                                        val dx = with(density) { ((idx - halfLen) * 8f).dp.toPx() }
-                                        val dy = with(density) { (if (idx % 2 == 0) -18f else 18f).dp.toPx() }
-                                        val rot = if (idx % 2 == 0) -12f else 12f
-                                        alpha = (1f - intensity).coerceIn(0f, 1f)
-                                        translationX = dx * intensity
-                                        translationY = dy * intensity
-                                        rotationZ = rot * intensity
-                                        val s = 1f - 0.15f * intensity
-                                        scaleX = s
-                                        scaleY = s
-                                    }
-
-                                    HelloAnimMode.KINETIC_WAVE -> {
-                                        val dy = with(density) { (-20f).dp.toPx() }
-                                        alpha = 1f - 0.85f * intensity
-                                        translationY = dy * intensity
-                                        val s = 1f + 0.12f * intensity
-                                        scaleX = s
-                                        scaleY = s
-                                    }
-
-                                    HelloAnimMode.KINETIC_FLIP -> {
-                                        val dy = with(density) { 10f.dp.toPx() }
-                                        alpha = (1f - intensity).coerceIn(0f, 1f)
-                                        rotationX = 85f * intensity
-                                        translationY = dy * intensity
-                                    }
-
-                                    HelloAnimMode.KINETIC_CONVERGE -> {
-                                        val spread = with(density) { ((idx - halfLen) * 10f).dp.toPx() }
-                                        alpha = 1f - 0.90f * intensity
-                                        translationX = spread * intensity
-                                        val s = 1f - 0.10f * intensity
-                                        scaleX = s
-                                        scaleY = s
-                                    }
-
-                                    else -> Unit
-                                }
-                            },
+                            text = initial,
+                            color = if (silver) Color.White else Color(0xFF171717),
+                            fontSize = (unit.value * 30f).sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    Spacer(Modifier.width(unit * 16f))
+                    Column(modifier = Modifier.weight(1f)) {
+                        if (silver) {
+                            Text(
+                                text = "ID CARD OF",
+                                color = mutedText,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = (unit.value * 9.5f).sp,
+                            )
+                        }
+                        Text(
+                            text = displayName,
+                            color = bodyText,
+                            fontSize = (unit.value * 25f).sp,
+                            lineHeight = (unit.value * 27f).sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.6).sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(unit * 2f))
+                        Text(
+                            text = joinedText,
+                            color = mutedText,
+                            fontSize = (unit.value * 11f).sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
-            }
-
-            null -> {
-                val spec = fonts[currentFontIdx]
+                Spacer(Modifier.weight(1f))
                 Text(
-                    text = HELLO_PHRASE,
+                    text = cardNumber,
+                    color = mutedText,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = (unit.value * 10.5f).sp,
                     maxLines = 1,
-                    style = TextStyle(
-                        fontFamily = spec.family,
-                        fontWeight = spec.weight,
-                        fontSize = spec.sizeSp.sp,
-                        color = Color.White,
-                    ),
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.align(Alignment.End),
                 )
+            }
+            StudiosMarqueeStrip(
+                text = "STUDIOS",
+                color = if (silver) Color(0xFF2B2B30).copy(alpha = 0.78f) else Color(0xFFDCDCDC),
+                background = if (silver) Color.Black.copy(alpha = 0.16f) else Color(0xFF222222),
+                modifier = Modifier
+                    .width(unit * 42f)
+                    .fillMaxHeight(),
+                fontSizeSp = unit.value * 15.5f,
+            )
+        }
+    }
+}
+
+private const val MarqueePeriodNanos = 5_200_000_000f
+
+@Composable
+private fun StudiosMarqueeStrip(
+    text: String,
+    color: Color,
+    background: Color,
+    fontSizeSp: Float,
+    modifier: Modifier = Modifier,
+) {
+    val measurer = rememberTextMeasurer()
+    val style = remember(color, fontSizeSp) {
+        TextStyle(color = color, fontSize = fontSizeSp.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+    }
+    val layout = remember(text, style) { measurer.measure("$text   ", style) }
+    var progress by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) {
+        var last = 0L
+        while (true) {
+            withFrameNanos { now ->
+                if (last != 0L) progress = (progress + (now - last) / MarqueePeriodNanos) % 1f
+                last = now
+            }
+        }
+    }
+
+    Canvas(modifier = modifier.scallopedStripBackground(background)) {
+        val step = layout.size.width.toFloat().coerceAtLeast(1f)
+        val waveInset = size.width * 0.14f
+        val bandCenterX = waveInset + (size.width - waveInset) / 2f
+        rotate(-90f, pivot = Offset.Zero) {
+            val textTop = bandCenterX - layout.size.height / 2f
+            var x = -size.height - step + progress * step
+            while (x < step) {
+                drawText(layout, topLeft = Offset(x, textTop))
+                x += step
             }
         }
     }
 }
 
-/**
- * True native Android Canvas vector stroke-draw animation (matches Apple "hello" CSS stroke-dashoffset):
- * - 0.00 -> 0.68: Draws the outline path of "Who Listening?" smoothly from start to finish via PathMeasure.
- * - 0.68 -> 1.00: Smoothly fills the glyphs with solid white while keeping crisp edges.
- */
-@Composable
-private fun StrokeDrawHeadingCanvas(
-    text: String,
-    typeface: Typeface,
-    fontSizeSp: Float,
-    progress: Float,
-    modifier: Modifier = Modifier,
-) {
-    val density = LocalDensity.current
-    val textSizePx = with(density) { fontSizeSp.sp.toPx() }
-    val strokeWidthPx = with(density) { 1.8.dp.toPx() }
-
-    val textPath = remember(text, typeface, textSizePx) {
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            this.typeface = typeface
-            this.textSize = textSizePx
+private fun Modifier.scallopedStripBackground(color: Color): Modifier = drawWithCache {
+    val waves = 6
+    val waveH = size.height / waves
+    val amp = (size.width * 0.16f).coerceAtMost(8f * density)
+    val c = waveH * 0.18f
+    val path = Path().apply {
+        moveTo(amp, 0f)
+        for (i in 0 until waves) {
+            val y0 = i * waveH
+            val yMid = y0 + waveH * 0.5f
+            val y1 = (i + 1) * waveH
+            cubicTo(amp, y0 + c, 0f, yMid - c, 0f, yMid)
+            cubicTo(0f, yMid + c, amp, y1 - c, amp, y1)
         }
-        val raw = AndroidPath()
-        paint.getTextPath(text, 0, text.length, 0f, 0f, raw)
-        raw
+        lineTo(size.width, size.height)
+        lineTo(size.width, 0f)
+        close()
     }
-
-    val totalPathLength = remember(textPath) {
-        val pm = PathMeasure(textPath, false)
-        var sum = 0f
-        do {
-            sum += pm.length
-        } while (pm.nextContour())
-        sum.coerceAtLeast(1f)
+    onDrawBehind {
+        drawPath(path, color = color)
     }
+}
 
-    val pathBounds = remember(textPath) {
-        val r = android.graphics.RectF()
-        textPath.computeBounds(r, true)
-        r
-    }
-
-    val scratchPartial = remember { AndroidPath() }
-    val scratchFull = remember { AndroidPath() }
-    val scratchMeasure = remember { PathMeasure() }
-
-    Canvas(modifier = modifier) {
-        val dx = (size.width - pathBounds.width()) / 2f - pathBounds.left
-        val dy = (size.height - pathBounds.height()) / 2f - pathBounds.top
-
-        val strokeFraction = (progress / 0.68f).coerceIn(0f, 1f)
-        val fillAlpha = ((progress - 0.68f) / 0.32f).coerceIn(0f, 1f)
-
-        scratchPartial.rewind()
-        scratchMeasure.setPath(textPath, false)
-        var remaining = totalPathLength * strokeFraction
-        do {
-            val len = scratchMeasure.length
-            if (remaining <= 0f) break
-            if (remaining >= len) {
-                scratchMeasure.getSegment(0f, len, scratchPartial, true)
-                remaining -= len
-            } else {
-                scratchMeasure.getSegment(0f, remaining, scratchPartial, true)
-                remaining = 0f
-            }
-        } while (scratchMeasure.nextContour())
-
-        scratchPartial.offset(dx, dy)
-        val composePartial = scratchPartial.asComposePath()
-
-        if (fillAlpha > 0.005f) {
-            scratchFull.set(textPath)
-            scratchFull.offset(dx, dy)
-            drawPath(
-                path = scratchFull.asComposePath(),
-                color = Color.White.copy(alpha = fillAlpha),
-                style = Fill,
+private fun Modifier.silverSurface(sheen: () -> Float): Modifier = drawWithCache {
+    val base = Brush.linearGradient(
+        0f to Color(0xFFBFC1C6),
+        0.35f to Color(0xFFE9EAEE),
+        0.55f to Color(0xFFA9ABB2),
+        0.8f to Color(0xFFD7D9DE),
+        1f to Color(0xFF9C9EA5),
+        start = Offset.Zero,
+        end = Offset(size.width, size.height),
+    )
+    val lines = (size.height / 3f).toInt()
+    onDrawBehind {
+        drawRect(base)
+        for (i in 0 until lines) {
+            val y = i * 3f
+            drawLine(
+                Color.White.copy(alpha = if (i % 2 == 0) 0.05f else 0.025f),
+                Offset(0f, y),
+                Offset(size.width, y),
+                strokeWidth = 1f,
             )
         }
-
-        val strokeAlpha = (1f - fillAlpha * 0.55f).coerceIn(0.45f, 1f)
-        drawPath(
-            path = composePartial,
-            color = Color.White.copy(alpha = strokeAlpha),
-            style = Stroke(
-                width = strokeWidthPx,
-                cap = StrokeCap.Round,
-                join = StrokeJoin.Round,
+        val center = sheen().coerceIn(-0.2f, 1.2f) * size.width
+        drawRect(
+            Brush.linearGradient(
+                0f to Color.Transparent,
+                0.5f to Color.White.copy(alpha = 0.55f),
+                1f to Color.Transparent,
+                start = Offset(center - size.width * 0.35f, 0f),
+                end = Offset(center + size.width * 0.15f, size.height),
             ),
+            blendMode = BlendMode.Screen,
         )
+    }
+}
+
+private fun easeOutCubic(t: Float): Float = 1f - (1f - t) * (1f - t) * (1f - t)
+
+private fun easeOutBack(t: Float): Float {
+    val c1 = 1.4f
+    val c3 = c1 + 1f
+    val x = t - 1f
+    return 1f + c3 * x * x * x + c1 * x * x
+}
+
+private class SetupConfetti private constructor(private val pieces: List<Piece>) {
+    private class Piece(
+        val vx: Float,
+        val vy: Float,
+        val spin: Float,
+        val flutter: Float,
+        val w: Float,
+        val h: Float,
+        val round: Boolean,
+        val color: Color,
+    )
+
+    fun draw(scope: DrawScope, origin: Offset, time: Float) = with(scope) {
+        if (time <= 0f) return@with
+        val unit = size.minDimension / 400f
+        val gravity = 900f * unit
+        pieces.forEach { p ->
+            val x = origin.x + p.vx * unit * time + sin(time * p.flutter) * 10f * unit
+            val y = origin.y + p.vy * unit * time + 0.5f * gravity * time * time
+            val fade = (1f - ((time - 1.9f) / 0.9f)).coerceIn(0f, 1f)
+            if (fade <= 0f || y > size.height + 20f) return@forEach
+            val w = p.w * unit
+            val h = p.h * unit * (0.35f + 0.65f * abs(cos(time * p.flutter)))
+            rotate(degrees = p.spin * time, pivot = Offset(x, y)) {
+                if (p.round) {
+                    drawCircle(p.color.copy(alpha = p.color.alpha * fade), radius = w / 2f, center = Offset(x, y))
+                } else {
+                    drawRect(
+                        p.color.copy(alpha = p.color.alpha * fade),
+                        topLeft = Offset(x - w / 2f, y - h / 2f),
+                        size = Size(w, h),
+                    )
+                }
+            }
+        }
+    }
+
+    companion object {
+        private val palette = listOf(
+            Color.White,
+            Color(0xFFE9EAEE),
+            Color(0xFFC4C6CC),
+            Color(0xFF9EA1A8),
+            Color(0xFFF5F5F7),
+            Color(0xFF7D8088),
+        )
+
+        fun burst(count: Int, seed: Int): SetupConfetti {
+            val random = Random(seed)
+            val pieces = List(count) {
+                val angle = (-PI / 2 + (random.nextFloat() - 0.5f) * PI * 1.25f).toFloat()
+                val speed = 260f + random.nextFloat() * 420f
+                Piece(
+                    vx = cos(angle) * speed,
+                    vy = sin(angle) * speed,
+                    spin = (random.nextFloat() - 0.5f) * 720f,
+                    flutter = 4f + random.nextFloat() * 8f,
+                    w = 5f + random.nextFloat() * 6f,
+                    h = 3f + random.nextFloat() * 4f,
+                    round = random.nextFloat() < 0.25f,
+                    color = palette[random.nextInt(palette.size)],
+                )
+            }
+            return SetupConfetti(pieces)
+        }
     }
 }

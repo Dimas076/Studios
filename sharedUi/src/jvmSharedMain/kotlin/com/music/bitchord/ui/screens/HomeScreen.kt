@@ -1,4 +1,10 @@
 package com.music.bitchord.ui.screens
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.AnimatedVisibility
 
 
 import com.music.bitchord.ui.components.trackArtSize
@@ -12,6 +18,13 @@ import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import com.music.bitchord.ui.components.longPressMenuClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -199,6 +212,8 @@ fun HomeScreen(
     replayYear: ReplayYearBadge? = null,
     headerSlot: (@Composable () -> Unit)? = null,
     onPullToSearch: (() -> Unit)? = null,
+    pillBackdropSourceModifier: (@Composable () -> Modifier)? = null,
+    pillGlassModifier: (@Composable () -> Modifier)? = null,
 ) {
     // Top Picks' pictures and motion wait for the feed — see LocalArtworkImages.
     val feedReady = state !is UiState.Loading
@@ -296,6 +311,9 @@ fun HomeScreen(
         Ios26PullToSearchContainer(
             listState = listState,
             onTriggerSearch = onPullToSearch,
+            isHome = true,
+            pillBackdropSourceModifier = pillBackdropSourceModifier,
+            pillGlassModifier = pillGlassModifier,
             modifier = modifier,
             content = homeBody,
         )
@@ -862,6 +880,7 @@ fun VideoShelfCard(
 ) {
     Column(
         modifier = modifier
+            .then(if (item.browseId != null) Modifier.materialSharedBounds(key = "card_${item.browseId}") else Modifier)
             .longPressMenuClickable(
                 onClick = onClick,
                 onLongClick = onLongPress,
@@ -1124,35 +1143,39 @@ internal fun ShelfCard(
 
 
 @Composable
-private fun Ios26PullToSearchContainer(
+internal fun Ios26PullToSearchContainer(
     listState: LazyListState,
     onTriggerSearch: () -> Unit,
     modifier: Modifier = Modifier,
+    isHome: Boolean = false,
+    pillBackdropSourceModifier: (@Composable () -> Modifier)? = null,
+    pillGlassModifier: (@Composable () -> Modifier)? = null,
     content: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
-    // Lighter, more comfortable pull threshold (54.dp)
     val thresholdPx = with(density) { 54.dp.toPx() }
     val pullAnim = remember { Animatable(0f) }
     var rawPull by remember { mutableFloatStateOf(0f) }
     var armed by remember { mutableStateOf(false) }
 
-    val scrollToTopTrigger by com.music.bitchord.ui.SpotifyModState.homeScrollToTopTrigger.collectAsState()
-    LaunchedEffect(scrollToTopTrigger) {
-        if (scrollToTopTrigger > 0) {
-            listState.animateScrollToItem(0)
+    if (isHome) {
+        val scrollToTopTrigger by com.music.bitchord.ui.SpotifyModState.homeScrollToTopTrigger.collectAsState()
+        LaunchedEffect(scrollToTopTrigger) {
+            if (scrollToTopTrigger > 0) {
+                listState.animateScrollToItem(0)
+            }
         }
-    }
 
-    val isScrolled by remember(listState) {
-        derivedStateOf {
-            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 180
+        val isScrolled by remember(listState) {
+            derivedStateOf {
+                listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 180
+            }
         }
-    }
-    LaunchedEffect(isScrolled) {
-        com.music.bitchord.ui.SpotifyModState.homeScrolled.value = isScrolled
+        LaunchedEffect(isScrolled) {
+            com.music.bitchord.ui.SpotifyModState.homeScrolled.value = isScrolled
+        }
     }
 
     val connection = remember(listState, thresholdPx, onTriggerSearch) {
@@ -1172,7 +1195,7 @@ private fun Ios26PullToSearchContainer(
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
                 val atTop = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
                 if (source == NestedScrollSource.UserInput && atTop && available.y > 0f) {
-                    rawPull += available.y * 0.72f
+                    rawPull += available.y * 0.74f
                     val damped = rawPull / (1f + rawPull / (thresholdPx * 2.3f))
                     scope.launch { pullAnim.snapTo(damped) }
                     if (damped >= thresholdPx && !armed) {
@@ -1206,10 +1229,44 @@ private fun Ios26PullToSearchContainer(
 
     val pullPx = pullAnim.value
     val progress = (pullPx / thresholdPx).coerceIn(0f, 1.35f)
+    // Unified 1-system Search pill state across Explore/Library/Radio (stays collapsed on tab switch with bouncy pulse; Home is special & stays full)
+    val globalCollapsed by com.music.bitchord.ui.SpotifyModState.searchPillCollapsed.collectAsState()
+    val tabBounceTrigger by com.music.bitchord.ui.SpotifyModState.searchPillTabBounceTrigger.collectAsState()
+    val tabBounceScale = remember { Animatable(1f) }
+    var collapseEpoch by remember { mutableIntStateOf(0) }
+    val isPullingNow = pullPx > 12f
+    LaunchedEffect(isHome, tabBounceTrigger) {
+        if (!isHome && globalCollapsed) {
+            tabBounceScale.snapTo(1f)
+            tabBounceScale.animateTo(1.20f, spring(dampingRatio = 0.45f, stiffness = 560f))
+            tabBounceScale.animateTo(1f, spring(dampingRatio = 0.52f, stiffness = 420f))
+        }
+    }
+    LaunchedEffect(isHome, isPullingNow) {
+        if (!isHome) {
+            if (isPullingNow) {
+                com.music.bitchord.ui.SpotifyModState.searchPillCollapsed.value = false
+            } else {
+                collapseEpoch++
+            }
+        }
+    }
+    LaunchedEffect(isHome, collapseEpoch, isPullingNow, globalCollapsed) {
+        if (!isHome && !isPullingNow && !globalCollapsed) {
+            kotlinx.coroutines.delay(3000L)
+            com.music.bitchord.ui.SpotifyModState.searchPillCollapsed.value = true
+        }
+    }
+    val pillExpanded = isHome || !globalCollapsed
     val smoothProgress by animateFloatAsState(
         targetValue = progress,
-        animationSpec = spring(dampingRatio = 0.66f, stiffness = 380f),
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = 380f),
         label = "pullSearchSmooth",
+    )
+    val armedPopScale by animateFloatAsState(
+        targetValue = if (armed) 1.07f else 1f,
+        animationSpec = spring(dampingRatio = 0.52f, stiffness = 460f),
+        label = "pullSearchArmedPop",
     )
     LaunchedEffect(smoothProgress) {
         com.music.bitchord.ui.SpotifyModState.searchPullProgress.value = smoothProgress
@@ -1218,152 +1275,203 @@ private fun Ios26PullToSearchContainer(
     val headerFade by remember(listState) {
         derivedStateOf {
             if (listState.firstVisibleItemIndex > 0) 0f
-            else (1f - listState.firstVisibleItemScrollOffset / 200f).coerceIn(0f, 1f)
+            else (1f - listState.firstVisibleItemScrollOffset / 180f).coerceIn(0f, 1f)
         }
     }
     Box(modifier = modifier.fillMaxSize().nestedScroll(connection)) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .then(pillBackdropSourceModifier?.invoke() ?: Modifier)
                 .graphicsLayer { translationY = pullPx * 0.48f },
         ) {
             content()
         }
 
-        // Unified Parallax Pull-Down-to-Search Header:
-        // - Magnifying glass scales together with "Search" in one unified graphicsLayer
-        // - Dynamic 1 -> 2 -> 3 arrows growing with pull depth
-        // - Morphs smoothly into SearchScreen's Search Bar on trigger
         if (headerFade > 0.04f || pullPx > 1f) {
-            val idleTransition = rememberInfiniteTransition(label = "searchHintIdle")
-            val arrowBob by idleTransition.animateFloat(
-                initialValue = -2f,
-                targetValue = 3f,
+            val idleTransition = rememberInfiniteTransition(label = "searchHintCascade")
+            val wavePhase by idleTransition.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
                 animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
-                    repeatMode = RepeatMode.Reverse,
+                    animation = tween(durationMillis = 1250, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Restart,
                 ),
-                label = "arrowBob",
+                label = "chevronWave",
             )
             val pClamped = smoothProgress.coerceIn(0f, 1.25f)
+            val outlineFraction = smoothProgress.coerceIn(0f, 1f)
             val pullActive = (pullPx > 1.5f)
-            val unifiedScale = 1f + 0.50f * pClamped
-            val textAlpha = if (pullActive) {
-                (0.56f + 0.44f * (pClamped / 0.78f).coerceIn(0f, 1f)).coerceIn(0f, 1f)
-            } else {
-                headerFade * 0.54f
-            }
-            val pillBgAlpha = ((pClamped - 0.12f) / 0.78f).coerceIn(0f, 1f)
+            val unifiedScale = (1f + 0.36f * pClamped) * armedPopScale * tabBounceScale.value
+            val textAlpha = if (pullActive) 1f else (headerFade * 0.90f)
+            val wave1 = kotlin.math.sin(wavePhase * kotlin.math.PI).toFloat().coerceIn(0f, 1f)
+            val wave2Phase = (wavePhase + 0.68f) % 1f
+            val wave2 = kotlin.math.sin(wave2Phase * kotlin.math.PI).toFloat().coerceIn(0f, 1f)
 
             Column(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .statusBarsPadding()
-                    .padding(top = 15.dp)
+                    .padding(top = if (isHome) 13.dp else 16.dp)
                     .graphicsLayer {
                         translationY = pullPx * 0.52f
                         alpha = if (pullActive) 1f else headerFade
                     },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                // Pill + Magnifying glass + "Search" all scale together smoothly & bouncily!
+                // Slightly translucent Liquid Glass pill (same native glass engine & settings as navbar)
+                // with progressive thin white outline tracing 0% -> 100% around perimeter as you pull down!
+                val glassMod = pillGlassModifier?.invoke()
+                    ?: Modifier
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.08f))
+
                 Box(
                     modifier = Modifier
                         .graphicsLayer {
                             scaleX = unifiedScale
                             scaleY = unifiedScale
                         }
-                        .clip(CircleShape)
-                        .background(
-                            if (armed) Color(0xFF1ED760).copy(alpha = 0.24f * pillBgAlpha)
-                            else Color.White.copy(alpha = 0.16f * pillBgAlpha),
-                        )
-                        .padding(
-                            horizontal = (8f + 10f * pillBgAlpha).dp,
-                            vertical = (3f + 3f * pillBgAlpha).dp,
-                        ),
+                        .then(glassMod),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        if (pillBgAlpha > 0.12f) {
-                            Icon(
-                                imageVector = Icons.Rounded.Search,
-                                contentDescription = null,
-                                tint = if (armed) Color(0xFF1ED760) else Color.White,
-                                modifier = Modifier
-                                    .size(13.5.dp)
-                                    .graphicsLayer { alpha = pillBgAlpha },
+                    // Progressive thin white perimeter outline tracing around the pill as pull deepens
+                    if (outlineFraction > 0.01f) {
+                        val fullPath = remember { Path() }
+                        val segPath = remember { Path() }
+                        val pathMeasure = remember { PathMeasure() }
+                        Canvas(modifier = Modifier.matchParentSize()) {
+                            val strokePx = 1.25.dp.toPx()
+                            val inset = strokePx * 0.5f
+                            val r = (size.height - strokePx) * 0.5f
+                            fullPath.reset()
+                            fullPath.addRoundRect(
+                                RoundRect(
+                                    left = inset,
+                                    top = inset,
+                                    right = size.width - inset,
+                                    bottom = size.height - inset,
+                                    cornerRadius = CornerRadius(r, r),
+                                ),
+                            )
+                            pathMeasure.setPath(fullPath, false)
+                            segPath.reset()
+                            val len = pathMeasure.length
+                            pathMeasure.getSegment(0f, len * outlineFraction, segPath, true)
+                            drawPath(
+                                path = segPath,
+                                color = Color.White.copy(alpha = if (armed) 0.96f else (0.55f + 0.40f * outlineFraction)),
+                                style = Stroke(width = strokePx, cap = StrokeCap.Round),
                             )
                         }
-                        Text(
-                            text = "Search",
-                            color = if (armed) Color(0xFF1ED760) else Color.White,
-                            fontSize = 11.5.sp,
-                            fontWeight = if (pullActive) FontWeight.Bold else FontWeight.Medium,
-                            modifier = Modifier.graphicsLayer { alpha = textAlpha },
+                    }
+
+                    val showPillLabel = isHome || pillExpanded || pullActive
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clickable(
+                                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                                indication = null,
+                            ) { onTriggerSearch() }
+                            .padding(
+                                horizontal = if (showPillLabel) (12f + 6f * outlineFraction).dp else 9.dp,
+                                vertical = if (showPillLabel) (4.5f + 2f * outlineFraction).dp else 7.dp,
+                            ),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = "Search",
+                            tint = Color.White,
+                            modifier = Modifier
+                                .size(if (showPillLabel) 13.5.dp else 15.dp)
+                                .graphicsLayer { alpha = textAlpha },
                         )
+                        AnimatedVisibility(
+                            visible = showPillLabel,
+                            enter = expandHorizontally(spring(dampingRatio = 0.78f, stiffness = 360f)) + fadeIn(tween(200)),
+                            exit = shrinkHorizontally(spring(dampingRatio = 0.86f, stiffness = 380f)) + fadeOut(tween(150)),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Spacer(Modifier.width(5.5.dp))
+                                Text(
+                                    text = "Search",
+                                    color = Color.White,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = if (pullActive || armed) FontWeight.Bold else FontWeight.SemiBold,
+                                    letterSpacing = 0.25.sp,
+                                    modifier = Modifier.graphicsLayer { alpha = textAlpha },
+                                )
+                            }
+                        }
                     }
                 }
 
-                // Dynamic 1 -> 2 -> 3 arrows, each scaling larger as pull gets deeper
-                val arrow2Progress = ((pClamped - 0.22f) / 0.32f).coerceIn(0f, 1f)
-                val arrow3Progress = ((pClamped - 0.54f) / 0.32f).coerceIn(0f, 1f)
-                val arrowTint = if (armed) Color(0xFF1ED760) else Color.White
+                // Pure white cascading arrows (no green tint)
+                val arrow2Progress = ((pClamped - 0.20f) / 0.30f).coerceIn(0f, 1f)
+                val arrow3Progress = ((pClamped - 0.50f) / 0.30f).coerceIn(0f, 1f)
 
+                AnimatedVisibility(
+                    visible = isHome || pillExpanded || pullActive,
+                    enter = fadeIn(tween(220)),
+                    exit = fadeOut(tween(180)),
+                ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy((-6).dp),
-                    modifier = Modifier.padding(top = (2f + 5f * pClamped).dp),
+                    verticalArrangement = Arrangement.spacedBy((-7).dp),
+                    modifier = Modifier.padding(top = (2f + 4f * pClamped).dp),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.KeyboardArrowDown,
                         contentDescription = null,
-                        tint = arrowTint,
+                        tint = Color.White,
                         modifier = Modifier
-                            .size(14.dp)
+                            .size(16.dp)
                             .graphicsLayer {
-                                val sc = 1f + 0.38f * pClamped
+                                val sc = if (pullActive) (1f + 0.34f * pClamped) else (0.94f + 0.12f * wave1)
                                 scaleX = sc
                                 scaleY = sc
-                                alpha = textAlpha
-                                translationY = if (pullActive) pClamped * 3f else arrowBob
+                                alpha = if (pullActive) 1f else (headerFade * (0.40f + 0.56f * wave1))
+                                translationY = if (pullActive) pClamped * 3.5f else (wave1 * 4.5f)
                             },
                     )
-                    if (arrow2Progress > 0.02f) {
+                    if (!pullActive || arrow2Progress > 0.02f) {
                         Icon(
                             imageVector = Icons.Rounded.KeyboardArrowDown,
                             contentDescription = null,
-                            tint = arrowTint,
+                            tint = Color.White,
                             modifier = Modifier
-                                .size(16.dp)
+                                .size(if (pullActive) 17.dp else 16.dp)
                                 .graphicsLayer {
-                                    val sc = (0.45f + 0.85f * arrow2Progress) * (1f + 0.16f * pClamped)
+                                    val sc = if (pullActive) {
+                                        (0.50f + 0.78f * arrow2Progress) * (1f + 0.14f * pClamped)
+                                    } else {
+                                        0.90f + 0.14f * wave2
+                                    }
                                     scaleX = sc
                                     scaleY = sc
-                                    alpha = arrow2Progress * textAlpha
-                                    translationY = arrow2Progress * 3f
+                                    alpha = if (pullActive) arrow2Progress else (headerFade * (0.24f + 0.66f * wave2))
+                                    translationY = if (pullActive) arrow2Progress * 4f else (wave2 * 5.2f)
                                 },
                         )
                     }
-                    if (arrow3Progress > 0.02f) {
+                    if (pullActive && arrow3Progress > 0.02f) {
                         Icon(
                             imageVector = Icons.Rounded.KeyboardArrowDown,
                             contentDescription = null,
-                            tint = arrowTint,
+                            tint = Color.White,
                             modifier = Modifier
-                                .size(18.dp)
+                                .size(19.dp)
                                 .graphicsLayer {
-                                    val sc = (0.45f + 0.95f * arrow3Progress) * (1f + 0.18f * pClamped)
+                                    val sc = (0.50f + 0.88f * arrow3Progress) * (1f + 0.18f * pClamped)
                                     scaleX = sc
                                     scaleY = sc
-                                    alpha = arrow3Progress * textAlpha
-                                    translationY = arrow3Progress * 4f
+                                    alpha = arrow3Progress
+                                    translationY = arrow3Progress * 5f
                                 },
                         )
                     }
+                }
                 }
             }
         }

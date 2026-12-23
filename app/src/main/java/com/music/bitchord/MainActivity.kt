@@ -1,4 +1,7 @@
 package com.music.bitchord
+import androidx.compose.foundation.border
+
+import com.music.bitchord.ui.components.liquidGlass
 
 import androidx.compose.ui.platform.createLifecycleAwareWindowRecomposer
 
@@ -26,6 +29,7 @@ import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import com.music.bitchord.ui.components.LocalAnimatedVisibilityScope
 import com.music.bitchord.ui.components.LocalSharedTransitionScope
+import com.music.bitchord.ui.components.materialSharedBounds
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.painterResource
@@ -155,7 +159,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.music.bitchord.auth.DiscordLoginScreen
 import com.music.bitchord.auth.SpotifyLoginScreen
 import com.music.bitchord.auth.WebSessionMode
-import com.music.bitchord.auth.YtMusicLoginScreen
+import com.music.bitchord.auth.StudiosYouTubeSignInSheet
 import com.music.bitchord.data.AppUpdateChecker
 import com.music.bitchord.data.LocalMediaRepository
 import com.music.bitchord.data.listentogether.JamInviteLink
@@ -560,15 +564,14 @@ class MainActivity : AppCompatActivity() {
                     LaunchedEffect(blurBridgeTrigger) {
                         if (blurBridgeTrigger > 0L) {
                             onboardingBridgeBlur.snapTo(0f)
-                            // Phase 1 (2.0s): increasingly blur over the last 2s of video into peak blur (GPU-tuned 28px)
+                            // Refined medium-length smooth blur bridge into Home (luxurious yet never sluggish)
                             onboardingBridgeBlur.animateTo(
-                                targetValue = 28f,
-                                animationSpec = tween(durationMillis = 2000, easing = FastOutSlowInEasing),
+                                targetValue = 20f,
+                                animationSpec = tween(durationMillis = 380, easing = FastOutSlowInEasing),
                             )
-                            // Phase 2 (2.5s): gently unblur on Home screen (total 4.5s seamless blur bridge)
                             onboardingBridgeBlur.animateTo(
                                 targetValue = 0f,
-                                animationSpec = tween(durationMillis = 2500, easing = FastOutSlowInEasing),
+                                animationSpec = tween(durationMillis = 560, easing = FastOutSlowInEasing),
                             )
                         }
                     }
@@ -738,6 +741,7 @@ private fun BitChordApp(
     // rather than inside the bar because the page's scroll is what drives it,
     // and the page is a sibling of the bar rather than a child.
     val navBarScroll = rememberFloatingTabBarScrollConnection()
+    var searchReturnTab by rememberSaveable { mutableIntStateOf(TAB_HOME) }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     // Explore loads the first time it's shown, not at launch beside Home.
     LaunchedEffect(selectedTab) {
@@ -1135,6 +1139,33 @@ private fun BitChordApp(
     val selectedChannelName by viewModel.selectedChannelName.collectAsStateWithLifecycle()
     val googleAccounts by viewModel.googleAccounts.collectAsStateWithLifecycle()
     val activeAccountId by viewModel.activeAccountId.collectAsStateWithLifecycle()
+    // Monthly Time Leaderboard sync (runs while signed in to YouTube Music, resets Day 1 each month)
+    LaunchedEffect(signedIn, activeAccountId, account?.name, account?.thumbnailUrl) {
+        if (!signedIn) return@LaunchedEffect
+        val accId = activeAccountId.orEmpty().ifBlank { account?.email.orEmpty() }
+        val displayName = com.music.bitchord.data.listentogether.ListenTogether.nickname()
+            .ifBlank { account?.name.orEmpty() }
+        if (accId.isBlank() || displayName.isBlank()) return@LaunchedEffect
+        // Defer non-critical leaderboard network sync until after first frames settle
+        kotlinx.coroutines.delay(4_500L)
+        com.music.bitchord.data.TimeLeaderboardSync.syncToWebsite(
+            context = context,
+            accountId = accId,
+            name = displayName,
+            avatarUrl = account?.thumbnailUrl,
+            deltaSeconds = 10L,
+        )
+        while (true) {
+            kotlinx.coroutines.delay(60_000L)
+            com.music.bitchord.data.TimeLeaderboardSync.syncToWebsite(
+                context = context,
+                accountId = accId,
+                name = displayName,
+                avatarUrl = account?.thumbnailUrl,
+                deltaSeconds = 60L,
+            )
+        }
+    }
     val activeProfileId by viewModel.activeProfileId.collectAsStateWithLifecycle()
     LaunchedEffect(googleAccounts, activeAccountId, activeProfileId) {
         val activeAcc = googleAccounts.firstOrNull { it.accountId == activeAccountId } ?: googleAccounts.firstOrNull()
@@ -1440,6 +1471,12 @@ private fun BitChordApp(
     val moodsGridState = rememberLazyGridState()
     val searchListState = rememberLazyListState()
     val mixesListState = rememberLazyListState()
+    val (pillSourceMod, pillGlassMod) = rememberPullPillGlassPair(glassActive, reduceDynamicBlur)
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == TAB_EXPLORE || selectedTab == TAB_RADIO || selectedTab == TAB_LIBRARY) {
+            com.music.bitchord.ui.SpotifyModState.searchPillTabBounceTrigger.value = System.currentTimeMillis()
+        }
+    }
     val currentListState = when (selectedTab) {
         TAB_HOME -> homeListState
         TAB_EXPLORE -> if (selectedMoodGenre == null) exploreListState else moodGenreListState
@@ -2744,7 +2781,7 @@ private fun BitChordApp(
     // The story has its own soundtrack: whatever was playing stops for it, and
     // stays stopped after, rather than coming back in under the last card.
     LaunchedEffect(yearStoryOpen) { if (yearStoryOpen) controller?.pause() }
-    LaunchedEffect(Unit) { kotlinx.coroutines.delay(2500L); com.music.bitchord.data.StudiosUpdateChecker.checkOnce() }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(5500L); com.music.bitchord.data.StudiosUpdateChecker.checkOnce() }
     val replayCards = remember(replay.summary) {
         replay.summary?.takeUnless { it.isEmpty }?.cards(context).orEmpty()
     }
@@ -2814,6 +2851,63 @@ private fun BitChordApp(
                         it.memberId == playback.startedBy
                     }?.displayName?.takeIf(String::isNotBlank)
             }
+        val activePlayerStyle by com.music.bitchord.ui.SpotifyModState.mediaPlayerStyle.collectAsStateWithLifecycle()
+        val styleSelectorOpen by com.music.bitchord.ui.SpotifyModState.playerStyleSelectorOpen.collectAsStateWithLifecycle()
+        val defaultPlayerZoomState = animateFloatAsState(
+            targetValue = if (styleSelectorOpen) 0.66f else 1f,
+            animationSpec = spring(dampingRatio = 0.82f, stiffness = 280f),
+            label = "defaultPlayerStyleZoom",
+        )
+        val styleRounded32 = remember { RoundedCornerShape(32.dp) }
+        val styleHaptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+        Box(modifier = Modifier.fillMaxSize()) {
+        // STRICT CULLING: Do NOT compose NowPlayingScreen at all when an alternate style is active!
+        if (activePlayerStyle == com.music.bitchord.ui.PlayerStyle.ORIGINAL) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(styleSelectorOpen) {
+                    if (styleSelectorOpen) return@pointerInput
+                    awaitPointerEventScope {
+                        while (true) {
+                            val downEv = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Final)
+                            val down = downEv.changes.firstOrNull { it.pressed && !it.previousPressed && !it.isConsumed }
+                                ?: continue
+                            val downId = down.id
+                            val downPos = down.position
+                            val startMs = android.os.SystemClock.uptimeMillis()
+                            var cancelled = false
+                            while (true) {
+                                val rem = (560L - (android.os.SystemClock.uptimeMillis() - startMs)).coerceAtLeast(1L)
+                                val nextEv = withTimeoutOrNull(rem) {
+                                    awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Final)
+                                }
+                                if (nextEv == null) {
+                                    if (!cancelled) {
+                                        styleHaptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                        com.music.bitchord.ui.SpotifyModState.playerStyleSelectorOpen.value = true
+                                    }
+                                    break
+                                }
+                                val ch = nextEv.changes.firstOrNull { it.id == downId }
+                                if (ch == null || !ch.pressed || ch.isConsumed || (ch.position - downPos).getDistance() > 22f) {
+                                    cancelled = true
+                                    break
+                                }
+                            }
+                        }
+                    }
+                }
+                .graphicsLayer {
+                    val z = defaultPlayerZoomState.value
+                    scaleX = z
+                    scaleY = z
+                    if (z < 0.995f) {
+                        clip = true
+                        shape = styleRounded32
+                    }
+                },
+        ) {
         NowPlayingScreen(
             song = displayedSong,
             playedBy = playedBy,
@@ -3111,6 +3205,53 @@ private fun BitChordApp(
                 }
             },
         )
+        }
+        }
+        if (activePlayerStyle != com.music.bitchord.ui.PlayerStyle.ORIGINAL || styleSelectorOpen) {
+        com.music.bitchord.ui.player.StudiosPlayerStylesOverlay(
+            song = displayedSong,
+            isPlaying = player.isPlaying,
+            likeStatus = likeStatusOf(song),
+            shuffleEnabled = shuffleEnabled,
+            repeatMode = player.repeatMode,
+            durationMs = player.durationMs,
+            onPlayPause = { togglePlayPause() },
+            onNext = { controller?.seekToNextMediaItem() },
+            onPrevious = { controller?.seekToPrevious() },
+            onSeekTo = { target ->
+                controller?.let { p ->
+                    val dur = p.duration
+                    p.seekTo(
+                        if (dur > 0) target.coerceIn(0L, (dur - SEEK_END_GUARD_MS).coerceAtLeast(0L))
+                        else target.coerceAtLeast(0L),
+                    )
+                }
+            },
+            onToggleLike = { toggleLikeOf(song) },
+            onToggleShuffle = { controller?.toggleShuffle() },
+            onCycleRepeat = {
+                controller?.let {
+                    val next = when (it.repeatMode) {
+                        Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                        Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                        else -> Player.REPEAT_MODE_OFF
+                    }
+                    AppSettings.setRepeatMode(next)
+                    it.repeatMode = next
+                }
+            },
+            onOpenMenu = {
+                menuFromQueue = false
+                menuFromPlayer = true
+                songMenuOrigin = null
+                songMenuAnchor = MenuAnchor.consume()
+                songActions = song
+                if (!AppSettings.reduceDynamicBlur.value && !playerLiveCanvas) playerBackdrop.capture()
+            },
+            onDismissPlayer = dismissPlayer,
+        )
+        }
+        }
     }
 
     // One step back, from anywhere: the page on top of the stack, then a mood
@@ -3220,6 +3361,8 @@ private fun BitChordApp(
                 .snapshotBackdropSource(pageBackdrop, floor = MaterialTheme.colorScheme.background),
         ) {
             Box(Modifier.weight(1f).fillMaxHeight()) {
+                SharedTransitionLayout {
+                    CompositionLocalProvider(LocalSharedTransitionScope provides this@SharedTransitionLayout) {
                 AnimatedContent(
                     // Whatever is on top of the back stack — see [AppNavigator].
                     targetState = when {
@@ -3272,11 +3415,115 @@ private fun BitChordApp(
                         val dTarget = target.depth()
                         val isPush = !tabSwap && !libraryShowAllSwap && (dTarget > dInit || (dTarget > 0 && dInit == dTarget && initial.key != target.key))
                         val isPop = !tabSwap && !libraryShowAllSwap && dTarget < dInit
-                        com.music.bitchord.ui.utils.AppMotion.screenTransition(
-                            forward = !(tabSwap || libraryShowAllSwap),
-                            isPush = isPush,
-                            isPop = isPop,
-                        )
+                        val smoothEase = androidx.compose.animation.core.CubicBezierEasing(0.18f, 1f, 0.30f, 1f)
+                        if (tabSwap || libraryShowAllSwap) {
+                            // Smooth slightly-slower Zoom-Out -> Normal transition (zero black flash, silky settle)
+                            androidx.compose.animation.ContentTransform(
+                                targetContentEnter = androidx.compose.animation.fadeIn(tween(340, easing = smoothEase)) +
+                                    androidx.compose.animation.scaleIn(
+                                        initialScale = 0.925f,
+                                        animationSpec = tween(420, easing = smoothEase),
+                                    ),
+                                initialContentExit = androidx.compose.animation.fadeOut(
+                                    tween(220, delayMillis = 80, easing = smoothEase),
+                                ) + androidx.compose.animation.scaleOut(
+                                    targetScale = 0.95f,
+                                    animationSpec = tween(320, easing = smoothEase),
+                                ),
+                                targetContentZIndex = 1f,
+                            )
+                        } else if (
+                            (initial is AppDestination.Route && initial.entry.route == AppRoute.Settings &&
+                                target is AppDestination.Route && target.entry.route is AppRoute.SettingsSection) ||
+                            (initial is AppDestination.Route && initial.entry.route is AppRoute.SettingsSection &&
+                                target is AppDestination.Route && target.entry.route == AppRoute.Settings)
+                        ) {
+                            val openingSub = target is AppDestination.Route && target.entry.route is AppRoute.SettingsSection
+                            val useGridMorph = com.music.bitchord.ui.components.MochyContainerRegistry.settingsGridTransformActive
+                            if (useGridMorph) {
+                                // Exact Mochy NavigationBuilder.kt + ContainerTransform.kt recipe:
+                                // Open: sub-page morphs from card (spring 0.88 / 150) while Settings scales to 0.92 & dims.
+                                // Close: sub-page morphs back (tween 600ms) while Settings scales 0.92 -> 1.0 & brightens.
+                                if (openingSub) {
+                                    androidx.compose.animation.ContentTransform(
+                                        targetContentEnter = androidx.compose.animation.fadeIn(tween(220, easing = smoothEase)),
+                                        initialContentExit = androidx.compose.animation.fadeOut(
+                                            tween(360, easing = smoothEase),
+                                            targetAlpha = 0.28f,
+                                        ) + androidx.compose.animation.scaleOut(
+                                            targetScale = 0.92f,
+                                            animationSpec = spring(
+                                                dampingRatio = com.music.bitchord.ui.components.ContainerOpenDamping,
+                                                stiffness = com.music.bitchord.ui.components.ContainerOpenStiffness,
+                                            ),
+                                        ),
+                                        targetContentZIndex = 1f,
+                                    )
+                                } else {
+                                    androidx.compose.animation.ContentTransform(
+                                        targetContentEnter = androidx.compose.animation.fadeIn(
+                                            tween(
+                                                com.music.bitchord.ui.components.ContainerCloseMillis,
+                                                easing = com.music.bitchord.ui.components.ContainerCloseEasing,
+                                            ),
+                                            initialAlpha = 0.28f,
+                                        ) + androidx.compose.animation.scaleIn(
+                                            initialScale = 0.92f,
+                                            animationSpec = tween(
+                                                com.music.bitchord.ui.components.ContainerCloseMillis,
+                                                easing = com.music.bitchord.ui.components.ContainerCloseEasing,
+                                            ),
+                                        ),
+                                        initialContentExit = androidx.compose.animation.fadeOut(
+                                            tween(260, easing = com.music.bitchord.ui.components.ContainerCloseEasing),
+                                        ),
+                                        targetContentZIndex = 0f,
+                                    )
+                                }
+                            } else {
+                                // List mode or wide screen: classic smooth slide + fade
+                                if (openingSub) {
+                                    androidx.compose.animation.ContentTransform(
+                                        targetContentEnter = androidx.compose.animation.slideInHorizontally(
+                                            animationSpec = tween(320, easing = smoothEase),
+                                            initialOffsetX = { it / 3 },
+                                        ) + androidx.compose.animation.fadeIn(tween(260, easing = smoothEase)),
+                                        initialContentExit = androidx.compose.animation.slideOutHorizontally(
+                                            animationSpec = tween(320, easing = smoothEase),
+                                            targetOffsetX = { -it / 6 },
+                                        ) + androidx.compose.animation.fadeOut(tween(220, easing = smoothEase)),
+                                        targetContentZIndex = 1f,
+                                    )
+                                } else {
+                                    androidx.compose.animation.ContentTransform(
+                                        targetContentEnter = androidx.compose.animation.slideInHorizontally(
+                                            animationSpec = tween(300, easing = smoothEase),
+                                            initialOffsetX = { -it / 6 },
+                                        ) + androidx.compose.animation.fadeIn(tween(240, easing = smoothEase)),
+                                        initialContentExit = androidx.compose.animation.slideOutHorizontally(
+                                            animationSpec = tween(300, easing = smoothEase),
+                                            targetOffsetX = { it / 3 },
+                                        ) + androidx.compose.animation.fadeOut(tween(220, easing = smoothEase)),
+                                        targetContentZIndex = 0f,
+                                    )
+                                }
+                            }
+                        } else {
+                            // Other pushed pages & detail pages: silky Zoom-Out -> Normal entry and exit
+                            androidx.compose.animation.ContentTransform(
+                                targetContentEnter = androidx.compose.animation.fadeIn(tween(340, easing = smoothEase)) +
+                                    androidx.compose.animation.scaleIn(
+                                        initialScale = 0.92f,
+                                        animationSpec = tween(420, easing = smoothEase),
+                                    ),
+                                initialContentExit = androidx.compose.animation.fadeOut(tween(260, easing = smoothEase)) +
+                                    androidx.compose.animation.scaleOut(
+                                        targetScale = 0.94f,
+                                        animationSpec = tween(340, easing = smoothEase),
+                                    ),
+                                targetContentZIndex = if (isPop) 0f else 1f,
+                            )
+                        }
                     },
                     modifier = Modifier
                         .graphicsLayer {
@@ -3816,7 +4063,17 @@ private fun BitChordApp(
                                     null
                                 },
                             )
-                        } else when ((destination as? AppDestination.Tab)?.index ?: selectedTab) {
+                        } else {
+                            val triggerPullToSearch: (Int) -> Unit = { fromTab ->
+                                searchReturnTab = fromTab
+                                navigator.clear()
+                                viewModel.closeMoodGenre()
+                                navBarScroll.expand()
+                                selectedTab = TAB_SEARCH
+                                viewModel.onQueryChange("")
+                                searchFocusRequested = true
+                            }
+                            when ((destination as? AppDestination.Tab)?.index ?: selectedTab) {
                             TAB_HOME -> {
                                 HomeScreen(
                                 state = visibleHomeState,
@@ -3865,7 +4122,9 @@ private fun BitChordApp(
                                 artworkMotion = artworkMotion,
                                 replayYear = replayYearBadge,
                                 headerSlot = { SpotifyHomeGachaBridge(visibleHomeState, scrollProgress = { if (homeListState.firstVisibleItemIndex > 0) 1f else (homeListState.firstVisibleItemScrollOffset / 420f).coerceIn(0f, 1f) }) { song -> playRadio(song, QueueSource("Gacha Random Plays", PlaybackSourceType.HOME)) } },
-                                onPullToSearch = { navigator.clear(); viewModel.closeMoodGenre(); selectedTab = TAB_SEARCH; viewModel.onQueryChange(""); searchFocusRequested = true },
+                                onPullToSearch = { triggerPullToSearch(TAB_HOME) },
+                                pillBackdropSourceModifier = pillSourceMod,
+                                pillGlassModifier = pillGlassMod,
                                 onTopPickLongPress = { pick ->
                                     pick.browseId?.let { browseId ->
                                         onShelfLongPress(
@@ -3881,9 +4140,19 @@ private fun BitChordApp(
                                 },
                             )
                             }
-                            TAB_EXPLORE -> selectedMoodGenre?.let { category ->
+                            TAB_EXPLORE -> AnimatedContent(
+                                targetState = selectedMoodGenre,
+                                transitionSpec = {
+                                    androidx.compose.animation.fadeIn(tween(230, easing = FastOutSlowInEasing)) togetherWith
+                                        androidx.compose.animation.fadeOut(tween(170, easing = FastOutSlowInEasing))
+                                },
+                                label = "explore_mood_transform",
+                            ) { activeCategory ->
+                                CompositionLocalProvider(LocalAnimatedVisibilityScope provides this@AnimatedContent) {
+                                activeCategory?.let { category ->
                                 MoodGenrePlaylistsScreen(
                                     title = category.title,
+                                    modifier = Modifier.materialSharedBounds(key = "mood_${category.browseId}|${category.params}"),
                                     state = moodGenreShelves,
                                     listState = moodGenreListState,
                                     onItemClick = { item ->
@@ -3923,7 +4192,12 @@ private fun BitChordApp(
                                 onRefresh = { viewModel.refresh(MainViewModel.Feed.EXPLORE) },
                                 pullState = explorePull,
                                 contentPadding = listPadding,
+                                onPullToSearch = { triggerPullToSearch(TAB_EXPLORE) },
+                                pillBackdropSourceModifier = pillSourceMod,
+                                pillGlassModifier = pillGlassMod,
                             )
+                                }
+                            }
                             TAB_SEARCH -> SearchScreen(
                                 query = query,
                                 onQueryChange = viewModel::onQueryChange,
@@ -4134,6 +4408,9 @@ private fun BitChordApp(
                                 topContent = {
                                     com.auvalys.music.feature.live.AuvalysRadioListenTogetherSection()
                                 },
+                                onPullToSearch = { triggerPullToSearch(TAB_RADIO) },
+                                pillBackdropSourceModifier = pillSourceMod,
+                                pillGlassModifier = pillGlassMod,
                             )
                             else -> LibraryScreen(
                                 signedIn = signedIn,
@@ -4168,7 +4445,11 @@ private fun BitChordApp(
                                 contentPadding = listPadding,
                                 links = libraryLinks(),
                                 deviceItems = libraryDeviceItems(downloadedReleases) + localPlaylistItems,
+                                onPullToSearch = { triggerPullToSearch(TAB_LIBRARY) },
+                                pillBackdropSourceModifier = pillSourceMod,
+                                pillGlassModifier = pillGlassMod,
                             )
+                            }
                         }
                     }
                     // A pushed page keeps its saved state — a scroll position,
@@ -4188,6 +4469,8 @@ private fun BitChordApp(
                             pageStates.SaveableStateProvider(key, pageContent)
                         }
                     }
+                    }
+                }
                     }
                 }
 
@@ -4223,8 +4506,9 @@ private fun BitChordApp(
                 val artistListState = detail
                     ?.takeIf { isDetailVisible && it.type == BrowseType.ARTIST }
                     ?.let { detailListStates.getOrPut(it.browseId) { LazyListState() } }
-                val homeHeadingVisible = route == null && detail == null && selectedTab == TAB_HOME
-                val headerListState = artistListState ?: homeListState.takeIf { homeHeadingVisible }
+                val mainTabTopVisible = route == null && detail == null && selectedMoodGenre == null &&
+                    (selectedTab == TAB_HOME || selectedTab == TAB_EXPLORE || selectedTab == TAB_RADIO || selectedTab == TAB_LIBRARY)
+                val headerListState = artistListState ?: currentListState.takeIf { mainTabTopVisible }
                 val fadeStart = if (artistListState != null) TOP_FADE_START else 0f
                 val fadeRamp = if (artistListState != null) TOP_FADE_RAMP else 1f
                 val topFadeAlpha by remember(headerListState, fadeStart, fadeRamp) {
@@ -4238,12 +4522,19 @@ private fun BitChordApp(
                             (header * fadeRamp)).coerceIn(0f, 1f)
                     }
                 }
+                val settingsAtTop by com.music.bitchord.ui.SpotifyModState.settingsAtTop.collectAsStateWithLifecycle()
+                val hideSettingsTopChrome = route == AppRoute.Settings && settingsAtTop
+                val settingsTopChromeAlpha by animateFloatAsState(
+                    targetValue = if (hideSettingsTopChrome) 0f else 1f,
+                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                    label = "settingsTopChromeAlpha",
+                )
                 TopFadeBlur(
                     hazeState = hazeState,
                     pageColor = chromePageColor,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .graphicsLayer { alpha = topFadeAlpha },
+                        .graphicsLayer { alpha = topFadeAlpha * settingsTopChromeAlpha },
                 )
 
                 if (route != AppRoute.Replay) FrostedTopBar(
@@ -4301,10 +4592,13 @@ private fun BitChordApp(
                     // The same step the back gesture takes — see [goBack] —
                     // offered on anything pushed over a tab.
                     onBack = when {
+                        hideSettingsTopChrome -> null
                         route != null || detail != null || selectedMoodGenre != null -> goBack
                         else -> null
                     },
-                    modifier = Modifier.align(Alignment.TopCenter),
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .graphicsLayer { alpha = settingsTopChromeAlpha },
                     // Search bar moved to bottom Liquid Glass AurisSearchBar!
                     accessory = null,
                     actions = {
@@ -4568,162 +4862,57 @@ private fun BitChordApp(
                     }
                 }
                 if (!(showNowPlaying && player.song != null)) {
-                    com.music.bitchord.ui.components.MacOsVolumeHudOverlay(Modifier.align(Alignment.TopCenter).zIndex(999f))
+                    com.music.bitchord.ui.components.MacOsVolumeHudOverlay(Modifier.fillMaxSize().zIndex(999f))
                 }
 
 
-                // Drawn before the bars so their own glass reads on top of it.
-                BottomFadeScrim(
-                    withMiniPlayer = player.song != null,
-                    // Not the wash: by the foot of the screen the page has finished
-                    // easing out of it and into this, so this is what is actually
-                    // under the tab bar.
-                    pageColor = chromePageColor,
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                )
-
-                // Whichever bar is drawing reports its height here, for the
-                // guard to read at layout — never in composition, see the guard.
-                val floatingBarsHeight = remember { mutableIntStateOf(0) }
-                FloatingBarsTapGuard(
-                    barsHeight = { floatingBarsHeight.intValue },
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                )
-
-                // One tab handler, whichever bar is drawing it.
-                // A tab is a fresh start: everything pushed over the old one —
-                // routes and release pages alike — goes with it.
-                val onTabSelected: (Int) -> Unit = { index ->
-                    navigator.clear()
-                    viewModel.closeMoodGenre()
-                    selectedTab = index
-
-                    // Every search tab tap resets the field, focuses it, and opens
-                    // the keyboard through SearchScreen's focus request.
-                    if (index == TAB_SEARCH) {
+                MainBottomChromeHost(
+                    song = player.song,
+                    isPlaying = player.isPlaying,
+                    queue = player.queue,
+                    queueIndex = player.queueIndex,
+                    chromePageColor = chromePageColor,
+                    isReplayRoute = route == AppRoute.Replay,
+                    hasOverlay = route != null || detail != null || selectedMoodGenre != null,
+                    selectedTab = selectedTab,
+                    onSelectTab = { index ->
+                        navigator.clear()
+                        viewModel.closeMoodGenre()
+                        selectedTab = index
+                        if (index == TAB_SEARCH) {
+                            viewModel.onQueryChange("")
+                            searchFocusRequested = true
+                        }
+                    },
+                    onExitSearch = {
                         viewModel.onQueryChange("")
-                        searchFocusRequested = true
-                    }
-                }
-
-                val haptics = rememberHaptics()
-                val scrollScope = rememberCoroutineScope()
-                var scrollJob by remember { mutableStateOf<Job?>(null) }
-                /** Scroll the current tab's list back to top when the active tab is tapped (excludes Search). */
-                val onActiveTabTap: () -> Unit = fun() {
-                    // Capture overlay state at tap time, before any navigation handler clears it.
-                    if (route != null || detail != null || selectedMoodGenre != null) return
-                    if (selectedTab == TAB_SEARCH) return
-                    haptics.play(Haptic.Select)
-                    scrollJob?.cancel()
-                    scrollJob = scrollScope.launch {
-                        currentListState.scrollToTopEased()
-                    }
-                }
-
-                val miniArtwork = rememberMiniAutoMixArtwork(player.song, player.queue, player.queueIndex)
-                val isAurisSearchOpen = selectedTab == TAB_SEARCH && route == null && detail == null && selectedMoodGenre == null
-                AurisSearchBarHost(
-                    visible = isAurisSearchOpen && !showNowPlaying,
+                        navBarScroll.expand()
+                        selectedTab = searchReturnTab
+                    },
+                    currentListState = currentListState,
+                    showNowPlaying = showNowPlaying,
                     query = query,
                     viewModel = viewModel,
                     searchSource = searchSource,
                     onSearchSourceChange = onSearchSourceChange,
-                    focusRequester = searchFieldFocus,
-                    focusRequested = searchFocusRequested,
-                    onFocusConsumed = { searchFocusRequested = false },
-                    onExit = { viewModel.onQueryChange(""); selectedTab = TAB_HOME },
+                    searchFieldFocus = searchFieldFocus,
+                    searchFocusRequested = searchFocusRequested,
+                    onSearchFocusConsumed = { searchFocusRequested = false },
                     glassActive = glassActive,
-                    modifier = Modifier.align(Alignment.BottomCenter),
+                    navBarScroll = navBarScroll,
+                    tabs = tabs,
+                    playPauseBusy = playPauseBusy,
+                    onPlayPause = { togglePlayPause() },
+                    onNext = { controller?.seekToNextMediaItem() },
+                    onPrevious = { controller?.seekToPrevious() },
+                    onExpandPlayer = if (reducePlayerMotion) { { showNowPlaying = true } } else playerSheetMotion::open,
+                    controlsLocked = controlsLocked,
+                    onBlockedControl = showHostOnlyNotice,
+                    activeDock = activeDock,
+                    pull = playerSheetMotion.takeIf { !reducePlayerMotion },
+                    hazeState = hazeState,
+                    queueNotice = queueNotice,
                 )
-                if (route != AppRoute.Replay && !isAurisSearchOpen && glassActive) Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .widthIn(max = FLOATING_BAR_MAX_WIDTH)
-                        .fillMaxWidth()
-                        .onSizeChanged { floatingBarsHeight.intValue = it.height },
-                ) {
-                    QueueActionNoticeHost(queueNotice)
-                    // Liquid glass replaces the two stacked bars with the single
-                    // component they are stacked to imitate: the now playing
-                    // controls dock into the tab bar rather than riding above it,
-                    // and the pair folds together on scroll. See [GlassNavBar].
-                    GlassNavBar(
-                        tabs = tabs,
-                        selectedIndex = if (tabs.isEmpty()) 0 else selectedTab.coerceIn(0, tabs.lastIndex),
-                        onTabSelected = onTabSelected,
-                        scrollConnection = navBarScroll,
-                        song = player.song,
-                        isPlaying = player.isPlaying,
-                        isLoading = playPauseBusy,
-                        animationsActive = !showNowPlaying,
-                        onPlayPause = {
-                            togglePlayPause()
-                        },
-                        onNext = { controller?.seekToNextMediaItem() },
-                        onPrevious = { controller?.seekToPrevious() },
-                        onExpand = if (reducePlayerMotion) {
-                            { showNowPlaying = true }
-                        } else {
-                            playerSheetMotion::open
-                        },
-                        controlsLocked = controlsLocked,
-                        onBlockedControl = showHostOnlyNotice,
-                        dock = activeDock,
-                        pull = playerSheetMotion.takeIf { !reducePlayerMotion },
-                        modifier = Modifier.fillMaxWidth(),
-                        onActiveTabTap = onActiveTabTap,
-                        autoMixArtwork = miniArtwork,
-                    )
-                } else if (route != AppRoute.Replay && !isAurisSearchOpen) Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        // Capped and centred rather than run to the page's edges
-                        // — see [FLOATING_BAR_MAX_WIDTH]. It sits on the Column
-                        // rather than on each bar so the two are held to the same
-                        // width and keep the shared left and right edge they have
-                        // on a phone. Before fillMaxWidth, so the fill has
-                        // already been bounded by the time it is applied.
-                        .widthIn(max = FLOATING_BAR_MAX_WIDTH)
-                        .fillMaxWidth()
-                        .onSizeChanged { floatingBarsHeight.intValue = it.height },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    QueueActionNoticeHost(queueNotice)
-                    player.song?.let { song ->
-                        MiniPlayer(
-                            song = song,
-                            isPlaying = player.isPlaying,
-                            isLoading = playPauseBusy,
-                            animationsActive = !showNowPlaying,
-                            hazeState = hazeState,
-                            onPlayPause = {
-                                togglePlayPause()
-                            },
-                            onNext = { controller?.seekToNextMediaItem() },
-                            onPrevious = { controller?.seekToPrevious() },
-                            onExpand = if (reducePlayerMotion) {
-                                { showNowPlaying = true }
-                            } else {
-                                playerSheetMotion::open
-                            },
-                            controlsLocked = controlsLocked,
-                            onBlockedControl = showHostOnlyNotice,
-                            dock = activeDock,
-                            pull = playerSheetMotion.takeIf { !reducePlayerMotion },
-                            modifier = Modifier.fillMaxWidth(),
-                            autoMixArtwork = miniArtwork,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                    }
-                    FloatingBottomBar(
-                        tabs = tabs,
-                        selectedIndex = if (tabs.isEmpty()) 0 else selectedTab.coerceIn(0, tabs.lastIndex),
-                        hazeState = hazeState,
-                        onTabSelected = onTabSelected,
-                        onActiveTabTap = onActiveTabTap,
-                    )
-                }
             }
 
         }
@@ -5307,7 +5496,7 @@ private fun BitChordApp(
                         when {
                             reduceDynamicBlur -> Modifier
                             playerLiveCanvas -> Modifier.layerBackdrop(livePlayerBackdrop)
-                            volHudActive -> Modifier
+                            volHudActive || playerMenuUp -> Modifier
                                 .layerBackdrop(livePlayerBackdrop)
                                 .snapshotBackdropSource(playerBackdrop)
                             else -> Modifier.snapshotBackdropSource(playerBackdrop)
@@ -5321,13 +5510,15 @@ private fun BitChordApp(
                         if (false) {
                         }
                     }
-                    IosMenuPopover(
-                        item = songActions?.takeIf { songMenuOrigin == null && menuFromPlayer },
-                        anchor = songMenuAnchor,
-                        onDismiss = { songActions = null },
-                        backdrop = if (playerLiveCanvas) livePlayerBackdrop else playerBackdrop,
-                    ) { song ->
-                        songMenuBody(song)
+                    CompositionLocalProvider(LocalAppBackdrop provides livePlayerBackdrop) {
+                        IosMenuPopover(
+                            item = songActions?.takeIf { songMenuOrigin == null && menuFromPlayer },
+                            anchor = songMenuAnchor,
+                            onDismiss = { songActions = null },
+                            backdrop = livePlayerBackdrop,
+                        ) { song ->
+                            songMenuBody(song)
+                        }
                     }
                     HeldContextMenu(
                         item = songActions?.takeIf { menuFromPlayer },
@@ -5350,7 +5541,7 @@ private fun BitChordApp(
                     }
                     CompositionLocalProvider(LocalAppBackdrop provides livePlayerBackdrop) {
                         com.music.bitchord.ui.components.MacOsVolumeHudOverlay(
-                            modifier = Modifier.align(Alignment.TopCenter).zIndex(999f),
+                            modifier = Modifier.fillMaxSize().zIndex(999f),
                         )
                     }
                 }
@@ -5604,6 +5795,7 @@ private fun BitChordApp(
                     }
                 },
                 onDismiss = { showSpotifyImportDialog = false },
+                onSignIn = { webSession = WebSessionMode.SIGN_IN },
             )
         }
 
@@ -5923,6 +6115,22 @@ private fun BitChordApp(
                 onNameChosen = ListenTogether::setNickname,
                 onSignIn = { webSession = WebSessionMode.SIGN_IN },
                 isTestMode = testVideoOnboarding,
+                onImportPlaylist = { title, privacy, songs ->
+                    viewModel.createPlaylistWithVideoIds(
+                        title,
+                        privacy,
+                        songs.map { it.videoId },
+                        songs,
+                    ) { _, pTitle, savedLocally ->
+                        showQueueNotice(
+                            context.getString(
+                                if (savedLocally && signedIn) R.string.spotify_import_local_fallback
+                                else R.string.spotify_import_done,
+                                pTitle,
+                            ),
+                        )
+                    }
+                },
                 onFinish = {
                     if (testVideoOnboarding) {
                         com.music.bitchord.ui.SpotifyModState.testVideoOnboardingTrigger.value = false
@@ -5933,96 +6141,27 @@ private fun BitChordApp(
             )
         }
 
-        // ---- Google sign-in (full screen WebView) ----
+        // ---- Browser Sign-In Bottom Sheet for YouTube Music Sync ----
         webSession?.let { mode ->
-            BackHandler { webSession = null }
-            // Raised by "Use this channel", read by the browser as "take the
-            // session from the page as it now stands". A counter rather than a
-            // flag so a second tap, after a failed first one, is still a new
-            // request rather than a value that was already true.
-            var captureRequest by remember(mode) { mutableIntStateOf(0) }
-            var captureFailed by remember(mode) { mutableStateOf(false) }
-            var pageReady by remember(mode) { mutableStateOf(false) }
-            var confirmingProfile by remember(mode) { mutableStateOf(false) }
-            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                Column(Modifier.fillMaxSize()) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .statusBarsPadding()
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IconButton(onClick = { webSession = null }) {
-                            Icon(
-                                Icons.Rounded.Close,
-                                contentDescription = stringResource(R.string.close),
-                                tint = MaterialTheme.colorScheme.onBackground,
-                            )
-                        }
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = when (mode) {
-                                    WebSessionMode.SIGN_IN -> stringResource(R.string.sign_in_youtube_music)
-                                    WebSessionMode.SWITCH_CHANNEL -> stringResource(R.string.choose_profile)
-                                },
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onBackground,
-                            )
-                            if (pageReady) {
-                                Text(
-                                    text = if (captureFailed) {
-                                         stringResource(R.string.profile_unavailable)
-                                     } else {
-                                         stringResource(R.string.switch_profile_hint)
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 2,
-                                )
-                            }
-                        }
-                        if (pageReady) {
-                            TextButton(onClick = {
-                                captureFailed = false
-                                confirmingProfile = true
-                                captureRequest++
-                            }, enabled = !confirmingProfile) {
-                                Text(
-                                    if (confirmingProfile) stringResource(R.string.checking)
-                                    else stringResource(R.string.use_this_profile),
-                                )
+            StudiosYouTubeSignInSheet(
+                mode = mode,
+                initialCookie = if (mode == WebSessionMode.SWITCH_CHANNEL) {
+                    googleAccounts.firstOrNull { it.accountId == activeAccountId }?.cookie
+                } else null,
+                onCaptured = { session, onResult ->
+                    viewModel.onWebSession(session, mode) { accepted ->
+                        onResult(accepted)
+                        if (accepted) {
+                            webSession = null
+                            if (mode == WebSessionMode.SIGN_IN && !onboardingShown.currentState) {
+                                navigator.clear()
+                                selectedTab = TAB_LIBRARY
                             }
                         }
                     }
-                    YtMusicLoginScreen(
-                        mode = mode,
-                        initialCookie = if (mode == WebSessionMode.SWITCH_CHANNEL) {
-                            googleAccounts.firstOrNull { it.accountId == activeAccountId }?.cookie
-                        } else null,
-                        captureRequest = captureRequest,
-                        onPageReady = { pageReady = it },
-                        onCaptureUnavailable = {
-                            confirmingProfile = false
-                            captureFailed = true
-                        },
-                        onCaptured = { session ->
-                            viewModel.onWebSession(session, mode) { accepted ->
-                                confirmingProfile = false
-                                if (accepted) {
-                                    webSession = null
-                                    if (mode == WebSessionMode.SIGN_IN && !onboardingShown.currentState) {
-                                        navigator.clear()
-                                        selectedTab = TAB_LIBRARY
-                                    }
-                                } else {
-                                    captureFailed = true
-                                }
-                            }
-                        },
-                    )
-                }
-            }
+                },
+                onDismiss = { webSession = null },
+            )
         }
 
         // ---- One-time First-Install <= 4GB RAM Liquid Glass Notice (shown ONCE after entering Home) ----
@@ -7020,6 +7159,7 @@ private fun StudiosPlayerBridgeEffects(
             // Immediately clear previous song's lyrics so Hyper Island NEVER shows stale lyrics on track change!
             com.music.bitchord.ui.SpotifyModState.activeLyricsSongId.value = ""
             com.music.bitchord.ui.SpotifyModState.activeLyricsEntries.value = emptyList()
+            com.music.bitchord.ui.SpotifyModState.activeLyricsUnsynced.value = false
             com.music.bitchord.ui.SpotifyModState.activeLyricsTimed.value = emptyList()
             com.music.bitchord.ui.SpotifyModState.floatingCurrentLine.value = ""
         }
@@ -7041,6 +7181,7 @@ private fun StudiosPlayerBridgeEffects(
     LaunchedEffect(lyrics, player.song?.videoId) {
         val songId = player.song?.videoId.orEmpty()
         val raw = lyrics.orEmpty()
+        com.music.bitchord.ui.SpotifyModState.activeLyricsUnsynced.value = raw.isNotEmpty() && raw.all { it.timeMs <= 0L }
         com.music.bitchord.ui.SpotifyModState.activeLyricsTimed.value =
             raw.filter { it.text.isNotBlank() }.map { it.timeMs to it.text }
         com.music.bitchord.ui.SpotifyModState.activeLyricsEntries.value = raw.mapIndexed { idx, line ->
@@ -7235,6 +7376,22 @@ private fun AurisSearchBarHost(
     onFocusConsumed: () -> Unit,
     onExit: () -> Unit,
     glassActive: Boolean,
+    scrollConnection: com.music.bitchord.ui.components.floatingtabbar.FloatingTabBarScrollConnection,
+    song: Song?,
+    isPlaying: Boolean,
+    isLoading: Boolean,
+    animationsActive: Boolean,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    onExpandPlayer: () -> Unit,
+    controlsLocked: Boolean,
+    onBlockedControl: () -> Unit,
+    dock: com.music.bitchord.ui.player.PlayerDock?,
+    pull: com.music.bitchord.ui.components.MiniPlayerPull?,
+    hazeState: dev.chrisbanes.haze.HazeState,
+    autoMixArtwork: (@Composable (String?, Modifier) -> Unit)?,
+    onBarsHeightChanged: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     com.music.bitchord.ui.components.AurisBottomSearchBar(
@@ -7260,8 +7417,211 @@ private fun AurisSearchBarHost(
             )
         },
         glassActive = glassActive,
+        scrollConnection = scrollConnection,
+        song = song,
+        isPlaying = isPlaying,
+        isLoading = isLoading,
+        animationsActive = animationsActive,
+        onPlayPause = onPlayPause,
+        onNext = onNext,
+        onPrevious = onPrevious,
+        onExpandPlayer = onExpandPlayer,
+        controlsLocked = controlsLocked,
+        onBlockedControl = onBlockedControl,
+        dock = dock,
+        pull = pull,
+        hazeState = hazeState,
+        autoMixArtwork = autoMixArtwork,
+        onBarsHeightChanged = onBarsHeightChanged,
         modifier = modifier
             .widthIn(max = FLOATING_BAR_MAX_WIDTH)
             .fillMaxWidth(),
     )
+}
+
+
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.MainBottomChromeHost(
+    song: Song?,
+    isPlaying: Boolean,
+    queue: List<Song>,
+    queueIndex: Int,
+    chromePageColor: Color,
+    isReplayRoute: Boolean,
+    hasOverlay: Boolean,
+    selectedTab: Int,
+    onSelectTab: (Int) -> Unit,
+    onExitSearch: () -> Unit,
+    currentListState: LazyListState,
+    showNowPlaying: Boolean,
+    query: String,
+    viewModel: MainViewModel,
+    searchSource: SearchSource,
+    onSearchSourceChange: (SearchSource) -> Unit,
+    searchFieldFocus: FocusRequester,
+    searchFocusRequested: Boolean,
+    onSearchFocusConsumed: () -> Unit,
+    glassActive: Boolean,
+    navBarScroll: com.music.bitchord.ui.components.floatingtabbar.FloatingTabBarScrollConnection,
+    tabs: List<BottomTab>,
+    playPauseBusy: Boolean,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    onExpandPlayer: () -> Unit,
+    controlsLocked: Boolean,
+    onBlockedControl: () -> Unit,
+    activeDock: com.music.bitchord.ui.player.PlayerDock?,
+    pull: com.music.bitchord.ui.components.MiniPlayerPull?,
+    hazeState: dev.chrisbanes.haze.HazeState,
+    queueNotice: QueueActionNotice?,
+) {
+    BottomFadeScrim(
+        withMiniPlayer = song != null,
+        pageColor = chromePageColor,
+        modifier = Modifier.align(Alignment.BottomCenter),
+    )
+
+    val floatingBarsHeight = remember { mutableIntStateOf(0) }
+    FloatingBarsTapGuard(
+        barsHeight = { floatingBarsHeight.intValue },
+        modifier = Modifier.align(Alignment.BottomCenter),
+    )
+
+    val haptics = rememberHaptics()
+    val scrollScope = rememberCoroutineScope()
+    var scrollJob by remember { mutableStateOf<Job?>(null) }
+    val onActiveTabTap: () -> Unit = fun() {
+        if (hasOverlay) return
+        if (selectedTab == TAB_SEARCH) return
+        haptics.play(Haptic.Select)
+        scrollJob?.cancel()
+        scrollJob = scrollScope.launch {
+            currentListState.scrollToTopEased()
+        }
+    }
+
+    val miniArtwork = rememberMiniAutoMixArtwork(song, queue, queueIndex)
+    val isAurisSearchOpen = selectedTab == TAB_SEARCH && !hasOverlay
+    AurisSearchBarHost(
+        visible = isAurisSearchOpen && !showNowPlaying,
+        query = query,
+        viewModel = viewModel,
+        searchSource = searchSource,
+        onSearchSourceChange = onSearchSourceChange,
+        focusRequester = searchFieldFocus,
+        focusRequested = searchFocusRequested,
+        onFocusConsumed = onSearchFocusConsumed,
+        onExit = onExitSearch,
+        glassActive = glassActive,
+        scrollConnection = navBarScroll,
+        song = song,
+        isPlaying = isPlaying,
+        isLoading = playPauseBusy,
+        animationsActive = !showNowPlaying,
+        onPlayPause = onPlayPause,
+        onNext = onNext,
+        onPrevious = onPrevious,
+        onExpandPlayer = onExpandPlayer,
+        controlsLocked = controlsLocked,
+        onBlockedControl = onBlockedControl,
+        dock = activeDock,
+        pull = pull,
+        hazeState = hazeState,
+        autoMixArtwork = miniArtwork,
+        onBarsHeightChanged = { floatingBarsHeight.intValue = it },
+        modifier = Modifier.align(Alignment.BottomCenter),
+    )
+    if (!isReplayRoute && !isAurisSearchOpen && glassActive) Column(
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .widthIn(max = FLOATING_BAR_MAX_WIDTH)
+            .fillMaxWidth()
+            .onSizeChanged { floatingBarsHeight.intValue = it.height },
+    ) {
+        QueueActionNoticeHost(queueNotice)
+        GlassNavBar(
+            tabs = tabs,
+            selectedIndex = if (tabs.isEmpty()) 0 else selectedTab.coerceIn(0, tabs.lastIndex),
+            onTabSelected = onSelectTab,
+            scrollConnection = navBarScroll,
+            song = song,
+            isPlaying = isPlaying,
+            isLoading = playPauseBusy,
+            animationsActive = !showNowPlaying,
+            onPlayPause = onPlayPause,
+            onNext = onNext,
+            onPrevious = onPrevious,
+            onExpand = onExpandPlayer,
+            controlsLocked = controlsLocked,
+            onBlockedControl = onBlockedControl,
+            dock = activeDock,
+            pull = pull,
+            modifier = Modifier.fillMaxWidth(),
+            onActiveTabTap = onActiveTabTap,
+            autoMixArtwork = miniArtwork,
+        )
+    } else if (!isReplayRoute && !isAurisSearchOpen) Column(
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .widthIn(max = FLOATING_BAR_MAX_WIDTH)
+            .fillMaxWidth()
+            .onSizeChanged { floatingBarsHeight.intValue = it.height },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        QueueActionNoticeHost(queueNotice)
+        song?.let { current ->
+            MiniPlayer(
+                song = current,
+                isPlaying = isPlaying,
+                isLoading = playPauseBusy,
+                animationsActive = !showNowPlaying,
+                hazeState = hazeState,
+                onPlayPause = onPlayPause,
+                onNext = onNext,
+                onPrevious = onPrevious,
+                onExpand = onExpandPlayer,
+                controlsLocked = controlsLocked,
+                onBlockedControl = onBlockedControl,
+                dock = activeDock,
+                pull = pull,
+                modifier = Modifier.fillMaxWidth(),
+                autoMixArtwork = miniArtwork,
+            )
+            Spacer(Modifier.height(8.dp))
+        }
+        FloatingBottomBar(
+            tabs = tabs,
+            selectedIndex = if (tabs.isEmpty()) 0 else selectedTab.coerceIn(0, tabs.lastIndex),
+            hazeState = hazeState,
+            onTabSelected = onSelectTab,
+            onActiveTabTap = onActiveTabTap,
+        )
+    }
+}
+
+
+@Composable
+private fun rememberPullPillGlassPair(
+    glassActive: Boolean,
+    reduceDynamicBlur: Boolean,
+): Pair<(@Composable () -> Modifier)?, (@Composable () -> Modifier)?> {
+    val floorColor = MaterialTheme.colorScheme.background
+    val pillBackdrop = rememberLayerBackdrop(
+        onDraw = {
+            drawRect(floorColor)
+            drawContent()
+        },
+    )
+    if (!glassActive || reduceDynamicBlur) return null to null
+    val sourceMod: @Composable () -> Modifier = { Modifier.layerBackdrop(pillBackdrop) }
+    val glassMod: @Composable () -> Modifier = {
+        Modifier.liquidGlass(
+            shape = CircleShape,
+            surfaceTint = Color.White.copy(alpha = 0.08f),
+            backdropOverride = pillBackdrop,
+            resolutionScaleOverride = 0.16f,
+        )
+    }
+    return sourceMod to glassMod
 }

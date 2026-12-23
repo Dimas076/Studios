@@ -47,13 +47,13 @@ export const SCREENSHOTS: ScreenshotItem[] = [
 
 export const FALLBACK_RELEASES: ReleaseInfo[] = [
   {
-    tag: "v2.5.0",
-    name: "Studios v2.5.0",
+    tag: "v2.6.0",
+    name: "Studios v2.6.0",
     publishedAt: "2026-12-14T05:14:04Z",
-    apkName: "SpotifyBitChord-2.5.0_arm64-v8a.apk",
+    apkName: "SpotifyBitChord-2.6.0_arm64-v8a.apk",
     apkSizeMB: "87.95 MB",
-    downloadUrl: "https://github.com/Fadiba21/Studios/releases/download/v2.5.0/SpotifyBitChord-2.5.0_arm64-v8a.apk",
-    htmlUrl: "https://github.com/Fadiba21/Studios/releases/tag/v2.5.0",
+    downloadUrl: "https://github.com/Fadiba21/Studios/releases/download/v2.6.0/SpotifyBitChord-2.6.0_arm64-v8a.apk",
+    htmlUrl: "https://github.com/Fadiba21/Studios/releases/tag/v2.6.0",
     notes: [
       "24-unit native Rust core (libstudios_rust.so) with 16KB ELF alignment",
       "Media3 32-bit float playback, Mochy Audio Lab DSP, and USB DAC bit-perfect mode",

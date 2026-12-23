@@ -57,6 +57,8 @@ import com.music.bitchord.ui.components.contextClick
 import com.music.bitchord.ui.components.feedSkeleton
 import com.music.bitchord.ui.components.longPressMenuClickable
 import com.music.bitchord.ui.components.thumbnailBorder
+import com.music.bitchord.ui.components.materialSharedElement
+import com.music.bitchord.ui.components.materialSharedBounds
 import com.music.bitchord.ui.theme.rememberArtworkPalette
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -91,14 +93,12 @@ fun MixesScreen(
     onItemLongPress: ((ShelfItem) -> Unit)? = null,
     /** Optional header section pinned at the very top of Radio (e.g. Listen Together). */
     topContent: (@Composable () -> Unit)? = null,
+    onPullToSearch: (() -> Unit)? = null,
+    pillBackdropSourceModifier: (@Composable () -> Modifier)? = null,
+    pillGlassModifier: (@Composable () -> Modifier)? = null,
 ) {
     val sections = remember(state) { (state as? UiState.Success)?.data?.let(::groupMixes) }
-    PullToRefresh(
-        refreshing = refreshing,
-        onRefresh = onRefresh,
-        state = pullState,
-        modifier = modifier,
-    ) {
+    val mixesBody: @Composable () -> Unit = {
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
@@ -172,6 +172,24 @@ fun MixesScreen(
             }
         }
     }
+    if (onPullToSearch != null) {
+        Ios26PullToSearchContainer(
+            listState = listState,
+            onTriggerSearch = onPullToSearch,
+            pillBackdropSourceModifier = pillBackdropSourceModifier,
+            pillGlassModifier = pillGlassModifier,
+            modifier = modifier,
+            content = mixesBody,
+        )
+    } else {
+        PullToRefresh(
+            refreshing = refreshing,
+            onRefresh = onRefresh,
+            state = pullState,
+            modifier = modifier,
+            content = { mixesBody() },
+        )
+    }
 }
 
 /**
@@ -231,6 +249,7 @@ private fun StationTile(
     val shape = RoundedCornerShape(TILE_CORNER)
     Box(
         modifier = modifier
+            .then(if (item.browseId != null) Modifier.materialSharedBounds(key = "card_${item.browseId}") else Modifier)
             .aspectRatio(1f)
             .clip(shape)
             .thumbnailBorder(shape)
@@ -333,6 +352,7 @@ private fun FeatureCard(
     val shape = RoundedCornerShape(FEATURE_CORNER)
     Column(
         modifier = modifier
+            .then(if (item.browseId != null) Modifier.materialSharedBounds(key = "card_${item.browseId}") else Modifier)
             .clip(shape)
             .thumbnailBorder(shape)
             .background(palette.wash)
@@ -344,6 +364,7 @@ private fun FeatureCard(
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
+                .then(if (item.browseId != null) Modifier.materialSharedElement(key = "art_${item.browseId}") else Modifier)
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .background(MaterialTheme.colorScheme.surfaceVariant),
