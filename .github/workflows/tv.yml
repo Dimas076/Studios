@@ -4,6 +4,7 @@ name: TV
 # a change under app/, shared/, sharedUi/ or native/ can break it as easily as
 # one under tv/.
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths:
@@ -48,6 +49,22 @@ jobs:
           distribution: 'temurin'
 
       - uses: gradle/actions/setup-gradle@v4
+
+      # tv/ compiles against android-37.0 (see tv/build.gradle.kts), which the
+      # runner does not preinstall — same setup as check.yml / build.yml.
+      - name: Setup Android SDK packages
+        run: |
+          SDKMANAGER="$(command -v sdkmanager || echo "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager")"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" --install \
+            "platform-tools" \
+            "build-tools;35.0.0" \
+            "build-tools;36.0.0" \
+            "cmake;3.22.1" \
+            "ndk;27.3.13750724" \
+            "platforms;android-36" || true
+          "$SDKMANAGER" --channel=3 --install "platforms;android-37.0" || \
+            "$SDKMANAGER" --install "platforms;android-37" || true
 
       - name: Write local.properties
         run: |
