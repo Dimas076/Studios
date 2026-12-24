@@ -272,7 +272,7 @@ private fun Heading(state: ReplayState, onPeriodChange: (ReplayPeriod) -> Unit, 
         Spacer(Modifier.height(48.dp))
         val activeBrand = com.music.bitchord.ui.SpotifyModState.brandStyle.value
         val replayBrandTitle = when (activeBrand) {
-            com.music.bitchord.ui.BrandStyle.STUDIOS -> "Studios Recap"
+            com.music.bitchord.ui.BrandStyle.STUDIOS -> "Beryl Recap"
             com.music.bitchord.ui.BrandStyle.SPOTIFY -> "Spotify Wrapped"
             com.music.bitchord.ui.BrandStyle.SOUNDCLOUD -> "SoundCloud Playback"
             com.music.bitchord.ui.BrandStyle.APPLE_MUSIC -> "Apple Music Replay"

@@ -17,14 +17,14 @@ enum class BrandStyle(
 ) {
     STUDIOS(
         id = "studios",
-        displayName = "Studios",
-        studioTitle = "Studios",
+        displayName = "Beryl",
+        studioTitle = "Beryl",
         accentHex = 0xFFFFFFFFL,
         accentSecondaryHex = 0xFFD4D4D8L,
-        canvasLabel = "Studios Motion",
-        recapLabel = "Studios Monthly Recap",
+        canvasLabel = "Beryl Motion",
+        recapLabel = "Beryl Monthly Recap",
         rewrapLabel = "YEARLY RECAP",
-        tagline = "Monochrome · Default Studios Identity",
+        tagline = "Monochrome · Default Beryl Identity",
     ),
     SPOTIFY(
         id = "spotify",

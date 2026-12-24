@@ -22,6 +22,7 @@ object StudiosUpdateChecker {
     private var checkedThisSession = false
 
     suspend fun checkOnce(force: Boolean = false) {
+        if (!BuildConfig.UPDATE_CHECK_ENABLED) return
         if (!force && checkedThisSession) return
         checkedThisSession = true
         withContext(Dispatchers.IO) {

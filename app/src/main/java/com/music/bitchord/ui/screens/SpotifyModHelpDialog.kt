@@ -52,7 +52,7 @@ enum class StudioHelpTopic(
     ),
     UI_SCALE(
         title = "Display Scale & Floating Navbar",
-        description = "Adjust the overall density of text, cards, and spacing across Studios. The Floating Liquid Glass Navbar adds a subtle 1.045x breathing lens animation when you press and hold tabs.",
+        description = "Adjust the overall density of text, cards, and spacing across Beryl. The Floating Liquid Glass Navbar adds a subtle 1.045x breathing lens animation when you press and hold tabs.",
         tip = "Fine-tune glass blur, refraction, and rainbow rim highlights anytime in Appearance settings.",
     ),
     MOTION_ENGINE(
@@ -72,7 +72,7 @@ enum class StudioHelpTopic(
     ),
     HYPER_ISLAND(
         title = "Xiaomi Hyper Island Lyrics",
-        description = "Streams real-time synced lyrics into Xiaomi HyperOS Dynamic Island / Live Notifications while Studios runs in the background. Tracks without lyrics display Title (4s) → Artist (3s) → Bold Note icon.",
+        description = "Streams real-time synced lyrics into Xiaomi HyperOS Dynamic Island / Live Notifications while Beryl runs in the background. Tracks without lyrics display Title (4s) → Artist (3s) → Bold Note icon.",
         tip = "Use Sync Offset (+ms / -ms) if your Bluetooth earbuds add slight audio latency.",
     ),
     FLOATING_LYRICS(
@@ -225,7 +225,7 @@ private fun ListenTogetherVisualExample() {
                 Icon(Icons.Rounded.PhoneAndroid, null, tint = HelpAccent, modifier = Modifier.size(20.dp))
             }
             Spacer(Modifier.height(4.dp))
-            Text("Studios", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text("Beryl", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(Icons.Rounded.SyncAlt, null, tint = HelpAccent, modifier = Modifier.size(22.dp))

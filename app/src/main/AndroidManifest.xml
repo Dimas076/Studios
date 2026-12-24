@@ -291,9 +291,9 @@
             android:name=".LauncherDefault"
             android:enabled="true"
             android:exported="true"
-            android:icon="@drawable/ic_launcher_brand_studios"
-            android:roundIcon="@drawable/ic_launcher_brand_studios"
-            android:label="Studios"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher"
+            android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -613,9 +613,9 @@
             android:name=".LauncherBrandStudios"
             android:enabled="false"
             android:exported="true"
-            android:icon="@drawable/ic_launcher_brand_studios"
-            android:roundIcon="@drawable/ic_launcher_brand_studios"
-            android:label="Studios"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher"
+            android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

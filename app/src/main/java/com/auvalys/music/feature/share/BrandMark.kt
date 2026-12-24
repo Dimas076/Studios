@@ -39,7 +39,7 @@ object BrandMark {
             WatermarkStyle.SPOTIFY -> "Spotify"
             WatermarkStyle.APPLE_MUSIC -> "Apple Music"
             WatermarkStyle.SOUNDCLOUD -> "SoundCloud"
-            WatermarkStyle.CUSTOM -> customText.trim().ifBlank { "Studios" }
+            WatermarkStyle.CUSTOM -> customText.trim().ifBlank { "Beryl" }
         }
         val iconSize = if (style == WatermarkStyle.SOUNDCLOUD) 70f else 54f
         val gap = 16f
@@ -200,10 +200,10 @@ object BrandMark {
     fun footer(c: Canvas, cx: Float, cy: Float, tileSize: Float, textSize: Float, bold: Typeface, color: Int = 0xFFF2F4F7.toInt()) {
         val text = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { typeface = bold; this.textSize = textSize; this.color = color }
         val gap = tileSize * 0.28f
-        val tw = text.measureText("Studios")
+        val tw = text.measureText("Beryl")
         val left = cx - (tileSize + gap + tw) / 2f
         tile(c, left, cy - tileSize / 2f, tileSize)
         val fm = text.fontMetrics
-        c.drawText("Studios", left + tileSize + gap, cy - (fm.ascent + fm.descent) / 2f, text)
+        c.drawText("Beryl", left + tileSize + gap, cy - (fm.ascent + fm.descent) / 2f, text)
     }
 }

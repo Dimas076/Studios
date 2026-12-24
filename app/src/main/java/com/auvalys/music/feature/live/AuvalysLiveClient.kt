@@ -854,7 +854,7 @@ object AuvalysLiveClient {
 
     fun createRoom(context: Context, name: String, isPublic: Boolean, controlAll: Boolean, allowSuggest: Boolean = true) {
         connectIfNeeded(context)
-        val cleanName = name.trim().ifBlank { "Studios Room" }.take(40)
+        val cleanName = name.trim().ifBlank { "Beryl Room" }.take(40)
         scope.launch {
             waitUntilOnline()
             val sent = sendFrame(

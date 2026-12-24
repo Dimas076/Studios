@@ -994,7 +994,7 @@ fun MacOsVolumeHudOverlay(modifier: Modifier = Modifier) {
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                text = "New Studios release",
+                                text = "New Beryl release",
                                 color = Color.White.copy(alpha = 0.68f),
                                 fontSize = 10.sp,
                                 maxLines = 1,

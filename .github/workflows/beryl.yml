@@ -1,0 +1,47 @@
+name: Build Beryl APK
+
+on:
+  push:
+    branches: [beryl]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Android SDK
+        run: |
+          SDK="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDK" --licenses >/dev/null || true
+          "$SDK" --install "platform-tools" "build-tools;36.0.0" "cmake;3.22.1" "ndk;27.3.13750724" "platforms;android-36"
+          "$SDK" --channel=3 --install "platforms;android-37.0"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_BASE64" -a -n "$KEYSTORE_PASSWORD" || { echo "Isi secret KEYSTORE_BASE64 dan KEYSTORE_PASSWORD dulu"; exit 1; }
+          echo "$KEYSTORE_BASE64" | base64 -d > beryl-release.jks
+          printf 'storeFile=beryl-release.jks\nstorePassword=%s\nkeyAlias=beryl\nkeyPassword=%s\n' "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > keystore.properties
+      - name: Build
+        run: |
+          chmod +x gradlew
+          sed -i '/org.gradle.jvmargs/d;/kotlin.daemon.jvmargs/d' gradle.properties
+          echo "org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g" >> gradle.properties
+          echo "kotlin.daemon.jvmargs=-Xmx4g" >> gradle.properties
+          ./gradlew :app:assembleProdRelease -x lintVitalProdRelease --no-daemon --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Beryl-apk
+          path: app/build/outputs/apk/prod/release/*.apk
+          if-no-files-found: error

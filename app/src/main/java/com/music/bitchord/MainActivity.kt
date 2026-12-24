@@ -6180,7 +6180,7 @@ private fun BitChordApp(
                 },
                 text = {
                     Text(
-                        text = "Your device has 4 GB RAM or less, so Liquid Glass has been automatically disabled to keep Studios smooth and responsive. You can re-enable it anytime in Settings → Appearance.",
+                        text = "Your device has 4 GB RAM or less, so Liquid Glass has been automatically disabled to keep Beryl smooth and responsive. You can re-enable it anytime in Settings → Appearance.",
                     )
                 },
                 confirmButton = {
