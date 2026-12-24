@@ -247,7 +247,7 @@ fun MochySettingsRecapHeader(
     }
     val payload = remember(year) { "STD-WRAP-$year" }
     val cardNumber = remember(username) {
-        val h = abs((username.ifBlank { "STUDIOS" }).hashCode())
+        val h = abs((username.ifBlank { "Beryl" }).hashCode())
         "STD-%04d".format(h % 10000)
     }
     val caption = remember(payload, cardNumber) {
@@ -321,7 +321,7 @@ fun MochySettingsRecapHeader(
         )
     }
     val giantLayout = remember(giantMeasurer) {
-        giantMeasurer.measure("STUDIOS  STUDIOS", giantStyle, softWrap = false, maxLines = 1)
+        giantMeasurer.measure("BERYL  BERYL", giantStyle, softWrap = false, maxLines = 1)
     }
 
     val expand = expandAnim.value.coerceIn(0f, 1f)
@@ -601,7 +601,7 @@ private fun MochyIdCardFront(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "STUDIOS",
+                        text = "Beryl",
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
                         fontSize = (unit.value * 9.5f).sp,
@@ -676,7 +676,7 @@ private fun MochyIdCardFront(
             }
 
             MochyVerticalStubStrip(
-                label = "STUDIOS",
+                label = "Beryl",
                 modifier = Modifier
                     .width(unit * 42f)
                     .fillMaxHeight(),
@@ -790,7 +790,7 @@ private fun MochyIdCardBack(
             }
 
             MochyVerticalStubStrip(
-                label = "STUDIOS",
+                label = "Beryl",
                 modifier = Modifier
                     .width(unit * 42f)
                     .fillMaxHeight(),

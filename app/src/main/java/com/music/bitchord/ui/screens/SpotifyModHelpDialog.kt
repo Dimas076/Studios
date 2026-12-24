@@ -46,8 +46,8 @@ enum class StudioHelpTopic(
         tip = "Sign in with Google once, pick a @username, then share your invite link or join any public room.",
     ),
     POSTER_MAKER(
-        title = "STUDIOS Poster Maker",
-        description = "Turn your currently playing or recent songs into high-resolution 3D glass posters. Toggle the bottom watermark On/Off and switch between Spotify, Apple Music, SoundCloud, STUDIOS, or Custom text styles in the Export tab.",
+        title = "Beryl Poster Maker",
+        description = "Turn your currently playing or recent songs into high-resolution 3D glass posters. Toggle the bottom watermark On/Off and switch between Spotify, Apple Music, SoundCloud, Beryl, or Custom text styles in the Export tab.",
         tip = "Watermark is OFF by default — open the Export tab inside Poster Maker to customize it.",
     ),
     UI_SCALE(
@@ -61,7 +61,7 @@ enum class StudioHelpTopic(
         tip = "Choose Snappy (0.75x) for ultra-fast switching or Smooth (1.15x) for relaxed motion.",
     ),
     AUVALYS_CHORDS(
-        title = "STUDIOS Inline Chords Engine",
+        title = "Beryl Inline Chords Engine",
         description = "Analyzes the full audio track using the built-in real-time chord engine and places synchronized guitar chords directly above every lyric line.",
         tip = "Tap any chord or the top Chords pill in Lyrics to open Transpose, Capo, Easy/Key C, and Guitar Chord Diagrams.",
     ),
@@ -239,7 +239,7 @@ private fun ListenTogetherVisualExample() {
                 Icon(Icons.Rounded.Headphones, null, tint = Color.White, modifier = Modifier.size(20.dp))
             }
             Spacer(Modifier.height(4.dp))
-            Text("STUDIOS", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text("Beryl", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
         }
     }
 }
@@ -279,7 +279,7 @@ private fun PosterVisualExample() {
         }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Watermark Styles", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            Text("Spotify · Apple Music · SoundCloud · STUDIOS · Custom", fontSize = 11.sp, color = HelpMuted, lineHeight = 15.sp)
+            Text("Spotify · Apple Music · SoundCloud · Beryl · Custom", fontSize = 11.sp, color = HelpMuted, lineHeight = 15.sp)
         }
     }
 }

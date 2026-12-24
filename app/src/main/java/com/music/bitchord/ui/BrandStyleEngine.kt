@@ -95,8 +95,8 @@ object BrandStyleEngine {
         if (initialized) return
         initialized = true
         val sp = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val saved = sp.getString(KEY_STYLE, BrandStyle.STUDIOS.id)
-        SpotifyModState.brandStyle.value = BrandStyle.fromId(saved)
+        // Beryl selalu memakai gayanya sendiri; menu ganti gaya disembunyikan.
+        SpotifyModState.brandStyle.value = BrandStyle.STUDIOS
         SpotifyModState.uiStyleV2.value = sp.getBoolean(KEY_UI_STYLE_V2, false)
     }
 

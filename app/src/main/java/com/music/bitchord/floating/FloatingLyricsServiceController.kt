@@ -639,9 +639,9 @@ private fun FloatingLyricsBubbleUi(
 
     // Lyrics rules: empty -> song title; unsynced -> static title/plain text; synced -> live line
     val primaryText = when {
-        unsynced -> title.ifBlank { "STUDIOS" }
+        unsynced -> title.ifBlank { "Beryl" }
         line.isNotBlank() -> line
-        else -> title.ifBlank { "STUDIOS" }
+        else -> title.ifBlank { "Beryl" }
     }
     val secondaryText = if (!unsynced && line.isNotBlank()) "$title • $artist".trim(' ', '•') else artist
 

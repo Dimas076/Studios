@@ -585,7 +585,7 @@ private fun ExportPanel(vm: PosterViewModel) {
                 WatermarkStyle.SPOTIFY to "Spotify",
                 WatermarkStyle.APPLE_MUSIC to "Apple Music",
                 WatermarkStyle.SOUNDCLOUD to "SoundCloud",
-                WatermarkStyle.AUVALYS to "STUDIOS",
+                WatermarkStyle.AUVALYS to "Beryl",
                 WatermarkStyle.CUSTOM to "Custom",
             ).forEach { (st, label) ->
                 PPill(label, selected = d.watermarkStyle == st) {

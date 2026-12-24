@@ -1,23 +1,15 @@
 package com.music.bitchord.ui.screens
 
-import android.content.Context
 import android.content.Intent
-import android.graphics.RenderEffect as AndroidRenderEffect
-import android.graphics.Shader
-import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
-import android.hardware.SensorManager
 import android.net.Uri
-import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -30,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -39,15 +32,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
@@ -56,10 +47,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -67,279 +56,171 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.music.bitchord.BuildConfig
 import com.music.bitchord.R
+import com.music.bitchord.ui.tr
 import kotlinx.coroutines.launch
 
-/**
- * Simple, Pure-Monochrome, Zero-Outline macOS Dark Rounded Window About Screen:
- * - Soft blurred monochrome photo backdrop + live accelerometer tilt & scroll parallax
- * - Minimalist macOS Dark Rounded Window (no borders/outlines) showcasing Diba's photo
- * - Monochrome Telegram link card (@Fadiba21 -> https://t.me/FeyiShi)
- * - Smooth iOS-style container morph enter & exit animation
- */
+private val BerylPage = Color(0xFF0E1114)
+private val BerylCard = Color(0xFF1A1D21)
+private val BerylMuted = Color(0xFF969BA2)
+private val BerylInk = Color(0xFF141418)
+
+/** Halaman Tentang Beryl: info aplikasi, pengembang, dan kredit proyek asal. */
 @Composable
 fun SpotifyAboutOverlay(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val scrollState = rememberScrollState()
     val enter = remember { Animatable(0f) }
 
     fun dismissSmooth() {
         scope.launch {
-            enter.animateTo(0f, tween(240, easing = FastOutSlowInEasing))
+            enter.animateTo(0f, tween(220, easing = FastOutSlowInEasing))
             onDismiss()
         }
     }
 
+    fun open(url: String) {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { context.startActivity(intent) }
+    }
+
     BackHandler { dismissSmooth() }
 
-    var tiltX by remember { mutableFloatStateOf(0f) }
-    var tiltY by remember { mutableFloatStateOf(0f) }
-
-    DisposableEffect(context) {
-        val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
-        val sensor = sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-        val listener = object : SensorEventListener {
-            override fun onSensorChanged(e: SensorEvent) {
-                val nx = (e.values[0] / 9.81f).coerceIn(-1f, 1f)
-                val ny = (e.values[1] / 9.81f - 0.5f).coerceIn(-1f, 1f)
-                tiltX += (nx - tiltX) * 0.12f
-                tiltY += (ny - tiltY) * 0.12f
-            }
-            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
-        }
-        if (sensor != null) {
-            sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
-        }
-        onDispose { sm?.unregisterListener(listener) }
-    }
-
     LaunchedEffect(Unit) {
-        enter.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 320f))
+        enter.animateTo(1f, tween(300, easing = FastOutSlowInEasing))
     }
-
-    val backdropBlur = remember {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            AndroidRenderEffect
-                .createBlurEffect(48f, 48f, Shader.TileMode.CLAMP)
-                .asComposeRenderEffect()
-        } else {
-            null
-        }
-    }
-
-    val p = enter.value.coerceIn(0f, 1f)
-    val morphCorner = ((1f - p) * 38f).dp
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .graphicsLayer {
-                val sc = 0.86f + 0.14f * p
-                scaleX = sc
-                scaleY = sc
-                alpha = p
-                clip = p < 0.995f
-                shape = RoundedCornerShape(morphCorner)
+                translationX = (1f - enter.value) * size.width * 0.22f
+                alpha = enter.value
             }
-            .background(Color(0xFF080809)),
+            .background(BerylPage)
+            // Menahan sentuhan agar tidak tembus ke layar di belakang.
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) {},
     ) {
-        // Soft blurred ambient photo backdrop with live parallax
-        Image(
-            painter = painterResource(id = R.drawable.about_diba_photo),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    scaleX = 1.24f
-                    scaleY = 1.24f
-                    translationX = tiltX * 24f
-                    translationY = tiltY * 20f - scrollState.value * 0.16f
-                    renderEffect = backdropBlur
-                    alpha = 0.34f * p
-                },
-        )
-
-        // Pure monochrome dark vignette
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color(0xFF0A0A0C).copy(alpha = 0.65f),
-                            Color(0xFF080809).copy(alpha = 0.82f),
-                            Color(0xFF050506).copy(alpha = 0.96f),
-                        ),
-                    ),
-                ),
-        )
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .verticalScroll(scrollState)
-                .padding(horizontal = 22.dp, vertical = 14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp, vertical = 12.dp),
         ) {
-            // Simple Monochrome Top Bar (no outlines)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "About",
-                    fontSize = 30.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                )
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.10f))
-                        .clickable { dismissSmooth() }
-                        .padding(horizontal = 15.dp, vertical = 7.dp),
-                ) {
-                    Text("Close", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.White.copy(alpha = 0.90f))
-                }
-            }
-
-            Spacer(Modifier.height(24.dp))
-
-            // Simple Monochrome macOS Dark Rounded Window (ZERO outlines/borders)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .graphicsLayer {
-                        rotationY = -tiltX * 5.0f
-                        rotationX = tiltY * 4.0f
-                        cameraDistance = 16f * density
-                    }
-                    .clip(RoundedCornerShape(26.dp))
-                    .background(Color(0xFF161618).copy(alpha = 0.94f)),
-            ) {
-                // Minimalist Monochrome macOS Titlebar
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Color(0xFF1E1E21).copy(alpha = 0.95f))
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(
-                            Modifier
-                                .size(11.dp)
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.72f))
-                                .clickable { dismissSmooth() },
-                        )
-                        Box(Modifier.size(11.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.42f)))
-                        Box(Modifier.size(11.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.22f)))
-                    }
-                    Spacer(Modifier.width(14.dp))
-                    Text(
-                        text = "FeyiShi",
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = Color.White.copy(alpha = 0.62f),
-                    )
-                }
-
-                var photoTapCount by remember { mutableIntStateOf(0) }
-                var lastPhotoTapMs by remember { mutableLongStateOf(0L) }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp)
-                        .aspectRatio(1f)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(Color(0xFF0E0E10))
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                        ) {
-                            val now = android.os.SystemClock.elapsedRealtime()
-                            if (now - lastPhotoTapMs > 900L) {
-                                photoTapCount = 1
-                            } else {
-                                photoTapCount++
-                            }
-                            lastPhotoTapMs = now
-                            if (photoTapCount >= 4) {
-                                photoTapCount = 0
-                                com.music.bitchord.ui.SpotifyModState.showInternalPreview.value = true
-                            }
-                        },
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.about_diba_photo),
-                        contentDescription = "FeyiShi",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer {
-                                scaleX = 1.09f
-                                scaleY = 1.09f
-                                translationX = -tiltX * 16f
-                                translationY = -tiltY * 14f + scrollState.value * 0.14f
-                            },
-                    )
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "@Fadiba",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White,
-                    )
-                    Text(
-                        text = "v2.0.0",
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = Color.White.copy(alpha = 0.52f),
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(14.dp))
-
-            // Simple Monochrome Telegram Card (ZERO outlines/borders)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(Color(0xFF161618).copy(alpha = 0.94f))
-                    .clickable {
-                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/FeyiShi")).apply {
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                        runCatching { context.startActivity(intent) }
-                    }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            Box(modifier = Modifier.fillMaxWidth()) {
                 Box(
                     modifier = Modifier
                         .size(42.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFF28282C)),
+                        .background(BerylCard)
+                        .clickable { dismissSmooth() },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Canvas(modifier = Modifier.size(20.dp)) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                        contentDescription = tr("Back", "Kembali"),
+                        tint = Color.White,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+                Text(
+                    text = tr("About", "Tentang"),
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            }
+
+            Spacer(Modifier.height(18.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(BerylCard)
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.ic_brand_studios),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(66.dp).clip(RoundedCornerShape(16.dp)),
+                )
+                Spacer(Modifier.width(14.dp))
+                Column {
+                    Text("Beryl Music", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text("${BuildConfig.VERSION_NAME} · arm64", fontSize = 13.sp, color = BerylMuted)
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            var tapCount by remember { mutableIntStateOf(0) }
+            var lastTapMs by remember { mutableLongStateOf(0L) }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(BerylCard),
+            ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Image(
+                        painter = painterResource(id = R.drawable.about_beryl_banner),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxWidth().aspectRatio(1.93f),
+                    )
+                    Image(
+                        painter = painterResource(id = R.drawable.about_beryl_avatar),
+                        contentDescription = "Zyferon",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(start = 16.dp)
+                            .offset(y = 56.dp)
+                            .size(90.dp)
+                            .clip(CircleShape)
+                            .border(5.dp, BerylCard, CircleShape)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                            ) {
+                                val now = android.os.SystemClock.elapsedRealtime()
+                                tapCount = if (now - lastTapMs > 900L) 1 else tapCount + 1
+                                lastTapMs = now
+                                if (tapCount >= 4) {
+                                    tapCount = 0
+                                    com.music.bitchord.ui.SpotifyModState.showInternalPreview.value = true
+                                }
+                            },
+                    )
+                }
+
+                Spacer(Modifier.height(66.dp))
+
+                Column(modifier = Modifier.padding(horizontal = 18.dp)) {
+                    Text("Zyferon", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(tr("Beryl developer", "Pengembang Beryl"), fontSize = 13.sp, color = BerylMuted)
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                ) {
+                    BerylSocialButton({ open("https://t.me/Disabari") }) {
+                        Canvas(modifier = Modifier.size(22.dp)) {
                         val w = size.width
                         val h = size.height
                         val plane = Path().apply {
@@ -351,131 +232,35 @@ fun SpotifyAboutOverlay(
                             lineTo(w * 0.74f, h * 0.86f)
                             close()
                         }
-                        drawPath(plane, color = Color.White)
+                        drawPath(plane, color = BerylInk)
                     }
-                }
-                Spacer(Modifier.width(14.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Telegram",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White,
-                    )
-                    Text(
-                        text = "@FeyiShi",
-                        fontSize = 13.sp,
-                        color = Color.White.copy(alpha = 0.58f),
-                        fontWeight = FontWeight.Normal,
-                    )
-                }
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.48f),
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-
-
-            Spacer(Modifier.height(12.dp))
-
-            // Simple Monochrome Instagram Card
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(Color(0xFF161618).copy(alpha = 0.94f))
-                    .clickable {
-                        val intent = Intent(
-                            Intent.ACTION_VIEW,
-                            Uri.parse("https://www.instagram.com/f2iba_21?gwpx=anByNmtidzB5aWdq"),
-                        ).apply {
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                        runCatching { context.startActivity(intent) }
                     }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF28282C)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Canvas(modifier = Modifier.size(19.dp)) {
+                    BerylSocialButton({ open("https://www.instagram.com/zyferon01") }) {
+                        Canvas(modifier = Modifier.size(22.dp)) {
                         val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = size.width * 0.11f)
                         val pad = size.width * 0.08f
                         drawRoundRect(
-                            color = Color.White,
+                            color = BerylInk,
                             topLeft = androidx.compose.ui.geometry.Offset(pad, pad),
                             size = androidx.compose.ui.geometry.Size(size.width - pad * 2f, size.height - pad * 2f),
                             cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.width * 0.28f, size.width * 0.28f),
                             style = stroke,
                         )
                         drawCircle(
-                            color = Color.White,
+                            color = BerylInk,
                             radius = size.width * 0.22f,
                             center = center,
                             style = stroke,
                         )
                         drawCircle(
-                            color = Color.White,
+                            color = BerylInk,
                             radius = size.width * 0.065f,
                             center = androidx.compose.ui.geometry.Offset(size.width * 0.74f, size.height * 0.26f),
                         )
                     }
-                }
-                Spacer(Modifier.width(14.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Instagram",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White,
-                    )
-                    Text(
-                        text = "@f2iba_21",
-                        fontSize = 13.sp,
-                        color = Color.White.copy(alpha = 0.58f),
-                        fontWeight = FontWeight.Normal,
-                    )
-                }
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.48f),
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            // Simple Monochrome GitHub Repository Card
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(Color(0xFF161618).copy(alpha = 0.94f))
-                    .clickable {
-                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Fadiba21/Studios")).apply {
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                        runCatching { context.startActivity(intent) }
                     }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF28282C)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Canvas(modifier = Modifier.size(20.dp)) {
+                    BerylSocialButton({ open("https://github.com/Dimas076") }) {
+                        Canvas(modifier = Modifier.size(24.dp)) {
                         val w = size.width
                         val h = size.height
                         // Minimalist GitHub / Code Repo icon
@@ -503,33 +288,73 @@ fun SpotifyAboutOverlay(
                             cubicTo(w * 0.92f, h * 0.26f, w * 0.75f, h * 0.08f, w * 0.50f, h * 0.08f)
                             close()
                         }
-                        drawPath(cat, color = Color.White)
+                        drawPath(cat, color = BerylInk)
+                    }
                     }
                 }
-                Spacer(Modifier.width(14.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "GitHub",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White,
-                    )
-                    Text(
-                        text = "Fadiba21/Studios",
-                        fontSize = 13.sp,
-                        color = Color.White.copy(alpha = 0.58f),
-                        fontWeight = FontWeight.Normal,
-                    )
-                }
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.48f),
-                    modifier = Modifier.size(20.dp),
-                )
             }
 
-            Spacer(Modifier.height(36.dp))
+            Spacer(Modifier.height(18.dp))
+            Text(
+                text = tr("Information", "Informasi"),
+                fontSize = 13.sp,
+                color = BerylMuted,
+                modifier = Modifier.padding(start = 18.dp, bottom = 6.dp),
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(BerylCard),
+            ) {
+                BerylInfoRow(tr("Source code", "Kode sumber"), "Dimas076/Studios") {
+                    open("https://github.com/Dimas076/Studios/tree/beryl")
+                }
+                BerylInfoRow(tr("License", "Lisensi"), "GPL-3.0") {
+                    open("https://github.com/Dimas076/Studios/blob/beryl/LICENSE")
+                }
+                BerylInfoRow(tr("Based on", "Berbasis"), tr("Studios by Fadiba · BitChord", "Studios oleh Fadiba · BitChord")) {
+                    open("https://github.com/Fadiba21/Studios")
+                }
+            }
+
+            Spacer(Modifier.height(32.dp))
         }
+    }
+}
+
+@Composable
+private fun BerylSocialButton(onClick: () -> Unit, icon: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(52.dp)
+            .clip(CircleShape)
+            .background(Color(0xFFF0F1F5))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        icon()
+    }
+}
+
+@Composable
+private fun BerylInfoRow(title: String, subtitle: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, fontSize = 16.sp, color = Color.White)
+            Text(subtitle, fontSize = 12.sp, color = BerylMuted)
+        }
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = BerylMuted,
+            modifier = Modifier.size(20.dp),
+        )
     }
 }

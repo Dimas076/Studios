@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +39,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import com.music.bitchord.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -50,11 +55,19 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private const val FlightMillis = 720
+private const val IntroMillis = 900
 private val MoveEasing = CubicBezierEasing(0.55f, 0f, 0.1f, 1f)
 private val ScaleEasing = CubicBezierEasing(0.45f, 0f, 0.1f, 1f)
 private const val BlurPeakPx = 6f
 private val SplashIconSize = 224.dp
 private val SplashSilver = Color(0xFFD8D8DC)
+
+/** Lapisan logo Beryl: gambar, waktu mulai dalam intro (0..1), dan titik tumbuhnya. */
+private val BarLayers = listOf(
+    R.drawable.beryl_bar1 to 0.00f,
+    R.drawable.beryl_bar2 to 0.10f,
+    R.drawable.beryl_bar3 to 0.20f,
+)
 
 @Composable
 fun SpotifySplashOverlay(
@@ -83,13 +96,13 @@ fun SpotifySplashOverlay(
         SpotifyModState.homeScrolled.value = false
         SpotifyModState.splashLanded.value = false
         onPreloadStart()
-        intro.animateTo(1f, tween(280, easing = FastOutSlowInEasing))
+        intro.animateTo(1f, tween(IntroMillis, easing = LinearEasing))
         withTimeoutOrNull(1_200L) {
             snapshotFlow { SpotifyModState.homeLogoBounds.value != null }.first { it }
         }
         onRevealStart()
         repeat(3) { withFrameNanos { } }
-        delay(110L)
+        delay(260L)
         lockedTarget = SpotifyModState.homeLogoBounds.value?.copyOf()
         flight.animateTo(1f, tween(FlightMillis, easing = LinearEasing))
         // Hand off directly on the exact landing frame so the logo never vanishes
@@ -120,22 +133,23 @@ fun SpotifySplashOverlay(
                 .drawBehind {
                     val backdrop = 1f - smoothstep(0.18f, 0.72f, flight.value)
                     if (backdrop > 0f) drawRect(Color.Black.copy(alpha = backdrop))
+                    // Pendar lembut di belakang logo.
+                    val glow = smoothstep(0.2f, 1f, intro.value) * backdrop
+                    if (glow > 0f) {
+                        drawRect(
+                            Brush.radialGradient(
+                                colors = listOf(Color.White.copy(alpha = 0.13f * glow), Color.Transparent),
+                                center = center,
+                                radius = size.minDimension * 0.55f,
+                            ),
+                        )
+                    }
                 },
         )
 
-        val activeBrand by SpotifyModState.brandStyle.collectAsState()
-        val splashLogoRes = when (activeBrand) {
-            BrandStyle.STUDIOS -> R.drawable.ic_brand_notif_studios
-            BrandStyle.SPOTIFY -> R.drawable.ic_spotify_mark
-            BrandStyle.SOUNDCLOUD -> R.drawable.ic_brand_notif_soundcloud
-            BrandStyle.APPLE_MUSIC -> R.drawable.ic_brand_notif_apple_music
-        }
         val introT = intro.value
 
-        Image(
-            painter = painterResource(id = splashLogoRes),
-            contentDescription = activeBrand.displayName,
-            colorFilter = ColorFilter.tint(logoTint),
+        Box(
             modifier = Modifier
                 .size(SplashIconSize)
                 .graphicsLayer {
@@ -156,7 +170,7 @@ fun SpotifySplashOverlay(
                     }
 
                     val ratio = (endSizePx / startSizePx).coerceIn(0.05f, 1f)
-                    val introScale = 0.86f + 0.14f * introT
+                    val introScale = 0.92f + 0.08f * smoothstep(0f, 1f, introT)
                     val currentScale = introScale * ratio.pow(ScaleEasing.transform(t))
                     val currentCenter = lerp(startCenter, endCenter, MoveEasing.transform(t))
 
@@ -165,16 +179,64 @@ fun SpotifySplashOverlay(
                     translationY = currentCenter.y - startSizePx / 2f
                     scaleX = currentScale
                     scaleY = currentScale
-                    // Never fade out to 0 when Hero hasn't finished loading yet — land cleanly at top-left!
-                    alpha = introT
 
                     if (blurCache.isNotEmpty()) {
                         val b = (BlurPeakPx * bell((t - 0.04f) / 0.76f)).roundToInt()
                         renderEffect = blurCache[b]
                     }
                 },
+        ) {
+            BarLayers.forEach { (res, start) ->
+                Image(
+                    painter = painterResource(id = res),
+                    contentDescription = null,
+                    colorFilter = ColorFilter.tint(logoTint),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            // Batang equalizer tumbuh bergantian dengan sedikit pantulan.
+                            val k = easeOutBack(((intro.value - start) / 0.45f).coerceIn(0f, 1f))
+                            transformOrigin = TransformOrigin(0.5f, 0.56f)
+                            scaleY = k
+                            alpha = k.coerceIn(0f, 1f)
+                        },
+                )
+            }
+            Image(
+                painter = painterResource(id = R.drawable.beryl_b),
+                contentDescription = "Beryl",
+                colorFilter = ColorFilter.tint(logoTint),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        val k = smoothstep(0.30f, 0.72f, intro.value)
+                        translationX = (1f - k) * size.width * 0.07f
+                        alpha = k
+                    },
+            )
+        }
+
+        Text(
+            text = "Beryl",
+            color = Color.White,
+            fontSize = 30.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 6.sp,
+            modifier = Modifier
+                .align(Alignment.Center)
+                .graphicsLayer {
+                    val k = smoothstep(0.58f, 1f, intro.value)
+                    translationY = 92.dp.toPx() + (1f - k) * 14.dp.toPx()
+                    alpha = k * (1f - smoothstep(0f, 0.22f, flight.value))
+                },
         )
     }
+}
+
+private fun easeOutBack(x: Float): Float {
+    val c = 1.4f
+    val y = x - 1f
+    return 1f + (c + 1f) * y * y * y + c * y * y
 }
 
 private fun smoothstep(from: Float, to: Float, x: Float): Float {

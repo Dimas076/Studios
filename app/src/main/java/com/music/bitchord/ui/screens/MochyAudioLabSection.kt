@@ -1954,12 +1954,12 @@ private fun MochyAtmosCard(spatial: SpatialParams, onUpdate: (SpatialParams) -> 
         expanded = false,
         options = {},
         footer = {
-            Text("Renders 5.1 / 7.1 surround channels directly to headphones through STUDIOS spatial binaural engine.", fontSize = 12.sp, lineHeight = 16.sp, color = MochyLabColors.Secondary, modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp))
+            Text("Renders 5.1 / 7.1 surround channels directly to headphones through Beryl spatial binaural engine.", fontSize = 12.sp, lineHeight = 16.sp, color = MochyLabColors.Secondary, modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp))
             Spacer(Modifier.height(6.dp))
             Row(Modifier.padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                 Column {
                     Text("DSP ENGINE", fontWeight = FontWeight.SemiBold, fontSize = 10.sp, letterSpacing = 1.sp, color = MochyLabColors.Faint)
-                    Text("STUDIOS 32-bit", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = MochyLabColors.Secondary)
+                    Text("Beryl 32-bit", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = MochyLabColors.Secondary)
                 }
                 Column {
                     Text("SPATIALIZER", fontWeight = FontWeight.SemiBold, fontSize = 10.sp, letterSpacing = 1.sp, color = MochyLabColors.Faint)

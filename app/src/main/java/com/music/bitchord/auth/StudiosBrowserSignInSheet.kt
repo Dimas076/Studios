@@ -540,7 +540,7 @@ fun StudiosImportProvidersSheet(
                                         )
                                         Spacer(Modifier.height(4.dp))
                                         Text(
-                                            text = "Bring your playlists and library into STUDIOS.",
+                                            text = "Bring your playlists and library into Beryl.",
                                             color = SignInSubtitle,
                                             fontSize = 13.5.sp,
                                         )
@@ -815,9 +815,9 @@ internal fun SpotifyLinkImportBody(
         } else {
             Text(
                 text = status ?: if (signedIn) {
-                    "Paste a public Spotify playlist link and STUDIOS will match and sync it to your library."
+                    "Paste a public Spotify playlist link and Beryl will match and sync it to your library."
                 } else {
-                    "Paste a public Spotify playlist link and STUDIOS will match and save it on this device."
+                    "Paste a public Spotify playlist link and Beryl will match and save it on this device."
                 },
                 color = when {
                     failed -> SignInError

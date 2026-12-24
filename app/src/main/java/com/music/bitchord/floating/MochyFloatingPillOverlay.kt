@@ -367,7 +367,7 @@ private fun MochyFloatingPillContent(
         ImageRequest.Builder(ctx).data(artworkUrl).size(coverPx, coverPx).build()
     }
     val bubbleBg = Color(0xFF16161B).copy(alpha = opacity.coerceIn(0.72f, 0.96f))
-    val primaryText = line.ifBlank { title.ifBlank { "STUDIOS" } }
+    val primaryText = line.ifBlank { title.ifBlank { "Beryl" } }
     val secondaryText = if (line.isNotBlank()) "$title • $artist".trim(' ', '•') else artist
 
     val progressFrac = if (durationMs > 0L) (livePosMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f

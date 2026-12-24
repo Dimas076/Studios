@@ -113,8 +113,8 @@ fun SpotifyModStudioSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column {
-                    Text("STUDIOS Mod Studio", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                    Text("${SpotifyModState.brandStyle.collectAsStateWithLifecycle().value.studioTitle} STUDIOS v${com.music.bitchord.BuildConfig.VERSION_NAME}  ·  Tap (?) for info", fontSize = 12.5.sp, color = MutedText)
+                    Text("Beryl Mod Studio", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text("Beryl v${com.music.bitchord.BuildConfig.VERSION_NAME}  ·  Tap (?) for info", fontSize = 12.5.sp, color = MutedText)
                 }
                 Box(
                     modifier = Modifier
@@ -345,7 +345,7 @@ private fun LyricsAndChordsTab(
     ) {
         StudioToggleRow(
             title = "Inline Chords",
-            subtitle = auvalysStatus.ifBlank { "STUDIOS chord engine" },
+            subtitle = auvalysStatus.ifBlank { "Beryl chord engine" },
             checked = chordsOn,
             onCheckedChange = {
                 SpotifyModState.chordsEnabled.value = it; SpotifyModPrefs.saveAll()

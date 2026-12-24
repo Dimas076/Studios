@@ -1,4 +1,5 @@
 package com.music.bitchord.ui.screens
+import com.music.bitchord.ui.tr
 import com.music.bitchord.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.music.bitchord.ui.components.backdrop.backdrops.layerBackdrop
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -660,11 +661,11 @@ fun SettingsScreen(
                     )
                 }
             if (signedIn) {
-                row("Switch account", "account", "profile", "channel", "switch") {
+                row(tr("Switch account", "Ganti akun"), "account", "profile", "channel", "switch") {
                     SettingsRow(
                         icon = Icons.Rounded.Person,
-                        title = "Switch account",
-                        subtitle = account?.name?.takeIf { it.isNotBlank() } ?: "Switch or add Google account",
+                        title = tr("Switch account", "Ganti akun"),
+                        subtitle = account?.name?.takeIf { it.isNotBlank() } ?: tr("Switch or add Google account", "Ganti atau tambah akun Google"),
                         onClick = onSwitchAccount,
                     )
                 }
@@ -781,7 +782,7 @@ fun SettingsScreen(
             // Authentic Mochy-Music Settings Layout (MochySettingsScreen.kt + SettingsRecommendations.kt)
             if (!searching) {
                 SettingsCategoryList(
-                    username = account?.name ?: "STUDIOS",
+                    username = account?.name ?: "Beryl",
                     searchQuery = searchQuery,
                     onSearchQueryChange = { searchQuery = it },
                     onOpen = onOpenSection,
@@ -811,8 +812,8 @@ fun SettingsScreen(
                                 RowDivider()
                                 SettingsRow(
                                     icon = SfIcons.GraphicEq,
-                                    title = "Audio Lab Quality & FX",
-                                    subtitle = "Wi-Fi, Mobile Data, Dolby Atmos & Spatial",
+                                    title = tr("Audio Lab Quality & FX", "Kualitas Audio Lab & Efek"),
+                                    subtitle = tr("Wi-Fi, Mobile Data, Dolby Atmos & Spatial", "Wi-Fi, Data Seluler, Dolby Atmos & Spasial"),
                                     value = wifiQuality.localizedLabel(),
                                     onClick = {
                                         com.music.bitchord.ui.SpotifyModState.audioLabStartPage.value = 3
@@ -831,7 +832,7 @@ fun SettingsScreen(
                 Spacer(Modifier.height(12.dp))
                 Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                     MochyCategoryBubble(
-                        title = "About",
+                        title = tr("About", "Tentang"),
                         icon = Icons.Rounded.Info,
                         onClick = { SpotifyModOverlays.openAbout() },
                     )
@@ -1239,7 +1240,6 @@ fun SettingsScreen(
             }
         }
 
-        var appBrandExpanded by rememberSaveable { mutableStateOf(true) }
         var appPlayerStyleExpanded by rememberSaveable { mutableStateOf(false) }
         var appModExpanded by rememberSaveable { mutableStateOf(false) }
         var appThemeExpanded by rememberSaveable { mutableStateOf(false) }
@@ -1253,25 +1253,7 @@ fun SettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 MochyBentoGridCard(
-                    title = "Brand & App Style",
-                    icon = Icons.Rounded.AutoAwesome,
-                    selected = appBrandExpanded,
-                    onClick = { appBrandExpanded = !appBrandExpanded },
-                    modifier = Modifier.fillMaxWidth(),
-                    artwork = { MochyCardArtworkWave(Color(0xFF3E3556)) },
-                )
-                AnimatedVisibility(
-                    visible = appBrandExpanded,
-                    enter = expandVertically(tween(300, easing = FastOutSlowInEasing)) + fadeIn(tween(240)),
-                    exit = shrinkVertically(tween(240, easing = FastOutSlowInEasing)) + fadeOut(tween(180)),
-                ) {
-                    com.music.bitchord.ui.BrandStyleSelectorCard(
-                        modifier = Modifier.padding(vertical = 4.dp),
-                    )
-                }
-
-                MochyBentoGridCard(
-                    title = "Media Player Style",
+                    title = tr("Media Player Style", "Gaya Pemutar"),
                     icon = SfIcons.GraphicEq,
                     selected = appPlayerStyleExpanded,
                     onClick = { appPlayerStyleExpanded = !appPlayerStyleExpanded },
@@ -1355,7 +1337,7 @@ fun SettingsScreen(
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                text = "Open Live Style Carousel (Hold Player)",
+                                text = tr("Open Live Style Carousel (Hold Player)", "Buka Pilihan Gaya (Tahan Pemutar)"),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = Color.White,
@@ -1365,7 +1347,7 @@ fun SettingsScreen(
                 }
 
                 MochyBentoGridCard(
-                    title = "STUDIOS Mod & Overlays",
+                    title = tr("Extra Features", "Fitur Tambahan"),
                     icon = Icons.Rounded.Tune,
                     selected = appModExpanded,
                     onClick = { appModExpanded = !appModExpanded },
@@ -1373,10 +1355,6 @@ fun SettingsScreen(
                     artwork = { MochyCardArtworkBars(Color(0xFF2D4B43)) },
                 )
             }
-        } else if (shows(SettingsCategory.APPEARANCE)) {
-            com.music.bitchord.ui.BrandStyleSelectorCard(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            )
         }
 
         AnimatedVisibility(
@@ -1384,7 +1362,7 @@ fun SettingsScreen(
             enter = expandVertically(tween(300, easing = FastOutSlowInEasing)) + fadeIn(tween(240)),
             exit = shrinkVertically(tween(240, easing = FastOutSlowInEasing)) + fadeOut(tween(180)),
         ) {
-        SearchableSettingsGroup(search, header = "STUDIOS Mod") {
+        SearchableSettingsGroup(search, header = tr("Extra Features", "Fitur Tambahan")) {
             val modCtx = LocalContext.current
             val modUiScale by SpotifyModState.globalUiScale.collectAsStateWithLifecycle()
             val modNavLabels by SpotifyModState.navbarShowLabels.collectAsStateWithLifecycle()
@@ -1393,11 +1371,11 @@ fun SettingsScreen(
             val modElementBlur by SpotifyModState.elementBlurEnabled.collectAsStateWithLifecycle()
             val modFloatLyrics by SpotifyModState.floatingLyricsEnabled.collectAsStateWithLifecycle()
             val modHyperIsland by SpotifyModState.dynamicIslandLyricsEnabled.collectAsStateWithLifecycle()
-            row("UI Scale", "density", "size", "mod") {
+            row(tr("UI Scale", "Skala Tampilan"), "density", "size", "mod") {
                 SettingsRow(
                     icon = Icons.Rounded.Fullscreen,
-                    title = "UI Scale",
-                    subtitle = "Global interface scale across screens",
+                    title = tr("UI Scale", "Skala Tampilan"),
+                    subtitle = tr("Global interface scale across screens", "Ukuran tampilan di semua layar"),
                     value = "${(modUiScale * 100).roundToInt()}%",
                 )
                 Slider(
@@ -1408,11 +1386,11 @@ fun SettingsScreen(
                     modifier = Modifier.padding(horizontal = ROW_INSET),
                 )
             }
-            row("Navbar Labels", "bottom bar", "tabs", "mod") {
+            row(tr("Navbar Labels", "Label Menu Bawah"), "bottom bar", "tabs", "mod") {
                 SettingsRow(
                     icon = Icons.Rounded.Apps,
-                    title = "Navbar Labels",
-                    subtitle = "Show text labels under bottom navigation icons",
+                    title = tr("Navbar Labels", "Label Menu Bawah"),
+                    subtitle = tr("Show text labels under bottom navigation icons", "Tampilkan teks di bawah ikon menu bawah"),
                     trailing = {
                         IosSwitch(
                             checked = modNavLabels,
@@ -1422,11 +1400,11 @@ fun SettingsScreen(
                     onClick = { SpotifyModState.navbarShowLabels.value = !modNavLabels; SpotifyModPrefs.saveAll() },
                 )
             }
-            row("Motion Animations", "transitions", "speed", "mod") {
+            row(tr("Motion Animations", "Animasi Gerak"), "transitions", "speed", "mod") {
                 SettingsRow(
                     icon = Icons.Rounded.Animation,
-                    title = "Motion Animations",
-                    subtitle = "Enable fluid transitions and interactive motion",
+                    title = tr("Motion Animations", "Animasi Gerak"),
+                    subtitle = tr("Enable fluid transitions and interactive motion", "Aktifkan transisi halus dan gerakan interaktif"),
                     trailing = {
                         IosSwitch(
                             checked = modAnimOn,
@@ -1437,10 +1415,10 @@ fun SettingsScreen(
                 )
             }
             if (modAnimOn) {
-                row("Animation Speed", "snappy", "smooth", "mod") {
-                    val speeds = listOf("Snappy" to 0.75f, "Normal" to 0.95f, "Smooth" to 1.15f)
+                row(tr("Animation Speed", "Kecepatan Animasi"), "snappy", "smooth", "mod") {
+                    val speeds = listOf(tr("Snappy", "Cepat") to 0.75f, "Normal" to 0.95f, tr("Smooth", "Halus") to 1.15f)
                     val selIdx = speeds.indexOfFirst { abs(modAnimSpeed - it.second) < 0.08f }.coerceAtLeast(1)
-                    SettingsRow(icon = Icons.Rounded.Tune, title = "Animation Speed")
+                    SettingsRow(icon = Icons.Rounded.Tune, title = tr("Animation Speed", "Kecepatan Animasi"))
                     SegmentedControl(
                         options = speeds.map { it.first },
                         selectedIndex = selIdx,
@@ -1448,11 +1426,11 @@ fun SettingsScreen(
                         modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                     )
                 }
-                row("Transition Blur", "blur", "glass", "mod") {
+                row(tr("Transition Blur", "Buram saat Transisi"), "blur", "glass", "mod") {
                     SettingsRow(
                         icon = Icons.Rounded.BlurOn,
-                        title = "Transition Blur",
-                        subtitle = "Soft dynamic blur during screen transitions",
+                        title = tr("Transition Blur", "Buram saat Transisi"),
+                        subtitle = tr("Soft dynamic blur during screen transitions", "Efek buram lembut saat berpindah layar"),
                         trailing = {
                             IosSwitch(
                                 checked = modElementBlur,
@@ -1463,11 +1441,11 @@ fun SettingsScreen(
                     )
                 }
             }
-            row("Hyper Island Live Lyrics", "xiaomi", "dynamic island", "overlay", "mod") {
+            row(tr("Hyper Island Live Lyrics", "Lirik di Hyper Island"), "xiaomi", "dynamic island", "overlay", "mod") {
                 SettingsRow(
                     icon = Icons.Rounded.AutoAwesome,
-                    title = "Hyper Island Live Lyrics",
-                    subtitle = "Show synced lyrics on HyperOS / status island",
+                    title = tr("Hyper Island Live Lyrics", "Lirik di Hyper Island"),
+                    subtitle = tr("Show synced lyrics on HyperOS / status island", "Tampilkan lirik tersinkron di HyperOS / status island"),
                     trailing = {
                         IosSwitch(
                             checked = modHyperIsland,
@@ -1486,11 +1464,11 @@ fun SettingsScreen(
                     },
                 )
             }
-            row("Floating Lyrics Overlay", "window", "lyrics", "mod") {
+            row(tr("Floating Lyrics Overlay", "Lirik Mengambang"), "window", "lyrics", "mod") {
                 SettingsRow(
                     icon = Icons.AutoMirrored.Rounded.Notes,
-                    title = "Floating Lyrics Overlay",
-                    subtitle = "Floating cover pill & speech-bubble lyrics over other apps",
+                    title = tr("Floating Lyrics Overlay", "Lirik Mengambang"),
+                    subtitle = tr("Floating cover pill & speech-bubble lyrics over other apps", "Sampul dan lirik mengambang di atas aplikasi lain"),
                     trailing = {
                         IosSwitch(
                             checked = modFloatLyrics,
@@ -1517,11 +1495,11 @@ fun SettingsScreen(
                     },
                 )
             }
-            row("Poster Maker & Lyrics Chords", "studio", "poster", "chords", "mod") {
+            row(tr("Poster Maker & Lyrics Chords", "Pembuat Poster & Chord"), "studio", "poster", "chords", "mod") {
                 SettingsRow(
                     icon = Icons.Rounded.Draw,
-                    title = "Advanced Studio & Poster Tools",
-                    subtitle = "Open Poster Maker, Chords & Overlay tuning",
+                    title = tr("Advanced Studio & Poster Tools", "Alat Poster & Studio"),
+                    subtitle = tr("Open Poster Maker, Chords & Overlay tuning", "Buka pembuat poster, chord, dan pengaturan overlay"),
                     onClick = { SpotifyModOverlays.openStudio(0) },
                 )
             }
@@ -1534,7 +1512,7 @@ fun SettingsScreen(
                     .padding(horizontal = 20.dp, vertical = 6.dp),
             ) {
                 MochyBentoGridCard(
-                    title = "Theme, Fonts & Liquid Glass",
+                    title = tr("Theme, Fonts & Liquid Glass", "Tema, Font & Liquid Glass"),
                     icon = SfIcons.Appearance,
                     selected = appThemeExpanded,
                     onClick = { appThemeExpanded = !appThemeExpanded },
@@ -1551,11 +1529,11 @@ fun SettingsScreen(
         SearchableSettingsGroup(search, header = stringResource(R.string.appearance)) {
             val uiStyleV2On by com.music.bitchord.ui.SpotifyModState.uiStyleV2.collectAsStateWithLifecycle()
             val uiStyleCtx = LocalContext.current
-            row("UI Style V2", "v2", "modern", "hero", "listening together", "cards", "style") {
+            row(tr("UI Style V2", "Gaya Tampilan V2"), "v2", "modern", "hero", "listening together", "cards", "style") {
                 SettingsRow(
                     icon = Icons.Rounded.AutoAwesome,
-                    title = "UI Style V2",
-                    subtitle = "Modern animated style for Listening Together & Hero Cards",
+                    title = tr("UI Style V2", "Gaya Tampilan V2"),
+                    subtitle = tr("Modern animated style for Listening Together & Hero Cards", "Gaya animasi modern untuk Dengar Bareng dan kartu utama"),
                     trailing = {
                         IosSwitch(
                             checked = uiStyleV2On,
@@ -1586,11 +1564,11 @@ fun SettingsScreen(
                 )
             }
                         val predictiveBackOn by com.music.bitchord.ui.SpotifyModState.predictiveBackEnabled.collectAsStateWithLifecycle()
-            row("Predictive Back Gesture", "predictive", "gesture", "back") {
+            row(tr("Predictive Back Gesture", "Gestur Kembali Prediktif"), "predictive", "gesture", "back") {
                 SettingsRow(
                     icon = Icons.Rounded.Animation,
-                    title = "Predictive Back Gesture",
-                    subtitle = "Disable to turn off Android's system predictive back animation",
+                    title = tr("Predictive Back Gesture", "Gestur Kembali Prediktif"),
+                    subtitle = tr("Disable to turn off Android's system predictive back animation", "Matikan untuk menonaktifkan animasi kembali bawaan Android"),
                     trailing = {
                         IosSwitch(
                             checked = predictiveBackOn,
@@ -1708,7 +1686,7 @@ fun SettingsScreen(
 
                 row("Chromatic Aberration", "glass", "prism", "rainbow", "chromatic", divided = false) {
                     SettingsSubRow(
-                        title = "Chromatic Aberration (Rainbow Prism)",
+                        title = tr("Chromatic Aberration (Rainbow Prism)", "Pelangi Prisma"),
                         checked = lgChromatic,
                         onCheckedChange = {
                             SpotifyModState.liquidGlassChromaticAberration.value = it
@@ -1718,7 +1696,7 @@ fun SettingsScreen(
                 }
                 row("3D Lens Depth", "glass", "lens", "depth", divided = false) {
                     SettingsSubRow(
-                        title = "3D Lens Depth Curvature",
+                        title = tr("3D Lens Depth Curvature", "Lengkung Lensa 3D"),
                         checked = lgDepth,
                         onCheckedChange = {
                             SpotifyModState.liquidGlassDepthEffect.value = it
@@ -1727,12 +1705,12 @@ fun SettingsScreen(
                     )
                 }
                 var glassTuningExpanded by rememberSaveable { mutableStateOf(false) }
-                row("Fine-Tune Liquid Glass", "glass", "blur", "refraction", "tint", "vibrancy", "rim", "lens", divided = false) {
+                row(tr("Fine-Tune Liquid Glass", "Atur Liquid Glass"), "glass", "blur", "refraction", "tint", "vibrancy", "rim", "lens", divided = false) {
                     SettingsRow(
                         icon = Icons.Rounded.Tune,
-                        title = "Fine-Tune Liquid Glass",
-                        subtitle = if (glassTuningExpanded) "Hide blur, refraction & specular sliders" else "Blur radius, refraction, vibrancy & rim sliders",
-                        value = if (glassTuningExpanded) "Hide" else "Edit",
+                        title = tr("Fine-Tune Liquid Glass", "Atur Liquid Glass"),
+                        subtitle = if (glassTuningExpanded) tr("Hide blur, refraction & specular sliders", "Sembunyikan penggeser efek kaca") else tr("Blur radius, refraction, vibrancy & rim sliders", "Atur buram, pembiasan, warna, dan tepi"),
+                        value = if (glassTuningExpanded) tr("Hide", "Tutup") else tr("Edit", "Ubah"),
                         onClick = { glassTuningExpanded = !glassTuningExpanded },
                     )
                     AnimatedVisibility(visible = glassTuningExpanded) {
@@ -1777,49 +1755,49 @@ fun SettingsScreen(
                         }
 
                         GlassTuningSlider(
-                            label = "Blur Radius",
+                            label = tr("Blur Radius", "Tingkat Buram"),
                             valueText = "${lgBlur.toInt()} dp",
                             value = lgBlur,
                             range = 4f..40f,
                         ) { SpotifyModState.liquidGlassBlurDp.value = it }
 
                         GlassTuningSlider(
-                            label = "Surface Refraction",
+                            label = tr("Surface Refraction", "Pembiasan Permukaan"),
                             valueText = String.format(java.util.Locale.US, "%.2fx", lgRefract),
                             value = lgRefract,
                             range = 0f..1.5f,
                         ) { SpotifyModState.liquidGlassRefraction.value = it }
 
                         GlassTuningSlider(
-                            label = "Navbar Lens Refraction",
+                            label = tr("Navbar Lens Refraction", "Pembiasan Lensa Menu"),
                             valueText = String.format(java.util.Locale.US, "%.2fx", lgPillRefract),
                             value = lgPillRefract,
                             range = 0.2f..2.0f,
                         ) { SpotifyModState.liquidGlassPillRefraction.value = it }
 
                         GlassTuningSlider(
-                            label = "Navbar Hold Lens Grow",
+                            label = tr("Navbar Hold Lens Grow", "Perbesaran Saat Menu Ditahan"),
                             valueText = String.format(java.util.Locale.US, "%.2fx", lgPillScale),
                             value = lgPillScale,
                             range = 1.0f..1.5f,
                         ) { SpotifyModState.liquidGlassPillLensScale.value = it }
 
                         GlassTuningSlider(
-                            label = "Color Vibrancy",
+                            label = tr("Color Vibrancy", "Kepekatan Warna"),
                             valueText = String.format(java.util.Locale.US, "%.2fx", lgVibrancy),
                             value = lgVibrancy,
                             range = 0f..1.5f,
                         ) { SpotifyModState.liquidGlassVibrancy.value = it }
 
                         GlassTuningSlider(
-                            label = "Surface Tint Opacity",
+                            label = tr("Surface Tint Opacity", "Ketebalan Warna Permukaan"),
                             valueText = "${(lgTint * 100).toInt()}%",
                             value = lgTint,
                             range = 0.05f..0.65f,
                         ) { SpotifyModState.liquidGlassTintAlpha.value = it }
 
                         GlassTuningSlider(
-                            label = "Specular Rim Highlight",
+                            label = tr("Specular Rim Highlight", "Kilau Tepi"),
                             valueText = "${(lgRim * 100).toInt()}%",
                             value = lgRim,
                             range = 0f..1.5f,
@@ -1840,12 +1818,12 @@ fun SettingsScreen(
                             },
                             modifier = Modifier.align(Alignment.End),
                         ) {
-                            Text("Reset Liquid Glass Defaults")
+                            Text(tr("Reset Liquid Glass Defaults", "Kembalikan Liquid Glass ke Awal"))
                         }
                     }
                     }
                 }
-                row("Liquid Glass Pill Position", "pill", "hud", "volume", "popup", "position", "top", divided = false) {
+                row(tr("Liquid Glass Pill Position", "Posisi Pil Liquid Glass"), "pill", "hud", "volume", "popup", "position", "top", divided = false) {
                     val hudPos by com.music.bitchord.ui.SpotifyModState.hudPillPosition.collectAsStateWithLifecycle()
                     val hudCtx = LocalContext.current
                     Column(
@@ -1855,13 +1833,13 @@ fun SettingsScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
-                            text = "Liquid Glass Pill Position",
+                            text = tr("Liquid Glass Pill Position", "Posisi Pil Liquid Glass"),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = "Choose where the Liquid Glass volume & status pill enters with directional spring animation.",
+                            text = tr("Choose where the Liquid Glass volume & status pill enters with directional spring animation.", "Pilih dari mana pil volume dan status muncul."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -1903,11 +1881,11 @@ fun SettingsScreen(
                 }
             }
             val sparkOnHome by SparkStreakStore.showStreakOnHome.collectAsStateWithLifecycle()
-            row("Streak on Home", "spark", "streak", "home") {
+            row(tr("Streak on Home", "Streak di Beranda"), "spark", "streak", "home") {
                 SettingsRow(
                     icon = Icons.Rounded.LocalFireDepartment,
-                    title = "Streak on Home",
-                    subtitle = "Show your daily Spark listening streak card on Home",
+                    title = tr("Streak on Home", "Streak di Beranda"),
+                    subtitle = tr("Show your daily Spark listening streak card on Home", "Tampilkan kartu streak mendengarkan harian di Beranda"),
                     trailing = {
                         IosSwitch(
                             checked = sparkOnHome,
@@ -1919,11 +1897,11 @@ fun SettingsScreen(
             }
             val iosFontIdx by SparkStreakStore.iosFontStyle.collectAsStateWithLifecycle()
             val iosFontLabel = SparkStreakStore.IOS_FONT_LABELS.getOrElse(iosFontIdx) { "SF Pro Display" }
-            row("iOS system font", "font", "sf pro", "new york", "rounded", "ios") {
+            row(tr("iOS system font", "Font iOS"), "font", "sf pro", "new york", "rounded", "ios") {
                 SettingsRow(
                     icon = Icons.Rounded.Draw,
-                    title = "iOS system font",
-                    subtitle = "Tap to cycle: SF Pro Display, Heavy, Rounded, New York, Mono",
+                    title = tr("iOS system font", "Font iOS"),
+                    subtitle = tr("Tap to cycle: SF Pro Display, Heavy, Rounded, New York, Mono", "Ketuk untuk ganti: SF Pro Display, Heavy, Rounded, New York, Mono"),
                     trailing = {
                         Text(
                             text = iosFontLabel,
@@ -3861,7 +3839,8 @@ private fun SettingsCategoryList(
 ) {
     var isGridView by rememberSaveable { mutableStateOf(true) }
     val isNarrowScreen = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
-    val gridMorphEnabled = isGridView && isNarrowScreen
+    // Beryl: halaman pengaturan memakai geser dan pudar, bukan morph dari kartu.
+    val gridMorphEnabled = false
     val openCategory: (SettingsCategory) -> Unit = { cat ->
         com.music.bitchord.ui.components.MochyContainerRegistry.settingsGridTransformActive = gridMorphEnabled
         onOpen(cat)
@@ -3885,7 +3864,7 @@ private fun SettingsCategoryList(
                     .padding(horizontal = 20.dp),
             ) {
                 // Section 1: Audio & Playback
-                MochyGridSectionTitle(text = "Audio & Playback", topPadding = 22.dp)
+                MochyGridSectionTitle(text = tr("Audio & Playback", "Audio & Pemutaran"), topPadding = 22.dp)
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -3932,7 +3911,7 @@ private fun SettingsCategoryList(
                 }
 
                 // Section 2: Behaviour & Looks
-                MochyGridSectionTitle(text = "Behaviour & Looks", topPadding = 22.dp)
+                MochyGridSectionTitle(text = tr("Behaviour & Looks", "Perilaku & Tampilan"), topPadding = 22.dp)
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     MochyBentoGridCard(
                         title = stringResource(SettingsCategory.APPEARANCE.title),
@@ -3997,7 +3976,7 @@ private fun SettingsCategoryList(
                 }
 
                 // Section 3: Account & Library
-                MochyGridSectionTitle(text = "Account & Library", topPadding = 22.dp)
+                MochyGridSectionTitle(text = tr("Account & Library", "Akun & Koleksi"), topPadding = 22.dp)
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -4048,7 +4027,7 @@ private fun SettingsCategoryList(
                 }
 
                 // Section 4: App Usage
-                MochyGridSectionTitle(text = "App Usage", topPadding = 22.dp)
+                MochyGridSectionTitle(text = tr("App Usage", "Penggunaan Aplikasi"), topPadding = 22.dp)
                 MochyBentoGridCard(
                     title = stringResource(SettingsCategory.STORAGE.title),
                     icon = SettingsCategory.STORAGE.icon,
@@ -4347,7 +4326,7 @@ private fun MochySettingsViewSwitcher(
             .fillMaxWidth()
             .padding(horizontal = 20.dp),
     ) {
-        MochyGridSectionTitle(text = "Settings View", topPadding = 24.dp)
+        MochyGridSectionTitle(text = tr("Settings View", "Tampilan Pengaturan"), topPadding = 24.dp)
         Box(
             modifier = Modifier
                 .size(width = pillWidth, height = pillHeight)
@@ -4384,7 +4363,7 @@ private fun MochySettingsViewSwitcher(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.GridView,
-                        contentDescription = "Grid View",
+                        contentDescription = tr("Grid View", "Tampilan Kotak"),
                         tint = Color.White.copy(alpha = if (isGridView) 0.95f else 0.55f),
                         modifier = Modifier.size(18.dp),
                     )
@@ -4401,7 +4380,7 @@ private fun MochySettingsViewSwitcher(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.FormatListBulleted,
-                        contentDescription = "List View",
+                        contentDescription = tr("List View", "Tampilan Daftar"),
                         tint = Color.White.copy(alpha = if (!isGridView) 0.95f else 0.55f),
                         modifier = Modifier.size(18.dp),
                     )
@@ -4681,7 +4660,7 @@ private fun SettingsInlineSearchBar(
     ) {
         Icon(
             imageVector = Icons.Rounded.Search,
-            contentDescription = "Search settings",
+            contentDescription = tr("Search settings", "Cari pengaturan"),
             tint = Color(0xFF9A9AA0),
             modifier = Modifier.size(19.dp),
         )
@@ -4734,7 +4713,7 @@ private fun SettingsInlineSearchBar(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
-                        contentDescription = "Clear search",
+                        contentDescription = tr("Clear search", "Hapus pencarian"),
                         tint = Color(0xFF9A9AA0),
                         modifier = Modifier.size(15.dp),
                     )

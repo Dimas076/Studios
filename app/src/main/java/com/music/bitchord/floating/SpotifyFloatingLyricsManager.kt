@@ -244,7 +244,7 @@ object SpotifyFloatingLyricsManager {
             val primary = when {
                 line.isNotEmpty() -> line
                 title.isNotEmpty() -> title
-                else -> "STUDIOS · Lyrics"
+                else -> "Beryl · Lyrics"
             }
             val secondary = when {
                 title.isNotEmpty() && artist.isNotEmpty() -> "$title · $artist"

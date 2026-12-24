@@ -106,7 +106,7 @@ enum class HudPillPosition(val key: String, val label: String) {
 
 
 enum class PlayerStyle(val key: String, val label: String, val subtitle: String) {
-    ORIGINAL("original", "Original", "Default STUDIOS player with Liquid Glass controls"),
+    ORIGINAL("original", "Original", "Default Beryl player with Liquid Glass controls"),
     VINYL("vinyl", "Vinyl", "Spinning vinyl disc with interactive tonearm seek bar"),
     POSTER("poster", "Poster", "Full-bleed cover art with bold editorial typography"),
     LYRICS("lyrics", "Lyrics", "Synced lyrics stage as the centerpiece"),

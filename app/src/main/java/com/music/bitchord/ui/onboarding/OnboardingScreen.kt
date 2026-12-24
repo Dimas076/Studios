@@ -705,7 +705,7 @@ private data class LetterStyleSpec(
  */
 @Composable
 private fun StudiosKineticMultiFontTitle(scale: Float) {
-    val letters = remember { listOf("S", "T", "U", "D", "I", "O", "S") }
+    val letters = remember { listOf("B", "E", "R", "Y", "L") }
     var cycleTick by remember { mutableIntStateOf(0) }
     val graffitiBurst = remember { Animatable(0f) }
 
@@ -1209,7 +1209,7 @@ private fun WipeCurtain(progress: () -> Float, modifier: Modifier = Modifier) {
                     fontSize = (size.width * 0.42f).toSp(),
                     letterSpacing = (-0.03).em,
                 )
-                val word = measurer.measure("STUDIOSSTUDIOSSTUDIOS", style, softWrap = false)
+                val word = measurer.measure("BERYLBERYLBERYL", style, softWrap = false)
                 val outline = Stroke(width = 1.6.dp.toPx())
                 onDrawBehind {
                     val p = progress()
@@ -1369,7 +1369,7 @@ private fun ImportAskPage(
     SetupPageShell(
         badgeIcon = Icons.Rounded.LibraryMusic,
         title = "Bring your\nmusic over?",
-        subtitle = "Sync your YouTube Music library or import your Spotify playlists directly into STUDIOS.",
+        subtitle = "Sync your YouTube Music library or import your Spotify playlists directly into Beryl.",
         content = {
             Spacer(Modifier.height(8.dp))
             Column(
@@ -1469,7 +1469,7 @@ private fun ProfileSetupPage(
     SetupPageShell(
         badgeIcon = Icons.Rounded.Person,
         title = "Make it\nyours",
-        subtitle = "Pick the display name for your STUDIOS member card and Listen Together rooms.",
+        subtitle = "Pick the display name for your Beryl member card and Listen Together rooms.",
         onBack = onBack,
         content = {
             StudiosProfileIdCard(
@@ -1669,7 +1669,7 @@ private fun HelloCardStep(
                 letterSpacing = (-2).sp,
             )
             Text(
-                text = "Welcome to STUDIOS",
+                text = "Welcome to Beryl",
                 color = Color.White,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
@@ -1873,7 +1873,7 @@ private fun StudiosProfileIdCard(
                 )
             }
             StudiosMarqueeStrip(
-                text = "STUDIOS",
+                text = "Beryl",
                 color = if (silver) Color(0xFF2B2B30).copy(alpha = 0.78f) else Color(0xFFDCDCDC),
                 background = if (silver) Color.Black.copy(alpha = 0.16f) else Color(0xFF222222),
                 modifier = Modifier

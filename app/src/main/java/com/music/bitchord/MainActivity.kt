@@ -3432,95 +3432,18 @@ private fun BitChordApp(
                                 ),
                                 targetContentZIndex = 1f,
                             )
-                        } else if (
-                            (initial is AppDestination.Route && initial.entry.route == AppRoute.Settings &&
-                                target is AppDestination.Route && target.entry.route is AppRoute.SettingsSection) ||
-                            (initial is AppDestination.Route && initial.entry.route is AppRoute.SettingsSection &&
-                                target is AppDestination.Route && target.entry.route == AppRoute.Settings)
-                        ) {
-                            val openingSub = target is AppDestination.Route && target.entry.route is AppRoute.SettingsSection
-                            val useGridMorph = com.music.bitchord.ui.components.MochyContainerRegistry.settingsGridTransformActive
-                            if (useGridMorph) {
-                                // Exact Mochy NavigationBuilder.kt + ContainerTransform.kt recipe:
-                                // Open: sub-page morphs from card (spring 0.88 / 150) while Settings scales to 0.92 & dims.
-                                // Close: sub-page morphs back (tween 600ms) while Settings scales 0.92 -> 1.0 & brightens.
-                                if (openingSub) {
-                                    androidx.compose.animation.ContentTransform(
-                                        targetContentEnter = androidx.compose.animation.fadeIn(tween(220, easing = smoothEase)),
-                                        initialContentExit = androidx.compose.animation.fadeOut(
-                                            tween(360, easing = smoothEase),
-                                            targetAlpha = 0.28f,
-                                        ) + androidx.compose.animation.scaleOut(
-                                            targetScale = 0.92f,
-                                            animationSpec = spring(
-                                                dampingRatio = com.music.bitchord.ui.components.ContainerOpenDamping,
-                                                stiffness = com.music.bitchord.ui.components.ContainerOpenStiffness,
-                                            ),
-                                        ),
-                                        targetContentZIndex = 1f,
-                                    )
-                                } else {
-                                    androidx.compose.animation.ContentTransform(
-                                        targetContentEnter = androidx.compose.animation.fadeIn(
-                                            tween(
-                                                com.music.bitchord.ui.components.ContainerCloseMillis,
-                                                easing = com.music.bitchord.ui.components.ContainerCloseEasing,
-                                            ),
-                                            initialAlpha = 0.28f,
-                                        ) + androidx.compose.animation.scaleIn(
-                                            initialScale = 0.92f,
-                                            animationSpec = tween(
-                                                com.music.bitchord.ui.components.ContainerCloseMillis,
-                                                easing = com.music.bitchord.ui.components.ContainerCloseEasing,
-                                            ),
-                                        ),
-                                        initialContentExit = androidx.compose.animation.fadeOut(
-                                            tween(260, easing = com.music.bitchord.ui.components.ContainerCloseEasing),
-                                        ),
-                                        targetContentZIndex = 0f,
-                                    )
-                                }
-                            } else {
-                                // List mode or wide screen: classic smooth slide + fade
-                                if (openingSub) {
-                                    androidx.compose.animation.ContentTransform(
-                                        targetContentEnter = androidx.compose.animation.slideInHorizontally(
-                                            animationSpec = tween(320, easing = smoothEase),
-                                            initialOffsetX = { it / 3 },
-                                        ) + androidx.compose.animation.fadeIn(tween(260, easing = smoothEase)),
-                                        initialContentExit = androidx.compose.animation.slideOutHorizontally(
-                                            animationSpec = tween(320, easing = smoothEase),
-                                            targetOffsetX = { -it / 6 },
-                                        ) + androidx.compose.animation.fadeOut(tween(220, easing = smoothEase)),
-                                        targetContentZIndex = 1f,
-                                    )
-                                } else {
-                                    androidx.compose.animation.ContentTransform(
-                                        targetContentEnter = androidx.compose.animation.slideInHorizontally(
-                                            animationSpec = tween(300, easing = smoothEase),
-                                            initialOffsetX = { -it / 6 },
-                                        ) + androidx.compose.animation.fadeIn(tween(240, easing = smoothEase)),
-                                        initialContentExit = androidx.compose.animation.slideOutHorizontally(
-                                            animationSpec = tween(300, easing = smoothEase),
-                                            targetOffsetX = { it / 3 },
-                                        ) + androidx.compose.animation.fadeOut(tween(220, easing = smoothEase)),
-                                        targetContentZIndex = 0f,
-                                    )
-                                }
-                            }
                         } else {
-                            // Other pushed pages & detail pages: silky Zoom-Out -> Normal entry and exit
+                            // Beryl: semua halaman masuk dari kanan dan kembali ke kanan, seragam.
+                            val ms = 300
                             androidx.compose.animation.ContentTransform(
-                                targetContentEnter = androidx.compose.animation.fadeIn(tween(340, easing = smoothEase)) +
-                                    androidx.compose.animation.scaleIn(
-                                        initialScale = 0.92f,
-                                        animationSpec = tween(420, easing = smoothEase),
-                                    ),
-                                initialContentExit = androidx.compose.animation.fadeOut(tween(260, easing = smoothEase)) +
-                                    androidx.compose.animation.scaleOut(
-                                        targetScale = 0.94f,
-                                        animationSpec = tween(340, easing = smoothEase),
-                                    ),
+                                targetContentEnter = androidx.compose.animation.slideInHorizontally(
+                                    animationSpec = tween(ms, easing = smoothEase),
+                                    initialOffsetX = { if (isPop) -it / 8 else it / 4 },
+                                ) + androidx.compose.animation.fadeIn(tween(ms, easing = smoothEase)),
+                                initialContentExit = androidx.compose.animation.slideOutHorizontally(
+                                    animationSpec = tween(ms, easing = smoothEase),
+                                    targetOffsetX = { if (isPop) it / 4 else -it / 8 },
+                                ) + androidx.compose.animation.fadeOut(tween(ms * 2 / 3, easing = smoothEase)),
                                 targetContentZIndex = if (isPop) 0f else 1f,
                             )
                         }

@@ -134,7 +134,7 @@ fun CrispHomeLogoHeader(modifier: Modifier = Modifier) {
         val logoBlurDp = (topBarProgress * 12f).dp
         val activeBrand by SpotifyModState.brandStyle.collectAsStateWithLifecycle()
         val headerLogoRes = when (activeBrand) {
-            com.music.bitchord.ui.BrandStyle.STUDIOS -> R.drawable.ic_brand_notif_studios
+            com.music.bitchord.ui.BrandStyle.STUDIOS -> R.drawable.beryl_logo_header
             com.music.bitchord.ui.BrandStyle.SPOTIFY -> R.drawable.ic_spotify_mark
             com.music.bitchord.ui.BrandStyle.SOUNDCLOUD -> R.drawable.ic_brand_notif_soundcloud
             com.music.bitchord.ui.BrandStyle.APPLE_MUSIC -> R.drawable.ic_brand_notif_apple_music

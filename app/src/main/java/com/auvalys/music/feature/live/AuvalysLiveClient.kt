@@ -1151,7 +1151,7 @@ object AuvalysLiveClient {
                 val msg = o.optString("message", "").takeIf { it.isNotBlank() }
                 _errorBanner.value = msg ?: when (code) {
                     "need_username" -> "Set a @username first to join or create a room."
-                    "need_account" -> "Guest Mode active · Sign in with Google for STUDIOS Global Rooms."
+                    "need_account" -> "Guest Mode active · Sign in with Google for Beryl Global Rooms."
                     "not_found" -> "Room not found or already ended."
                     "full" -> "This room is full."
                     "forbidden" -> "You don't have permission for that action."

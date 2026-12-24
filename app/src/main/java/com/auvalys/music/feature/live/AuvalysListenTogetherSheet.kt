@@ -3182,7 +3182,7 @@ private fun MonoGuestNameDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "Pick any display name to join rooms and chat live in STUDIOS right away.",
+                    "Pick any display name to join rooms and chat live in Beryl right away.",
                     fontSize = 13.5.sp,
                     color = MonoMuted,
                     lineHeight = 19.sp,
@@ -3358,7 +3358,7 @@ private fun MonoHostSettingsDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                         Text("Public room", fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-                        Text("Visible in STUDIOS Live Rooms list", fontSize = 12.sp, color = MonoMuted)
+                        Text("Visible in Beryl Live Rooms list", fontSize = 12.sp, color = MonoMuted)
                     }
                     Switch(
                         checked = isPublic,
@@ -3436,7 +3436,7 @@ private fun MonoHostSettingsDialog(
                     Icon(Icons.Rounded.Radio, null, tint = Color.White, modifier = Modifier.size(19.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Post invite to Global Chat", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-                        Text("Let STUDIOS listeners join with 1 tap", fontSize = 11.5.sp, color = MonoMuted)
+                        Text("Let Beryl listeners join with 1 tap", fontSize = 11.5.sp, color = MonoMuted)
                     }
                 }
 
