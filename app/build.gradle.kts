@@ -93,7 +93,7 @@ android {
         versionName = rootProject.extra["bitchordVersionName"] as String
 
         // Build pribadi: jangan ambil APK dari repo upstream.
-        buildConfigField("boolean", "UPDATE_CHECK_ENABLED", "false")
+        buildConfigField("boolean", "UPDATE_CHECK_ENABLED", "true")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

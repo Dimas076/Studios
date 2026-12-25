@@ -228,6 +228,7 @@ fun FloatingTabBar(
     elevations: FloatingTabBarElevations = FloatingTabBarDefaults.elevations(),
     contentKey: Any? = null,
     mergeStandaloneWhenExpanded: Boolean = false,
+    hideStandaloneWhenInline: Boolean = false,
     content: FloatingTabBarScope.() -> Unit
 ) {
     val scope = remember(contentKey) { FloatingTabBarScopeImpl().apply { content() } }
@@ -244,6 +245,7 @@ fun FloatingTabBar(
                 InlineBar(
                     scope = scope,
                     selectedTabKey = selectedTabKey,
+                    hideStandalone = hideStandaloneWhenInline,
                     accessory = inlineAccessory,
                     isAccessoryShared = isAccessoryShared,
                     onInlineTabClick = { scrollConnection.expand() },
@@ -428,6 +430,7 @@ interface FloatingTabBarScope {
 private fun SharedTransitionScope.InlineBar(
     scope: FloatingTabBarScopeImpl,
     selectedTabKey: Any?,
+    hideStandalone: Boolean,
     accessory: (@Composable SharedTransitionScope.(Modifier, AnimatedVisibilityScope) -> Unit)?,
     isAccessoryShared: Boolean,
     onInlineTabClick: () -> Unit,
@@ -439,7 +442,7 @@ private fun SharedTransitionScope.InlineBar(
     animatedVisibilityScope: AnimatedVisibilityScope
 ) {
     val inlineTab = scope.getInlineTab(selectedTabKey)
-    val standaloneTab = scope.standaloneTab
+    val standaloneTab = scope.standaloneTab.takeUnless { hideStandalone }
     val hasInlineTab = inlineTab != null
 
     // With an accessory the row spans the full width ([tab][accessory][standalone],

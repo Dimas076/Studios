@@ -914,7 +914,7 @@ internal fun AlertScaffold(
                 .width(ALERT_WIDTH)
                 .clip(shape)
                 .then(
-                    if (reduceDynamicBlur || !frosted) {
+                    if (reduceDynamicBlur || !frosted || LocalLiquidGlassEnabled.current) {
                         Modifier.background(MaterialTheme.colorScheme.surface)
                     } else {
                         Modifier.optimizedHazeEffect(

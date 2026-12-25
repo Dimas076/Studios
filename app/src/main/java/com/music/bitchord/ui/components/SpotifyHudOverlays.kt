@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.tr
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -786,7 +787,7 @@ fun MacOsVolumeHudOverlay(modifier: Modifier = Modifier) {
                             }
                     } else if (showingPromoIg) {
                         Modifier.clickable {
-                            val targetUrl = activePromoIg?.url ?: "https://www.instagram.com/f2iba_21?gwpx=anByNmtidzB5aWdq"
+                            val targetUrl = activePromoIg?.url ?: "https://www.instagram.com/zyferon01"
                             runCatching {
                                 val intent = android.content.Intent(
                                     android.content.Intent.ACTION_VIEW,
@@ -919,7 +920,7 @@ fun MacOsVolumeHudOverlay(modifier: Modifier = Modifier) {
                                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
                                 Text(
-                                    text = "Battery Low",
+                                    text = tr("Battery Low", "Baterai Lemah"),
                                     color = Color.White,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
@@ -994,7 +995,7 @@ fun MacOsVolumeHudOverlay(modifier: Modifier = Modifier) {
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                text = "New Beryl release",
+                                text = tr("New Beryl release", "Versi Beryl baru"),
                                 color = Color.White.copy(alpha = 0.68f),
                                 fontSize = 10.sp,
                                 maxLines = 1,

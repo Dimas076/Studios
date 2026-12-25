@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -125,7 +127,7 @@ internal val TAB_ICON_LABEL_GAP = 1.dp
  * larger share of it than these had at 25dp in 70; at 28 they come out at
  * Apple's sizes, and with the padding above the bar is 62dp.
  */
-internal val TAB_ICON_SIZE = 28.dp
+internal val TAB_ICON_SIZE = 22.dp
 
 /** A tab's label: Apple's 10pt, letter-spaced as SF Pro Text sets it. */
 @Composable
@@ -183,6 +185,9 @@ fun FloatingBottomBar(
     modifier: Modifier = Modifier,
     /** Called when the user taps the currently active tab (scroll-to-top). */
     onActiveTabTap: () -> Unit = {},
+    /** Adds a round Search button beside the pill. */
+    onSearch: (() -> Unit)? = null,
+    searchLabel: String = "",
 ) {
     val pillShape = RoundedCornerShape(percent = 50)
     val container = MaterialTheme.colorScheme.surface
@@ -248,12 +253,18 @@ fun FloatingBottomBar(
         lastHapticTab = selectedIndex
     }
 
-    Box(
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .windowInsetsPadding(floatingBarInsets)
             .padding(horizontal = NAV_BAR_GUTTER)
             .padding(bottom = NAV_BAR_LIFT)
-            .fillMaxWidth()
+            .fillMaxWidth(),
+    ) {
+    Box(
+        modifier = Modifier
+            .weight(1f)
             .clip(pillShape)
             .then(
                 if (reduceDynamicBlur) {
@@ -358,6 +369,28 @@ fun FloatingBottomBar(
                 )
             }
         }
+    }
+    if (onSearch != null) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(56.dp)
+                .clip(pillShape)
+                .background(container)
+                .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, pillShape)
+                .clickable {
+                    haptics.play(Haptic.Select)
+                    onSearch()
+                },
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Search,
+                contentDescription = searchLabel,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+    }
     }
 }
 

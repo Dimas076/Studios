@@ -2781,7 +2781,7 @@ private fun BitChordApp(
     // The story has its own soundtrack: whatever was playing stops for it, and
     // stays stopped after, rather than coming back in under the last card.
     LaunchedEffect(yearStoryOpen) { if (yearStoryOpen) controller?.pause() }
-    LaunchedEffect(Unit) { kotlinx.coroutines.delay(5500L); com.music.bitchord.data.StudiosUpdateChecker.checkOnce() }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(5500L); com.music.bitchord.data.AppUpdateChecker.check() }
     val replayCards = remember(replay.summary) {
         replay.summary?.takeUnless { it.isEmpty }?.cards(context).orEmpty()
     }
@@ -4445,8 +4445,7 @@ private fun BitChordApp(
                             (header * fadeRamp)).coerceIn(0f, 1f)
                     }
                 }
-                val settingsAtTop by com.music.bitchord.ui.SpotifyModState.settingsAtTop.collectAsStateWithLifecycle()
-                val hideSettingsTopChrome = route == AppRoute.Settings && settingsAtTop
+                val hideSettingsTopChrome = false
                 val settingsTopChromeAlpha by animateFloatAsState(
                     targetValue = if (hideSettingsTopChrome) 0f else 1f,
                     animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
@@ -4795,12 +4794,15 @@ private fun BitChordApp(
                     queue = player.queue,
                     queueIndex = player.queueIndex,
                     chromePageColor = chromePageColor,
-                    isReplayRoute = route == AppRoute.Replay,
+                    isReplayRoute = route == AppRoute.Replay ||
+                        (route != null && AppRoute.Settings in navigator),
                     hasOverlay = route != null || detail != null || selectedMoodGenre != null,
                     selectedTab = selectedTab,
                     onSelectTab = { index ->
+                        if (index == TAB_SEARCH && selectedTab != TAB_SEARCH) searchReturnTab = selectedTab
                         navigator.clear()
                         viewModel.closeMoodGenre()
+                        if (index == TAB_SEARCH) navBarScroll.expand()
                         selectedTab = index
                         if (index == TAB_SEARCH) {
                             viewModel.onQueryChange("")
@@ -7399,7 +7401,7 @@ private fun androidx.compose.foundation.layout.BoxScope.MainBottomChromeHost(
     hazeState: dev.chrisbanes.haze.HazeState,
     queueNotice: QueueActionNotice?,
 ) {
-    BottomFadeScrim(
+    if (!isReplayRoute) BottomFadeScrim(
         withMiniPlayer = song != null,
         pageColor = chromePageColor,
         modifier = Modifier.align(Alignment.BottomCenter),
@@ -7407,7 +7409,7 @@ private fun androidx.compose.foundation.layout.BoxScope.MainBottomChromeHost(
 
     val floatingBarsHeight = remember { mutableIntStateOf(0) }
     FloatingBarsTapGuard(
-        barsHeight = { floatingBarsHeight.intValue },
+        barsHeight = { if (isReplayRoute) 0 else floatingBarsHeight.intValue },
         modifier = Modifier.align(Alignment.BottomCenter),
     )
 
@@ -7483,6 +7485,8 @@ private fun androidx.compose.foundation.layout.BoxScope.MainBottomChromeHost(
             modifier = Modifier.fillMaxWidth(),
             onActiveTabTap = onActiveTabTap,
             autoMixArtwork = miniArtwork,
+            onSearch = { onSelectTab(TAB_SEARCH) },
+            searchLabel = stringResource(R.string.search),
         )
     } else if (!isReplayRoute && !isAurisSearchOpen) Column(
         modifier = Modifier
@@ -7519,6 +7523,8 @@ private fun androidx.compose.foundation.layout.BoxScope.MainBottomChromeHost(
             hazeState = hazeState,
             onTabSelected = onSelectTab,
             onActiveTabTap = onActiveTabTap,
+            onSearch = { onSelectTab(TAB_SEARCH) },
+            searchLabel = stringResource(R.string.search),
         )
     }
 }

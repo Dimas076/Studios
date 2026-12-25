@@ -966,13 +966,17 @@ fun SpotifyModRootOverlay() {
     val isOnHomeScreen by SpotifyModState.isOnMainTab.collectAsStateWithLifecycle()
     LaunchedEffect(isOnHomeScreen) {
         if (!isOnHomeScreen) return@LaunchedEffect
-        if (SpotifyModState.coldStartIgShown.compareAndSet(false, true)) {
+        val berylPrefs = context.getSharedPreferences("beryl", android.content.Context.MODE_PRIVATE)
+        if (!berylPrefs.getBoolean("ig_pill_shown", false) &&
+            SpotifyModState.coldStartIgShown.compareAndSet(false, true)
+        ) {
             kotlinx.coroutines.delay(850L)
             if (SpotifyModState.isOnMainTab.value && !SpotifyModState.floatingIsPlaying.value) {
+                berylPrefs.edit().putBoolean("ig_pill_shown", true).apply()
                 SpotifyModState.promoIgPillEvents.tryEmit(
                     com.music.bitchord.ui.PromoIgPillEvent(
-                        handle = "@f2iba_21",
-                        url = "https://www.instagram.com/f2iba_21?gwpx=anByNmtidzB5aWdq",
+                        handle = "@zyferon01",
+                        url = "https://www.instagram.com/zyferon01",
                     ),
                 )
             }

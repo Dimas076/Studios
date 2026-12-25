@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.player
 
+import com.music.bitchord.ui.tr
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
@@ -941,7 +942,7 @@ private fun LyricsPlayerStyle(state: PlayerStyleUiState, actions: PlayerStyleAct
                             textAlign = TextAlign.Center,
                         )
                         Text(
-                            text = "No synced lyrics for this track",
+                            text = tr("No synced lyrics for this track", "Lirik tersinkron belum tersedia"),
                             color = Color.White.copy(alpha = 0.48f),
                             fontSize = 13.sp,
                         )
@@ -1191,7 +1192,7 @@ fun PlayerStyleSelectorOverlay(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column {
-                    Text("Player Style", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                    Text(tr("Player Style", "Gaya Pemutar"), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                     Text(
                         text = "${pagerState.currentPage + 1} / ${styles.size} • Swipe to preview",
                         color = Color.White.copy(alpha = 0.56f),

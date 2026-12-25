@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.tr
 import com.music.bitchord.ui.icons.BrokenHeart
 import com.music.bitchord.ui.icons.SfIcons
 import com.music.bitchord.ui.components.trackArtSize
@@ -422,7 +423,7 @@ fun SongActionsMenu(
         val audioFxCount = com.music.bitchord.playback.mochy.AudioFxService.activeEffectCount()
         ActionRow(
             icon = SfIcons.GraphicEq,
-            label = "Audio Lab",
+            label = tr("Audio Lab", "Lab Audio"),
             description = if (audioFxCount > 0) "$audioFxCount active DSP effects • Beryl Audio FX" else "Beryl DSP · 8D, Reverb, Spatial & Loudness",
             accent = if (audioFxCount > 0) Color(0xFF8BE07A) else palette.accent,
         ) {

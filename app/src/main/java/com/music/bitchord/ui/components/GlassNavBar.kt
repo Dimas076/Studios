@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.CircularProgressIndicator
@@ -118,7 +119,11 @@ fun GlassNavBar(
     /** Called when the user taps the currently active tab (scroll-to-top). */
     onActiveTabTap: () -> Unit = {},
     autoMixArtwork: (@Composable (String?, Modifier) -> Unit)? = null,
+    /** Adds a round Search button beside the pill; hidden once the bar folds. */
+    onSearch: (() -> Unit)? = null,
+    searchLabel: String = "",
 ) {
+    val currentOnSearch by rememberUpdatedState(onSearch)
     // Held for the same reason [tabs] is. The glass factory below closes over
     // this shape, and a fresh RoundedCornerShape each pass means a fresh factory
     // lambda, which the tab bar sees as a changed argument and recomposes on.
@@ -246,13 +251,31 @@ fun GlassNavBar(
         ),
         // Held too: this is declared `Any?`, so a fresh list every pass is a
         // changed argument by identity and defeats skipping on its own.
-        contentKey = remember(selectedIndex, tabs, contentColor) {
-            listOf(selectedIndex, tabs, contentColor)
+        contentKey = remember(selectedIndex, tabs, contentColor, searchLabel) {
+            listOf(selectedIndex, tabs, contentColor, searchLabel)
         },
         // Expanded, Search shares the tab pill; collapsed, it is the circle at
         // the end of the row.
-        mergeStandaloneWhenExpanded = true,
+        mergeStandaloneWhenExpanded = false,
+        hideStandaloneWhenInline = true,
     ) {
+        if (currentOnSearch != null) {
+            standaloneTab(
+                key = "beryl-search",
+                icon = {
+                    Icon(
+                        imageVector = Icons.Rounded.Search,
+                        contentDescription = searchLabel,
+                        tint = selectedColor,
+                        modifier = Modifier.size(24.dp),
+                    )
+                },
+                onClick = {
+                    haptics.play(Haptic.Select)
+                    currentOnSearch?.invoke()
+                },
+            )
+        }
         tabs.forEachIndexed { index, tab ->
             val isSelected = index == selectedIndex
             val tint = if (isSelected) selectedColor else unselectedColor

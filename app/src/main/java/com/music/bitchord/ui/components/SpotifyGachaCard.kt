@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.tr
 import android.content.Context
 import android.graphics.RenderEffect as AndroidRenderEffect
 import android.graphics.Shader
@@ -205,7 +206,7 @@ fun SpotifyHomeMochyHero(
                 val seed = pool[0]
                 add(
                     MochyHeroPage.Spotlight(
-                        label = "Because you like",
+                        label = tr("Because you like", "Karena kamu suka"),
                         track = pool[1],
                         seedCoverUrl = seed.artworkUrl,
                         seedSubject = seed.title,
@@ -213,7 +214,7 @@ fun SpotifyHomeMochyHero(
                 )
             }
             // 5. Existing On repeat card (preserved)
-            if (pool.size > 2) add(MochyHeroPage.Spotlight("On repeat", pool[2]))
+            if (pool.size > 2) add(MochyHeroPage.Spotlight(tr("On repeat", "Diputar terus"), pool[2]))
             // 6. Existing Gacha card (preserved)
             add(MochyHeroPage.Gacha)
             // 7. NEW Mochy Sequel: "More from [round cover] Artist"
@@ -221,7 +222,7 @@ fun SpotifyHomeMochyHero(
                 val seed = pool[2]
                 add(
                     MochyHeroPage.Spotlight(
-                        label = "More from",
+                        label = tr("More from", "Lainnya dari"),
                         track = pool[3],
                         seedCoverUrl = seed.artworkUrl,
                         seedSubject = seed.artist.ifBlank { seed.title },
@@ -232,13 +233,13 @@ fun SpotifyHomeMochyHero(
             // 8. Existing Recap card (preserved)
             add(MochyHeroPage.Recap)
             // 9. NEW Mochy Sequel: "Back in rotation"
-            if (pool.size > 4) add(MochyHeroPage.Spotlight("Back in rotation", pool[4]))
+            if (pool.size > 4) add(MochyHeroPage.Spotlight(tr("Back in rotation", "Diputar lagi"), pool[4]))
             // 10. NEW Mochy Sequel: "Inspired by [tiny cover] Song"
             if (pool.size > 5) {
                 val seed = pool[1]
                 add(
                     MochyHeroPage.Spotlight(
-                        label = "Inspired by",
+                        label = tr("Inspired by", "Terinspirasi dari"),
                         track = pool[5],
                         seedCoverUrl = seed.artworkUrl,
                         seedSubject = seed.title,
@@ -249,7 +250,7 @@ fun SpotifyHomeMochyHero(
             if (pool.size > 6) {
                 add(
                     MochyHeroPage.Spotlight(
-                        label = "Because you listen to",
+                        label = tr("Because you listen to", "Karena kamu mendengarkan"),
                         track = pool[6],
                         seedCoverUrl = pool[6].artworkUrl,
                         seedSubject = pool[6].artist.ifBlank { pool[6].title },
@@ -396,10 +397,10 @@ fun SpotifyHomeMochyHero(
                         pool[0]
                     }
                     MochySpotlightHeroPage(
-                        label = "Now playing",
+                        label = tr("Now playing", "Sedang diputar"),
                         track = activeTrack,
                         isLiveNowPlaying = hasLiveTrack && livePlaying,
-                        pillText = if (hasLiveTrack) "♪  Open Player" else "▶  Now Playing",
+                        pillText = if (hasLiveTrack) tr("♪  Open Player", "♪  Buka Pemutar") else tr("▶  Now Playing", "▶  Sedang Diputar"),
                         pageOffset = pageOffset,
                         wipeCurve = { wipeCurve },
                         edgeBlur = edgeBlur,
@@ -1106,7 +1107,7 @@ private fun MochyRecapHeroPage(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Scratch ID Card & View Receipt",
+                    text = tr("Scratch ID Card & View Receipt", "Gosok Kartu & Lihat Struk"),
                     fontSize = 25.sp,
                     lineHeight = 29.sp,
                     letterSpacing = (-0.5).sp,

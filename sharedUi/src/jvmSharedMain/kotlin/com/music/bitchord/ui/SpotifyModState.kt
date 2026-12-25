@@ -128,8 +128,8 @@ object SpotifyModState {
     val playerUiScale = MutableStateFlow(1.0f)
 
     // Navigation Bar Customization
-    val navbarScale = MutableStateFlow(1.05f)
-    val navbarHorizontalPaddingDp = MutableStateFlow(30f)
+    val navbarScale = MutableStateFlow(1.0f)
+    val navbarHorizontalPaddingDp = MutableStateFlow(22f)
     val navbarVerticalHeightDp = MutableStateFlow(62f)
     val navbarBottomOffsetDp = MutableStateFlow(18f)
     val navbarCornerPercent = MutableStateFlow(50)

@@ -591,21 +591,16 @@ fun SettingsScreen(
                 com.music.bitchord.data.listentogether.ListenTogether.nickname()
                     .ifBlank { account?.name.orEmpty().ifBlank { "Listener" } }
             }
-            AnimatedVisibility(
-                visible = !searching,
-                enter = expandVertically(tween(260, easing = FastOutSlowInEasing)) + fadeIn(tween(220)),
-                exit = shrinkVertically(tween(220, easing = FastOutSlowInEasing)) + fadeOut(tween(160)),
-            ) {
-                MochySettingsRecapHeader(
-                    username = setupCardName,
-                    onOpenRecap = { com.music.bitchord.ui.SpotifyModState.showRecapModal.value = true },
-                    onOpenRewrap = { com.music.bitchord.ui.SpotifyModState.showRewrapModal.value = true },
+            Spacer(Modifier.statusBarsPadding().height(64.dp))
+            if (!searching) {
+                BerylProfileRow(
+                    name = setupCardName,
+                    subtitle = account?.email?.takeIf { it.isNotBlank() }
+                        ?: tr("Account and integrations", "Akun dan integrasi"),
+                    imageUrl = account?.thumbnailUrl?.takeIf { signedIn },
+                    onClick = onAccountScrobbling,
                 )
-            }
-            if (searching) {
-                Spacer(Modifier.statusBarsPadding().height(56.dp))
-            } else {
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(14.dp))
             }
             // Single persistent Mochy SearchField — never unmounts while typing so focus/keyboard never drops!
             SettingsInlineSearchBar(
@@ -3837,247 +3832,148 @@ private fun SettingsCategoryList(
     onToggleAudioQuality: () -> Unit,
     audioQualityContent: @Composable () -> Unit,
 ) {
-    var isGridView by rememberSaveable { mutableStateOf(true) }
-    val isNarrowScreen = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
-    // Beryl: halaman pengaturan memakai geser dan pudar, bukan morph dari kartu.
-    val gridMorphEnabled = false
+    // Beryl: satu gaya saja, tanpa tombol pengganti kotak/daftar.
     val openCategory: (SettingsCategory) -> Unit = { cat ->
-        com.music.bitchord.ui.components.MochyContainerRegistry.settingsGridTransformActive = gridMorphEnabled
+        com.music.bitchord.ui.components.MochyContainerRegistry.settingsGridTransformActive = false
         onOpen(cat)
     }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            MochyBentoGridCard(
+                title = stringResource(SettingsCategory.PLAYBACK.title),
+                icon = SettingsCategory.PLAYBACK.icon,
+                selected = false,
+                onClick = { openCategory(SettingsCategory.PLAYBACK) },
+                modifier = Modifier.weight(1f),
+                artwork = { MochyCardArtworkBars(Color(0xFF2F6B5A)) },
+            )
+            MochyBentoGridCard(
+                title = stringResource(SettingsCategory.DOWNLOADS.title),
+                icon = SettingsCategory.DOWNLOADS.icon,
+                selected = false,
+                onClick = { openCategory(SettingsCategory.DOWNLOADS) },
+                modifier = Modifier.weight(1f),
+                artwork = { MochyCardArtworkRings(Color(0xFF2F6B5A)) },
+            )
+        }
+        Spacer(Modifier.height(18.dp))
 
+        BerylSettingsRow(SfIcons.GraphicEq, stringResource(R.string.audio_quality), onToggleAudioQuality)
+        audioQualityContent()
+        listOf(
+            SettingsCategory.APPEARANCE,
+            SettingsCategory.LANGUAGE,
+            SettingsCategory.PERFORMANCE,
+            SettingsCategory.CONTENT_PREFERENCES,
+        ).forEach { category ->
+            BerylSettingsRow(category.icon, stringResource(category.title), { openCategory(category) })
+        }
+        Spacer(Modifier.height(18.dp))
 
+        BerylSettingsRow(SfIcons.Groups, stringResource(R.string.listen_together), onListenTogether)
+        listOf(
+            SettingsCategory.LOCAL_MUSIC,
+            SettingsCategory.STORAGE,
+            SettingsCategory.YOUR_DATA,
+            SettingsCategory.MISCELLANEOUS,
+        ).forEach { category ->
+            BerylSettingsRow(category.icon, stringResource(category.title), { openCategory(category) })
+        }
+        Spacer(Modifier.height(18.dp))
 
+        BerylSettingsRow(
+            SfIcons.AutoAwesome,
+            "Wrap 2026",
+            { com.music.bitchord.ui.SpotifyModState.showRecapModal.value = true },
+        )
+        BerylSettingsRow(
+            SfIcons.AutoAwesome,
+            "Rewrap",
+            { com.music.bitchord.ui.SpotifyModState.showRewrapModal.value = true },
+        )
+    }
+}
 
-    AnimatedContent(
-        targetState = isGridView,
-        transitionSpec = {
-            (fadeIn(tween(220)) + scaleIn(initialScale = 0.97f, animationSpec = spring(0.84f, 380f))) togetherWith
-                (fadeOut(tween(140)) + scaleOut(targetScale = 0.97f, animationSpec = tween(140)))
-        },
-        label = "mochySettingsLayoutSwitch",
-    ) { gridMode ->
-        if (gridMode) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
-            ) {
-                // Section 1: Audio & Playback
-                MochyGridSectionTitle(text = tr("Audio & Playback", "Audio & Pemutaran"), topPadding = 22.dp)
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        MochyBentoGridCard(
-                            title = stringResource(SettingsCategory.PLAYBACK.title),
-                            icon = SettingsCategory.PLAYBACK.icon,
-                            selected = false,
-                            onClick = { openCategory(SettingsCategory.PLAYBACK) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .materialSharedBounds(key = "settings-card-${SettingsCategory.PLAYBACK.name}", enabled = gridMorphEnabled, isSourceCard = true, cardCornerRadius = 20.dp),
-                            artwork = { MochyCardArtworkBars(Color(0xFF3A5238)) },
-                        )
-                        MochyBentoGridCard(
-                            title = stringResource(SettingsCategory.DOWNLOADS.title),
-                            icon = SettingsCategory.DOWNLOADS.icon,
-                            selected = false,
-                            onClick = { openCategory(SettingsCategory.DOWNLOADS) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .materialSharedBounds(key = "settings-card-${SettingsCategory.DOWNLOADS.name}", enabled = gridMorphEnabled, isSourceCard = true, cardCornerRadius = 20.dp),
-                            artwork = { MochyCardArtworkRings(Color(0xFF2D4356)) },
-                        )
-                    }
-                    MochyBentoGridCard(
-                        title = stringResource(R.string.audio_quality),
-                        icon = SfIcons.GraphicEq,
-                        selected = audioQualityExpanded,
-                        onClick = onToggleAudioQuality,
-                        modifier = Modifier.fillMaxWidth(),
-                        artwork = { MochyCardArtworkWave(Color(0xFF4A3D5C)) },
-                    )
-                    AnimatedVisibility(
-                        visible = audioQualityExpanded,
-                        enter = expandVertically(spring(dampingRatio = 0.85f, stiffness = 360f)) + fadeIn(tween(200)),
-                        exit = shrinkVertically(tween(180)) + fadeOut(tween(140)),
-                    ) {
-                        Box(modifier = Modifier.padding(vertical = 4.dp)) {
-                            audioQualityContent()
-                        }
-                    }
-                }
+private val BerylAccent = Color(0xFF7FE3C4)
 
-                // Section 2: Behaviour & Looks
-                MochyGridSectionTitle(text = tr("Behaviour & Looks", "Perilaku & Tampilan"), topPadding = 22.dp)
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MochyBentoGridCard(
-                        title = stringResource(SettingsCategory.APPEARANCE.title),
-                        icon = SettingsCategory.APPEARANCE.icon,
-                        selected = false,
-                        onClick = { openCategory(SettingsCategory.APPEARANCE) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .materialSharedBounds(key = "settings-card-${SettingsCategory.APPEARANCE.name}", enabled = gridMorphEnabled, isSourceCard = true, cardCornerRadius = 20.dp),
-                        artwork = { MochyCardArtworkRings(Color(0xFF52433A)) },
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        MochyBentoGridCard(
-                            title = stringResource(SettingsCategory.PERFORMANCE.title),
-                            icon = SettingsCategory.PERFORMANCE.icon,
-                            selected = false,
-                            onClick = { openCategory(SettingsCategory.PERFORMANCE) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .materialSharedBounds(key = "settings-card-${SettingsCategory.PERFORMANCE.name}", enabled = gridMorphEnabled, isSourceCard = true, cardCornerRadius = 20.dp),
-                            artwork = { MochyCardArtworkBars(Color(0xFF4C3A4E)) },
-                        )
-                        MochyBentoGridCard(
-                            title = stringResource(SettingsCategory.CONTENT_PREFERENCES.title),
-                            icon = SettingsCategory.CONTENT_PREFERENCES.icon,
-                            selected = false,
-                            onClick = { openCategory(SettingsCategory.CONTENT_PREFERENCES) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .materialSharedBounds(key = "settings-card-${SettingsCategory.CONTENT_PREFERENCES.name}", enabled = gridMorphEnabled, isSourceCard = true, cardCornerRadius = 20.dp),
-                            artwork = { MochyCardArtworkDots(Color(0xFF3E4A59)) },
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        MochyBentoGridCard(
-                            title = stringResource(SettingsCategory.LANGUAGE.title),
-                            icon = SettingsCategory.LANGUAGE.icon,
-                            selected = false,
-                            onClick = { openCategory(SettingsCategory.LANGUAGE) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .materialSharedBounds(key = "settings-card-${SettingsCategory.LANGUAGE.name}", enabled = gridMorphEnabled, isSourceCard = true, cardCornerRadius = 20.dp),
-                            artwork = { MochyCardArtworkRings(Color(0xFF394F49)) },
-                        )
-                        MochyBentoGridCard(
-                            title = stringResource(SettingsCategory.MISCELLANEOUS.title),
-                            icon = SettingsCategory.MISCELLANEOUS.icon,
-                            selected = false,
-                            onClick = { openCategory(SettingsCategory.MISCELLANEOUS) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .materialSharedBounds(key = "settings-card-${SettingsCategory.MISCELLANEOUS.name}", enabled = gridMorphEnabled, isSourceCard = true, cardCornerRadius = 20.dp),
-                            artwork = { MochyCardArtworkDots(Color(0xFF47474E)) },
-                        )
-                    }
-                }
+/** Baris Pengaturan: ikon aksen tanpa kotak, judul, dan panah. */
+@Composable
+private fun BerylSettingsRow(icon: ImageVector, title: String, onClick: () -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(onClick = onClick)
+                .padding(horizontal = 4.dp, vertical = 15.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(imageVector = icon, contentDescription = null, tint = BerylAccent, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(16.dp))
+            Text(
+                text = title,
+                color = Color.White,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Text(text = "\u203A", color = Color(0xFF6E6E74), fontSize = 20.sp)
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 42.dp)
+                .height(0.8.dp)
+                .background(Color.White.copy(alpha = 0.08f)),
+        )
+    }
+}
 
-                // Section 3: Account & Library
-                MochyGridSectionTitle(text = tr("Account & Library", "Akun & Koleksi"), topPadding = 22.dp)
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        MochyBentoGridCard(
-                            title = stringResource(R.string.account_integrations),
-                            icon = SfIcons.Person,
-                            selected = false,
-                            onClick = onAccountScrobbling,
-                            modifier = Modifier.weight(1f),
-                            artwork = { MochyCardArtworkRings(Color(0xFF3A4458)) },
-                        )
-                        MochyBentoGridCard(
-                            title = stringResource(R.string.listen_together),
-                            icon = SfIcons.AutoAwesome,
-                            selected = false,
-                            onClick = onListenTogether,
-                            modifier = Modifier.weight(1f),
-                            artwork = { MochyCardArtworkWave(Color(0xFF2F4F3E)) },
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        MochyBentoGridCard(
-                            title = stringResource(SettingsCategory.LOCAL_MUSIC.title),
-                            icon = SettingsCategory.LOCAL_MUSIC.icon,
-                            selected = false,
-                            onClick = { openCategory(SettingsCategory.LOCAL_MUSIC) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .materialSharedBounds(key = "settings-card-${SettingsCategory.LOCAL_MUSIC.name}", enabled = gridMorphEnabled, isSourceCard = true, cardCornerRadius = 20.dp),
-                            artwork = { MochyCardArtworkBars(Color(0xFF4F4638)) },
-                        )
-                        MochyBentoGridCard(
-                            title = stringResource(SettingsCategory.YOUR_DATA.title),
-                            icon = SettingsCategory.YOUR_DATA.icon,
-                            selected = false,
-                            onClick = { openCategory(SettingsCategory.YOUR_DATA) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .materialSharedBounds(key = "settings-card-${SettingsCategory.YOUR_DATA.name}", enabled = gridMorphEnabled, isSourceCard = true, cardCornerRadius = 20.dp),
-                            artwork = { MochyCardArtworkDots(Color(0xFF463B52)) },
-                        )
-                    }
-                }
-
-                // Section 4: App Usage
-                MochyGridSectionTitle(text = tr("App Usage", "Penggunaan Aplikasi"), topPadding = 22.dp)
-                MochyBentoGridCard(
-                    title = stringResource(SettingsCategory.STORAGE.title),
-                    icon = SettingsCategory.STORAGE.icon,
-                    selected = false,
-                    onClick = { openCategory(SettingsCategory.STORAGE) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .materialSharedBounds(key = "settings-card-${SettingsCategory.STORAGE.name}", enabled = gridMorphEnabled, isSourceCard = true, cardCornerRadius = 20.dp),
-                    artwork = { MochyCardArtworkBars(Color(0xFF3E444D)) },
+@Composable
+private fun BerylProfileRow(name: String, subtitle: String, imageUrl: String?, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color(0xFF171718))
+            .clickable(onClick = onClick)
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(46.dp)
+                .clip(CircleShape)
+                .background(Color(0xFF1F4A3F)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(text = name.take(1).uppercase(), color = BerylAccent, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            if (imageUrl != null) {
+                AsyncImage(
+                    model = imageUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().clip(CircleShape),
                 )
-            }
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .padding(top = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                MochyCategoryBubble(
-                    title = stringResource(R.string.account_integrations),
-                    icon = SfIcons.Person,
-                    onClick = onAccountScrobbling,
-                )
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    MochyCategoryBubble(
-                        title = stringResource(R.string.audio_quality),
-                        icon = SfIcons.GraphicEq,
-                        onClick = onToggleAudioQuality,
-                        selected = audioQualityExpanded,
-                    )
-                    audioQualityContent()
-                }
-
-                SettingsCategory.entries.forEach { category ->
-                    MochyCategoryBubble(
-                        title = stringResource(category.title),
-                        icon = category.icon,
-                        onClick = { openCategory(category) },
-                    )
-                }
             }
         }
+        Spacer(Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(name, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, color = Color(0xFF9A9AA0), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Text(text = "\u203A", color = Color(0xFF6E6E74), fontSize = 20.sp)
     }
-
-    // Authentic Mochy-Music SettingsViewSwitcher sliding pill at the bottom
-    MochySettingsViewSwitcher(
-        isGridView = isGridView,
-        onSelectGrid = { isGridView = it },
-    )
 }
 
 @Composable

@@ -9,10 +9,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -47,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
@@ -64,7 +62,7 @@ import kotlinx.coroutines.launch
 private val BerylPage = Color(0xFF0E1114)
 private val BerylCard = Color(0xFF1A1D21)
 private val BerylMuted = Color(0xFF969BA2)
-private val BerylInk = Color(0xFF141418)
+private val BerylAccent = Color(0xFF7FE3C4)
 
 /** Halaman Tentang Beryl: info aplikasi, pengembang, dan kredit proyek asal. */
 @Composable
@@ -142,85 +140,61 @@ fun SpotifyAboutOverlay(
                 )
             }
 
-            Spacer(Modifier.height(18.dp))
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(BerylCard)
-                    .padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.ic_brand_studios),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(66.dp).clip(RoundedCornerShape(16.dp)),
-                )
-                Spacer(Modifier.width(14.dp))
-                Column {
-                    Text("Beryl Music", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                    Text("${BuildConfig.VERSION_NAME} · arm64", fontSize = 13.sp, color = BerylMuted)
-                }
-            }
-
             Spacer(Modifier.height(16.dp))
 
             var tapCount by remember { mutableIntStateOf(0) }
             var lastTapMs by remember { mutableLongStateOf(0L) }
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(BerylCard),
+                    .aspectRatio(0.733f)
+                    .clip(RoundedCornerShape(28.dp))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) {
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        tapCount = if (now - lastTapMs > 900L) 1 else tapCount + 1
+                        lastTapMs = now
+                        if (tapCount >= 4) {
+                            tapCount = 0
+                            com.music.bitchord.ui.SpotifyModState.showInternalPreview.value = true
+                        }
+                    },
             ) {
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    Image(
-                        painter = painterResource(id = R.drawable.about_beryl_banner),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxWidth().aspectRatio(1.93f),
-                    )
-                    Image(
-                        painter = painterResource(id = R.drawable.about_beryl_avatar),
-                        contentDescription = "Zyferon",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(start = 16.dp)
-                            .offset(y = 56.dp)
-                            .size(90.dp)
-                            .clip(CircleShape)
-                            .border(5.dp, BerylCard, CircleShape)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                            ) {
-                                val now = android.os.SystemClock.elapsedRealtime()
-                                tapCount = if (now - lastTapMs > 900L) 1 else tapCount + 1
-                                lastTapMs = now
-                                if (tapCount >= 4) {
-                                    tapCount = 0
-                                    com.music.bitchord.ui.SpotifyModState.showInternalPreview.value = true
-                                }
-                            },
-                    )
-                }
-
-                Spacer(Modifier.height(66.dp))
-
-                Column(modifier = Modifier.padding(horizontal = 18.dp)) {
-                    Text("Zyferon", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                    Text(tr("Beryl developer", "Pengembang Beryl"), fontSize = 13.sp, color = BerylMuted)
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
+                Image(
+                    painter = painterResource(id = R.drawable.about_beryl_banner),
+                    contentDescription = "Zyferon",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                0.45f to Color.Transparent,
+                                1f to Color(0xEB080A0C),
+                            ),
+                        ),
+                )
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(start = 22.dp, bottom = 20.dp),
                 ) {
-                    BerylSocialButton({ open("https://t.me/Disabari") }) {
-                        Canvas(modifier = Modifier.size(22.dp)) {
+                    Text("Zyferon", fontSize = 44.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                    Text(
+                        tr("Beryl developer", "Pengembang Beryl") + " · v${BuildConfig.VERSION_NAME}",
+                        fontSize = 14.sp,
+                        color = BerylAccent,
+                    )
+                }
+            }
+
+            BerylSectionTitle(tr("Find me", "Temui saya"))
+            BerylLinkRow("Telegram", "@Disabari", { open("https://t.me/Disabari") }) {
+                Canvas(modifier = Modifier.size(20.dp)) {
                         val w = size.width
                         val h = size.height
                         val plane = Path().apply {
@@ -232,35 +206,35 @@ fun SpotifyAboutOverlay(
                             lineTo(w * 0.74f, h * 0.86f)
                             close()
                         }
-                        drawPath(plane, color = BerylInk)
+                        drawPath(plane, color = BerylAccent)
                     }
-                    }
-                    BerylSocialButton({ open("https://www.instagram.com/zyferon01") }) {
-                        Canvas(modifier = Modifier.size(22.dp)) {
+            }
+            BerylLinkRow("Instagram", "@zyferon01", { open("https://www.instagram.com/zyferon01") }) {
+                Canvas(modifier = Modifier.size(20.dp)) {
                         val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = size.width * 0.11f)
                         val pad = size.width * 0.08f
                         drawRoundRect(
-                            color = BerylInk,
+                            color = BerylAccent,
                             topLeft = androidx.compose.ui.geometry.Offset(pad, pad),
                             size = androidx.compose.ui.geometry.Size(size.width - pad * 2f, size.height - pad * 2f),
                             cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.width * 0.28f, size.width * 0.28f),
                             style = stroke,
                         )
                         drawCircle(
-                            color = BerylInk,
+                            color = BerylAccent,
                             radius = size.width * 0.22f,
                             center = center,
                             style = stroke,
                         )
                         drawCircle(
-                            color = BerylInk,
+                            color = BerylAccent,
                             radius = size.width * 0.065f,
                             center = androidx.compose.ui.geometry.Offset(size.width * 0.74f, size.height * 0.26f),
                         )
                     }
-                    }
-                    BerylSocialButton({ open("https://github.com/Dimas076") }) {
-                        Canvas(modifier = Modifier.size(24.dp)) {
+            }
+            BerylLinkRow("GitHub", "Dimas076", { open("https://github.com/Dimas076") }) {
+                Canvas(modifier = Modifier.size(20.dp)) {
                         val w = size.width
                         val h = size.height
                         // Minimalist GitHub / Code Repo icon
@@ -288,73 +262,71 @@ fun SpotifyAboutOverlay(
                             cubicTo(w * 0.92f, h * 0.26f, w * 0.75f, h * 0.08f, w * 0.50f, h * 0.08f)
                             close()
                         }
-                        drawPath(cat, color = BerylInk)
+                        drawPath(cat, color = BerylAccent)
                     }
-                    }
-                }
             }
 
-            Spacer(Modifier.height(18.dp))
+            BerylSectionTitle(tr("Credits", "Kredit"))
+            BerylLinkRow(
+                tr("Studios by Fadiba · BitChord", "Studios oleh Fadiba · BitChord"),
+                tr("Original project", "Proyek asal"),
+                { open("https://github.com/Fadiba21/Studios") },
+            ) { Text("\u266A", color = BerylAccent, fontSize = 17.sp) }
+            BerylLinkRow(
+                tr("Source code", "Kode sumber"),
+                "GPL-3.0 · Dimas076/Studios",
+                { open("https://github.com/Dimas076/Studios/tree/beryl") },
+            ) { Text("</>", color = BerylAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+
+            Spacer(Modifier.height(22.dp))
             Text(
-                text = tr("Information", "Informasi"),
-                fontSize = 13.sp,
+                text = tr("Music for every moment.", "Temani setiap momen dengan musik."),
+                fontSize = 12.sp,
                 color = BerylMuted,
-                modifier = Modifier.padding(start = 18.dp, bottom = 6.dp),
+                modifier = Modifier.align(Alignment.CenterHorizontally),
             )
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(BerylCard),
-            ) {
-                BerylInfoRow(tr("Source code", "Kode sumber"), "Dimas076/Studios") {
-                    open("https://github.com/Dimas076/Studios/tree/beryl")
-                }
-                BerylInfoRow(tr("License", "Lisensi"), "GPL-3.0") {
-                    open("https://github.com/Dimas076/Studios/blob/beryl/LICENSE")
-                }
-                BerylInfoRow(tr("Based on", "Berbasis"), tr("Studios by Fadiba · BitChord", "Studios oleh Fadiba · BitChord")) {
-                    open("https://github.com/Fadiba21/Studios")
-                }
-            }
-
             Spacer(Modifier.height(32.dp))
         }
     }
 }
 
 @Composable
-private fun BerylSocialButton(onClick: () -> Unit, icon: @Composable () -> Unit) {
-    Box(
-        modifier = Modifier
-            .size(52.dp)
-            .clip(CircleShape)
-            .background(Color(0xFFF0F1F5))
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        icon()
-    }
+private fun BerylSectionTitle(text: String) {
+    Text(
+        text = text,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = BerylMuted,
+        modifier = Modifier.padding(start = 6.dp, top = 22.dp, bottom = 4.dp),
+    )
 }
 
 @Composable
-private fun BerylInfoRow(title: String, subtitle: String, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 13.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, fontSize = 16.sp, color = Color.White)
-            Text(subtitle, fontSize = 12.sp, color = BerylMuted)
+private fun BerylLinkRow(title: String, subtitle: String, onClick: () -> Unit, icon: @Composable () -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = 6.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier.size(38.dp).clip(RoundedCornerShape(11.dp)).background(BerylCard),
+                contentAlignment = Alignment.Center,
+            ) { icon() }
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                Text(subtitle, fontSize = 12.sp, color = BerylMuted)
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = BerylMuted,
+                modifier = Modifier.size(20.dp),
+            )
         }
-        Icon(
-            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-            contentDescription = null,
-            tint = BerylMuted,
-            modifier = Modifier.size(20.dp),
-        )
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF222A31)))
     }
 }

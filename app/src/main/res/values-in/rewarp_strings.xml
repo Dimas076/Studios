@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rc_new_export_saved">Disimpan ke galeri</string>
+    <string name="rc_new_export_failed">Gagal membuatnya. Coba lagi sebentar lagi.</string>
+    <string name="rc_new_export_cancel">Batal</string>
+    <string name="rw_brand_name">Rewrap</string>
+    <string name="rw_band_word">Recap</string>
+    <string name="rw_empty_history">Putar beberapa lagu dulu untuk membuka Rewrap-mu.</string>
+    <string name="rw_year_stories">Setahun bisa punya\nbanyak cerita</string>
+    <string name="rw_small_part_eyebrow">dan ini</string>
+    <string name="rw_small_part_title">sebagian kecil\ndarinya</string>
+    <string name="rw_minutes_giant">MENIT</string>
+    <string name="rw_my_minutes">Menitku</string>
+    <string name="rw_biggest_day">hari aku paling banyak\nmendengarkan</string>
+    <string name="rw_again_and_again">Lagi dan lagi\n\nKamu mendengarkan\nartis ini</string>
+    <string name="rw_top_artists">artis teratasku</string>
+    <string name="rw_streak_in_a_row">%1$d berturut-turut</string>
+    <string name="rw_streak_fav_in">favoritmu di %1$s</string>
+    <string name="rw_songs_total_lead">Total kamu mendengarkan</string>
+    <string name="rw_became_fav">jadi favoritmu</string>
+    <string name="rw_top_song">Lagu teratas</string>
+    <string name="rw_by_artist">oleh %1$s</string>
+    <string name="rw_album_made_year">Album ini\nmewarnai tahunmu</string>
+    <string name="rw_top_album">Album teratas</string>
+    <string name="rw_first_play">pertama diputar: %1$s</string>
+    <string name="rw_fav_genre">genre favoritmu</string>
+    <string name="rw_card_title">Kartu tahunanmu</string>
+    <string name="rw_card_sub">Lagu, artis, dan album teratas dalam satu gambar</string>
+    <string name="rw_card_top_songs">LAGU TERATAS</string>
+    <string name="rw_card_top_artists">ARTIS TERATAS</string>
+    <string name="rw_card_top_albums">ALBUM TERATAS</string>
+    <string name="rw_card_brand">rewrap</string>
+    <string name="rw_card_share">Bagikan</string>
+    <string name="rw_card_sharing">Membagikan…</string>
+    <string name="rw_hero_title">Rewrap tahunanmu\nsudah siap</string>
+    <string name="rw_hero_share">Bagikan</string>
+    <string name="rw_outro_title">Sampai jumpa\ntahun depan</string>
+    <string name="rw_outro_hint">tahan untuk membagikan\ndan lihat kejutannya!</string>
+    <string name="rc_new_paused">Dijeda</string>
+    <string name="rc_new_hint_double_tap">Ketuk dua kali untuk jeda</string>
+    <string name="rc_new_hint_tap_next">Ketuk tepi untuk lompat</string>
+    <string name="rc_new_hint_hold_share">Tahan untuk membagikan</string>
+    <plurals name="rw_plays_this_year">
+        <item quantity="other">%1$s kali diputar tahun ini</item>
+    </plurals>
+    <plurals name="rw_minutes_count">
+        <item quantity="other">%1$s menit</item>
+    </plurals>
+    <plurals name="rw_songs_this_year">
+        <item quantity="other">lagu tahun ini</item>
+    </plurals>
+    <plurals name="rw_song_plays">
+        <item quantity="other">%1$s kali diputar</item>
+    </plurals>
+    <plurals name="rw_album_plays">
+        <item quantity="other">%1$s kali diputar</item>
+    </plurals>
+</resources>
