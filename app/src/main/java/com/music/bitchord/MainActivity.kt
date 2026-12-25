@@ -4044,7 +4044,12 @@ private fun BitChordApp(
                                 // Nothing on Home is seen while the greeting covers it.
                                 artworkMotion = artworkMotion,
                                 replayYear = replayYearBadge,
-                                headerSlot = { SpotifyHomeGachaBridge(visibleHomeState, scrollProgress = { if (homeListState.firstVisibleItemIndex > 0) 1f else (homeListState.firstVisibleItemScrollOffset / 420f).coerceIn(0f, 1f) }) { song -> playRadio(song, QueueSource("Gacha Random Plays", PlaybackSourceType.HOME)) } },
+                                headerSlot = {
+                                    Column {
+                                        SpotifyHomeGachaBridge(visibleHomeState, scrollProgress = { if (homeListState.firstVisibleItemIndex > 0) 1f else (homeListState.firstVisibleItemScrollOffset / 420f).coerceIn(0f, 1f) }) { song -> playRadio(song, QueueSource("Gacha Random Plays", PlaybackSourceType.HOME)) }
+                                        com.music.bitchord.ui.components.BerylStreakCard()
+                                    }
+                                },
                                 onPullToSearch = { triggerPullToSearch(TAB_HOME) },
                                 pillBackdropSourceModifier = pillSourceMod,
                                 pillGlassModifier = pillGlassMod,

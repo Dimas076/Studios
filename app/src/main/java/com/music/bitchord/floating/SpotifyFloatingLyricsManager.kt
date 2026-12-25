@@ -289,6 +289,10 @@ object SpotifyFloatingLyricsManager {
                 }
             }
 
+            val floatSize = SpotifyModState.floatingLyricsFontSizeSp.value
+            lt.setTextSize(TypedValue.COMPLEX_UNIT_SP, floatSize)
+            st.setTextSize(TypedValue.COMPLEX_UNIT_SP, floatSize * 0.8f)
+
             val theme = currentTheme()
             val alphaFloat = SpotifyModState.floatingLyricsOpacity.value.coerceIn(0.55f, 1f)
             val themeKey = "${theme.id}_${(alphaFloat * 100).toInt()}"

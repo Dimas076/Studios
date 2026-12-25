@@ -2333,23 +2333,25 @@ fun SettingsScreen(
                 )
             }
             val workOutGenresTitle = stringResource(R.string.work_out_genres)
-            row(workOutGenresTitle, "genre", "replay") {
-                SettingsRow(
-                    icon = SfIcons.LocalOffer,
-                    title = workOutGenresTitle,
-                    subtitle = if (replayGenres) {
-                        stringResource(R.string.replay_genres_enabled_subtitle)
-                    } else {
-                        stringResource(R.string.replay_genres_disabled_subtitle)
-                    },
-                    trailing = {
-                        IosSwitch(
-                            checked = replayGenres,
-                            onCheckedChange = AppSettings::setReplayGenres,
-                        )
-                    },
-                    onClick = { AppSettings.setReplayGenres(!replayGenres) },
-                )
+            if (com.music.bitchord.BuildConfig.LASTFM_API_KEY.isNotBlank()) {
+                row(workOutGenresTitle, "genre", "replay") {
+                    SettingsRow(
+                        icon = SfIcons.LocalOffer,
+                        title = workOutGenresTitle,
+                        subtitle = if (replayGenres) {
+                            stringResource(R.string.replay_genres_enabled_subtitle)
+                        } else {
+                            stringResource(R.string.replay_genres_disabled_subtitle)
+                        },
+                        trailing = {
+                            IosSwitch(
+                                checked = replayGenres,
+                                onCheckedChange = AppSettings::setReplayGenres,
+                            )
+                        },
+                        onClick = { AppSettings.setReplayGenres(!replayGenres) },
+                    )
+                }
             }
             val exportDataTitle = stringResource(R.string.export_data)
             row(exportDataTitle, "backup") {
@@ -3379,9 +3381,9 @@ internal fun SettingsGroup(
     if (header != null) {
         Text(
             text = header,
-            fontSize = 15.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
-            color = Color.White,
+            color = BerylAccent,
             modifier = Modifier.padding(
                 start = GROUP_INSET + 4.dp,
                 end = GROUP_INSET,
@@ -3491,13 +3493,13 @@ internal fun SettingsRow(
                 modifier = Modifier
                     .size(38.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFF333338)),
+                    .background(BerylAccentSoft),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     painter = iconPainter,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = BerylAccent,
                     modifier = Modifier.size(18.dp),
                 )
             }
@@ -3506,13 +3508,13 @@ internal fun SettingsRow(
                 modifier = Modifier
                     .size(38.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFF333338)),
+                    .background(BerylAccentSoft),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = BerylAccent,
                     modifier = Modifier.size(18.dp),
                 )
             }
@@ -3523,7 +3525,7 @@ internal fun SettingsRow(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    color = Color.White,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -3538,7 +3540,7 @@ internal fun SettingsRow(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = BerylSubtle,
                     maxLines = 5,
                 )
             }
@@ -3901,7 +3903,9 @@ private fun SettingsCategoryList(
     }
 }
 
-private val BerylAccent = Color(0xFF7FE3C4)
+private val BerylAccent = Color(0xFF8FD9B6)
+private val BerylAccentSoft = Color(0x248FD9B6)
+private val BerylSubtle = Color(0xFFB6BAC0)
 
 /** Baris Pengaturan: ikon aksen tanpa kotak, judul, dan panah. */
 @Composable
@@ -3912,11 +3916,16 @@ private fun BerylSettingsRow(icon: ImageVector, title: String, onClick: () -> Un
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
                 .clickable(onClick = onClick)
-                .padding(horizontal = 4.dp, vertical = 15.dp),
+                .padding(horizontal = 4.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(imageVector = icon, contentDescription = null, tint = BerylAccent, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(16.dp))
+            Box(
+                modifier = Modifier.size(36.dp).clip(CircleShape).background(BerylAccentSoft),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(imageVector = icon, contentDescription = null, tint = BerylAccent, modifier = Modifier.size(19.dp))
+            }
+            Spacer(Modifier.width(14.dp))
             Text(
                 text = title,
                 color = Color.White,
@@ -3931,7 +3940,7 @@ private fun BerylSettingsRow(icon: ImageVector, title: String, onClick: () -> Un
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 42.dp)
+                .padding(start = 54.dp)
                 .height(0.8.dp)
                 .background(Color.White.copy(alpha = 0.08f)),
         )
@@ -3970,7 +3979,7 @@ private fun BerylProfileRow(name: String, subtitle: String, imageUrl: String?, o
         Spacer(Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(name, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(subtitle, color = Color(0xFF9A9AA0), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, color = BerylSubtle, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Text(text = "\u203A", color = Color(0xFF6E6E74), fontSize = 20.sp)
     }

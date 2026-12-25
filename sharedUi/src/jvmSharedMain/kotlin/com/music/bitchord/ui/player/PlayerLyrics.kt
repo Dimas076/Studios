@@ -1977,6 +1977,9 @@ internal fun LyricsPanel(
     // middle of the viewport.
     val activeLinePos by SpotifyModState.lyricsActiveLinePosition.collectAsStateWithLifecycle()
     val lyricsSpacingScale by SpotifyModState.lyricsLineSpacingScale.collectAsStateWithLifecycle()
+    val lyricsFontScale by SpotifyModState.lyricsFontSizeScale.collectAsStateWithLifecycle()
+    val lyricsBold by SpotifyModState.lyricsBoldWeight.collectAsStateWithLifecycle()
+    val lyricsWeight = if (lyricsBold) FontWeight.ExtraBold else FontWeight.Medium
     val currentDensity = LocalDensity.current
     // Publish live active lyric line to Mochy-Music Floating Lyrics overlay
     LaunchedEffect(focusLine, lines) {
@@ -2289,16 +2292,16 @@ internal fun LyricsPanel(
                 val alignEnd = duet && line.alignment == LyricAlignment.End
                 val style = if (isSynced) {
                     MaterialTheme.typography.headlineLarge.copy(
-                        fontSize = 34.sp,
-                        lineHeight = 41.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 34.sp * lyricsFontScale,
+                        lineHeight = 41.sp * lyricsFontScale,
+                        fontWeight = lyricsWeight,
                         textAlign = if (alignEnd) TextAlign.End else TextAlign.Start,
                     )
                 } else {
                     MaterialTheme.typography.headlineMedium.copy(
-                        fontSize = 30.sp,
-                        lineHeight = 38.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 30.sp * lyricsFontScale,
+                        lineHeight = 38.sp * lyricsFontScale,
+                        fontWeight = lyricsWeight,
                         textAlign = if (alignEnd) TextAlign.End else TextAlign.Start,
                     )
                 }
