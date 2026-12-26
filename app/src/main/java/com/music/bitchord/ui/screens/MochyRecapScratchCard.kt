@@ -411,30 +411,6 @@ fun MochySettingsRecapHeader(
         ) {
             if (expand <= 0.35f) {
                 Spacer(Modifier.height(22.dp))
-            } else {
-                val podiumAlpha = ((expand - 0.38f) / 0.52f).coerceIn(0f, 1f)
-                val top3 = remember(leaderboardEntries, username, myLeaderboardSeconds) {
-                    if (leaderboardEntries.isNotEmpty()) {
-                        leaderboardEntries.take(3)
-                    } else {
-                        listOf(
-                            LeaderboardEntry(
-                                rank = 1,
-                                accountId = "me",
-                                name = username.ifBlank { "Listener" },
-                                avatarUrl = "",
-                                totalSeconds = myLeaderboardSeconds.coerceAtLeast(60L),
-                            ),
-                        )
-                    }
-                }
-                StudiosScratchLeaderboardPodium(
-                    top3 = top3,
-                    revealProgress = podiumAlpha,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp, bottom = 18.dp),
-                )
             }
 
             Box(
@@ -607,21 +583,6 @@ private fun MochyIdCardFront(
                         fontSize = (unit.value * 9.5f).sp,
                         letterSpacing = 1.6.sp,
                         color = Color(0xFF8A8A8A),
-                    )
-                    Text(
-                        text = if (leaderboardRank != null) "#$leaderboardRank Time Leaderboard" else "#1 Time Leaderboard",
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = (unit.value * 8.6f).sp,
-                        letterSpacing = 0.6.sp,
-                        color = Color(0xFFD8D8DE),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .graphicsLayer {
-                                alpha = rankAnim.value
-                                translationY = (1f - rankAnim.value) * 6f
-                            },
                     )
                 }
                 Spacer(Modifier.weight(1f))

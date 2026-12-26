@@ -1139,33 +1139,6 @@ private fun BitChordApp(
     val selectedChannelName by viewModel.selectedChannelName.collectAsStateWithLifecycle()
     val googleAccounts by viewModel.googleAccounts.collectAsStateWithLifecycle()
     val activeAccountId by viewModel.activeAccountId.collectAsStateWithLifecycle()
-    // Monthly Time Leaderboard sync (runs while signed in to YouTube Music, resets Day 1 each month)
-    LaunchedEffect(signedIn, activeAccountId, account?.name, account?.thumbnailUrl) {
-        if (!signedIn) return@LaunchedEffect
-        val accId = activeAccountId.orEmpty().ifBlank { account?.email.orEmpty() }
-        val displayName = com.music.bitchord.data.listentogether.ListenTogether.nickname()
-            .ifBlank { account?.name.orEmpty() }
-        if (accId.isBlank() || displayName.isBlank()) return@LaunchedEffect
-        // Defer non-critical leaderboard network sync until after first frames settle
-        kotlinx.coroutines.delay(4_500L)
-        com.music.bitchord.data.TimeLeaderboardSync.syncToWebsite(
-            context = context,
-            accountId = accId,
-            name = displayName,
-            avatarUrl = account?.thumbnailUrl,
-            deltaSeconds = 10L,
-        )
-        while (true) {
-            kotlinx.coroutines.delay(60_000L)
-            com.music.bitchord.data.TimeLeaderboardSync.syncToWebsite(
-                context = context,
-                accountId = accId,
-                name = displayName,
-                avatarUrl = account?.thumbnailUrl,
-                deltaSeconds = 60L,
-            )
-        }
-    }
     val activeProfileId by viewModel.activeProfileId.collectAsStateWithLifecycle()
     LaunchedEffect(googleAccounts, activeAccountId, activeProfileId) {
         val activeAcc = googleAccounts.firstOrNull { it.accountId == activeAccountId } ?: googleAccounts.firstOrNull()
