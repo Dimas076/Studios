@@ -47,6 +47,13 @@ val LocalLiquidGlassEnabled = staticCompositionLocalOf { false }
 val LocalAppBackdrop = staticCompositionLocalOf<Backdrop> { error("No AppBackdrop provided") }
 
 /**
+ * Dynamic 0f..1f intensity factor used to smoothly fade Liquid Glass blur,
+ * vibrancy, refraction, rim highlight, and tint back in when returning to Home
+ * from the full-screen Media Player instead of snapping on in a single frame.
+ */
+val LocalLiquidGlassIntensity = compositionLocalOf<() -> Float> { { 1f } }
+
+/**
  * Where a [liquidGlass] surface composed under it also records the glass it
  * draws — the sampled, blurred and tinted backdrop, without its rim or shadow —
  * so a lens above it can refract that surface rather than the page behind it.
@@ -80,16 +87,16 @@ private const val SURFACE_OPACITY = 0.20f
  * shader, on as many as six surfaces at once in the middle of a fold, and the
  * blur is what hides the upscale.
  */
-private const val GLASS_RESOLUTION_SCALE = 0.36f
+private const val GLASS_RESOLUTION_SCALE = 0.26f
 
 /**
  * The blur and resolution under [AppSettings.glassPerformance]. With no lens to
  * bend what is behind it, the frost alone has to break up a page's text, so it
  * is twice the radius — and that wider blur hides a smaller recording, which
- * takes the surface from about 11% of its pixels to about 6%.
+ * takes the surface to ~4% of its pixels.
  */
 private const val FROST_BLUR_RADIUS_DP = 16f
-private const val FROST_RESOLUTION_SCALE = 0.25f
+private const val FROST_RESOLUTION_SCALE = 0.20f
 
 /**
  * The hairline along a bar's edge, and what stands in for the glass rim
@@ -224,6 +231,8 @@ fun Modifier.liquidGlass(
     resolutionScaleOverride: Float? = null,
     /** Optional blur multiplier (e.g. 1.65f) for extra creamy frost on low-res glass surfaces. */
     blurMultiplier: Float = 1f,
+    /** Optional 0f..1f intensity factor overriding [LocalLiquidGlassIntensity]. */
+    intensityProvider: (() -> Float)? = null,
 ): Modifier {
     if (!isGlassSupported()) return this
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
@@ -234,6 +243,7 @@ fun Modifier.liquidGlass(
     val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
     val backdrop = backdropOverride ?: LocalAppBackdrop.current
     val exportedBackdrop = LocalGlassExport.current
+    val ambientIntensity = LocalLiquidGlassIntensity.current
     val density = LocalDensity.current
     val resolutionScale = resolutionScaleOverride ?: if (glassPerformance) FROST_RESOLUTION_SCALE else GLASS_RESOLUTION_SCALE
     val customBlur by SpotifyModState.liquidGlassBlurDp.collectAsStateWithLifecycle()
@@ -253,29 +263,36 @@ fun Modifier.liquidGlass(
         Color(0xFF121212)
     }
     val surfaceTintColor = surfaceTint ?: themeTint.copy(alpha = customTintAlpha)
+    val resolveIntensity: () -> Float = intensityProvider ?: ambientIntensity
 
     return drawBackdrop(
         backdrop = backdrop,
         shape = { shape },
         effects = {
-            colorControls(saturation = 1f + 0.5f * VIBRANCY * customVibrancy)
-            blur(blurPx)
-            if (!glassPerformance && customRefract > 0.05f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                lens(
-                    refractionHeight = lensHeightPx,
-                    refractionAmount = lensAmountPx,
-                    depthEffect = customDepth,
-                    chromaticAberration = customChromatic,
-                )
+            val f = resolveIntensity().coerceIn(0f, 1f)
+            if (f > 0.01f) {
+                colorControls(saturation = 1f + (0.5f * VIBRANCY * customVibrancy) * f)
+                blur(blurPx * f)
+                if (!glassPerformance && customRefract > 0.05f && f > 0.04f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    lens(
+                        refractionHeight = lensHeightPx * f,
+                        refractionAmount = lensAmountPx * f,
+                        depthEffect = customDepth,
+                        chromaticAberration = customChromatic,
+                    )
+                }
             }
         },
         highlight = {
-            val rim = customRim.coerceIn(0f, 1.5f)
+            val f = resolveIntensity().coerceIn(0f, 1f)
+            val rim = customRim.coerceIn(0f, 1.5f) * f
             if (rim > 0.02f) Highlight.Default.copy(alpha = (Highlight.Default.alpha * rim).coerceIn(0f, 1f)) else null
         },
         shadow = { Shadow.Default },
         onDrawSurface = {
-            drawRect(color = surfaceTintColor, size = size)
+            val f = resolveIntensity().coerceIn(0f, 1f)
+            val blendedAlpha = androidx.compose.ui.util.lerp(0.86f, surfaceTintColor.alpha, f)
+            drawRect(color = surfaceTintColor.copy(alpha = blendedAlpha), size = size)
         },
         exportedBackdrop = exportedBackdrop,
         backdropScale = resolutionScale,

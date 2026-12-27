@@ -195,6 +195,7 @@ fun Modifier.iosMenuPanel(
         shadowed.liquidGlass(
             shape = RoundedCornerShape(24.dp),
             surfaceTint = fill.copy(alpha = (fill.alpha * 0.62f).coerceIn(0.18f, 0.52f)),
+            backdropOverride = backdrop,
             resolutionScaleOverride = 0.24f,
             blurMultiplier = 1.35f,
         )
@@ -488,6 +489,8 @@ fun <T : Any> IosMenuPopover(
     onDismiss: () -> Unit,
     backdrop: Backdrop? = null,
     hazeState: HazeState? = null,
+    preferBelow: Boolean = false,
+    disableAdditiveContent: Boolean = false,
     content: @Composable (T) -> Unit,
 ) {
     var last by remember { mutableStateOf<Pair<T, Rect?>?>(null) }
@@ -614,10 +617,10 @@ fun <T : Any> IosMenuPopover(
                 Column(
                     Modifier
                         .then(
-                            if (dark && !plain) {
+                            if (dark && !plain && !disableAdditiveContent) {
                                 Modifier.additiveChrome(true)
                             } else {
-                                Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                                Modifier
                             },
                         )
                         .padding(vertical = 5.dp),
@@ -632,6 +635,7 @@ fun <T : Any> IosMenuPopover(
         val margin = 14.dp.roundToPx()
         val top = insets.getTop(this) + 8.dp.roundToPx()
         val bottom = height - insets.getBottom(this) - 12.dp.roundToPx()
+        val belowGap = 8.dp.roundToPx()
 
         val scrimPlaceable = measurables[0].measure(Constraints.fixed(width, height))
         val panelWidth = IosMenuWidth.roundToPx().coerceAtMost(width - margin * 2)
@@ -644,17 +648,22 @@ fun <T : Any> IosMenuPopover(
         val panelX = (right - panel.width)
             .coerceIn(margin, (width - margin - panel.width).coerceAtLeast(margin))
         val lowest = (bottom - panel.height).coerceAtLeast(top)
-        val hangsDown = anchorBounds != null && anchorBounds.center.y < height / 2f
+        val hangsDown = preferBelow || (anchorBounds != null && anchorBounds.center.y < height / 2f)
         val panelY = if (anchorBounds != null) {
-            if (hangsDown) anchorBounds.top.roundToInt().coerceIn(top, lowest)
-            else (anchorBounds.bottom.roundToInt() - panel.height).coerceIn(top, lowest)
+            when {
+                preferBelow -> (anchorBounds.bottom.roundToInt() + belowGap).coerceIn(top, lowest)
+                hangsDown -> anchorBounds.top.roundToInt().coerceIn(top, lowest)
+                else -> (anchorBounds.bottom.roundToInt() - panel.height).coerceIn(top, lowest)
+            }
         } else {
             lowest
         }
         val pivotX = if (anchorBounds != null && panel.width > 0) {
             ((anchorBounds.center.x - panelX) / panel.width.toFloat()).coerceIn(0f, 1f)
         } else 1f
-        val pivotY = if (anchorBounds != null && panel.height > 0) {
+        val pivotY = if (preferBelow) {
+            0f
+        } else if (anchorBounds != null && panel.height > 0) {
             ((anchorBounds.center.y - panelY) / panel.height.toFloat()).coerceIn(0f, 1f)
         } else if (hangsDown) 0f else 1f
 

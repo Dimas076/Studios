@@ -105,15 +105,56 @@ enum class HudPillPosition(val key: String, val label: String) {
 }
 
 
-enum class PlayerStyle(val key: String, val label: String, val subtitle: String) {
-    ORIGINAL("original", "Original", "Default Beryl player with Liquid Glass controls"),
-    VINYL("vinyl", "Vinyl", "Spinning vinyl disc with interactive tonearm seek bar"),
-    POSTER("poster", "Poster", "Full-bleed cover art with bold editorial typography"),
-    LYRICS("lyrics", "Lyrics", "Synced lyrics stage as the centerpiece"),
-    TIMELINE("timeline", "Timeline", "Large tactile progress timeline with compact info");
+enum class PlayerStyle(
+    val key: String,
+    val label: String,
+    val subtitle: String,
+    val isMochy: Boolean = true,
+    val turnable: Boolean = false,
+    val editable: Boolean = false,
+    val isBedside: Boolean = false,
+) {
+    ORIGINAL(
+        key = "original",
+        label = "Original",
+        subtitle = "Default Beryl player with Liquid Glass controls",
+        isMochy = false,
+    ),
+    TURNTABLE(
+        key = "turntable",
+        label = "Turntable",
+        subtitle = "Spinning vinyl disc with interactive metallic tonearm seek bar",
+        turnable = true,
+        editable = true,
+    ),
+    IPOD(
+        key = "ipod",
+        label = "iPod",
+        subtitle = "iPod Classic with recessed LCD & working Click Wheel",
+        editable = true,
+    ),
+    BEDSIDE(
+        key = "bedside",
+        label = "Bedside",
+        subtitle = "OLED nightstand clock with 4 faces, night tint & song swipe",
+        turnable = true,
+        editable = true,
+        isBedside = true,
+    ),
+    POSTER(
+        key = "poster",
+        label = "Poster",
+        subtitle = "Circular corner cover, rim seek ring & bold expressive typography",
+        turnable = true,
+        editable = true,
+    );
 
     companion object {
-        fun fromKey(k: String?): PlayerStyle = entries.firstOrNull { it.key.equals(k, ignoreCase = true) } ?: ORIGINAL
+        fun fromKey(k: String?): PlayerStyle = when (k?.lowercase()) {
+            "vinyl" -> TURNTABLE
+            "bedside_tiles", "bedside_clock" -> BEDSIDE
+            else -> entries.firstOrNull { it.key.equals(k, ignoreCase = true) } ?: ORIGINAL
+        }
     }
 }
 
@@ -299,6 +340,16 @@ object SpotifyModState {
     val playerScrubberHeightDp = MutableStateFlow(12f)
     val playerShowVolumeBar = MutableStateFlow(true)
     val playerControlScale = MutableStateFlow(1.0f)
+
+    // Mochy-Music Style Customization
+    val mochyFlagshipLayout = MutableStateFlow("THREE") // THREE, TEN_SECONDS, QUEUE_REPEAT
+    val mochyFlagshipBg = MutableStateFlow("AMBIENT") // AMBIENT, COVER_GRADIENT, DARK_GRADIENT, SOLID
+    val mochyPosterVisualizer = MutableStateFlow(true)
+    val mochyIpodTheme = MutableStateFlow("SILVER") // SILVER, BLACK, U2, TRUE_DARK
+    val mochyBedsideClockFace = MutableStateFlow("BIG") // BIG, STACKED, ANALOG, COVER
+    val mochyBedsideNightTint = MutableStateFlow("OFF") // OFF, ORANGE, COVER
+    val mochyBedsideScreenSaver = MutableStateFlow(true)
+    val mochyStyleLandscape = MutableStateFlow(false)
 
     // Lyrics Customization
     val lyricsActiveLinePosition = MutableStateFlow(2)

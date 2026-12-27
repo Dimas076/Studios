@@ -39,7 +39,7 @@ object ImageSaver {
         JPEG("image/jpeg", "jpg", Bitmap.CompressFormat.JPEG),
     }
 
-    private const val FOLDER = "STUDIOS"
+    private const val FOLDER = "Beryl"
     /** Inside the cache folder the app's FileProvider ("<applicationId>.files", owned by the library) shares. */
     private const val SHARE_DIR = "shared/pictures"
     private const val SHARE_KEEP_MS = 60 * 60 * 1000L

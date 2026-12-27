@@ -257,11 +257,16 @@ fun PlayerAuvalysMoreMenu(
             targetState = pageIndex,
             transitionSpec = {
                 val forward = targetState > initialState
-                (slideInHorizontally(tween(260, easing = IosEase)) { if (forward) it / 3 else -it / 3 } +
-                    fadeIn(tween(220, easing = IosEase))) togetherWith
-                    (slideOutHorizontally(tween(200, easing = IosEase)) { if (forward) -it / 4 else it / 4 } +
-                        fadeOut(tween(150)))
+                val transform = (slideInHorizontally(tween(240, easing = IosEase)) { if (forward) it / 3 else -it / 3 } +
+                    fadeIn(tween(200, easing = IosEase))) togetherWith
+                    (slideOutHorizontally(tween(190, easing = IosEase)) { if (forward) -it / 4 else it / 4 } +
+                        fadeOut(tween(140)))
+                transform using androidx.compose.animation.SizeTransform(
+                    clip = true,
+                    sizeAnimationSpec = { _, _ -> tween(220, easing = IosEase) },
+                )
             },
+            modifier = Modifier.fillMaxWidth(),
             label = "iosMoreMenu3Pages",
         ) { activePage ->
             when (activePage) {

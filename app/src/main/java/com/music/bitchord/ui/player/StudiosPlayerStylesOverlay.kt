@@ -10,16 +10,20 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.res.painterResource
+import com.music.bitchord.R
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -30,7 +34,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -39,146 +42,113 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.RepeatOne
-import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.media3.common.Player
 import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
-import coil3.request.crossfade
+import com.music.bitchord.data.lyrics.LyricLine
 import com.music.bitchord.data.model.LikeStatus
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.SpotifyModPrefs
 import com.music.bitchord.ui.PlayerStyle
 import com.music.bitchord.ui.SpotifyModState
+import com.music.bitchord.ui.components.backdrop.backdrops.rememberSnapshotBackdrop
+import com.music.bitchord.ui.components.backdrop.backdrops.snapshotBackdropSource
+import com.music.bitchord.ui.player.mochy.LocalMochyMenuBackdrop
+import com.music.bitchord.ui.player.mochy.MochyBedsideStyle
+import com.music.bitchord.ui.player.mochy.MochyInterFontFamily
+import com.music.bitchord.ui.player.mochy.MochyIpodStyle
+import com.music.bitchord.ui.player.mochy.MochyLivePosition
+import com.music.bitchord.ui.player.mochy.MochyLyricsSheetOverlay
+import com.music.bitchord.ui.player.mochy.MochyPlayerActions
+import com.music.bitchord.ui.player.mochy.MochyPlayerSession
+import com.music.bitchord.ui.player.mochy.MochyPosterStyle
+import com.music.bitchord.ui.player.mochy.MochyQueueSheetOverlay
+import com.music.bitchord.ui.player.mochy.MochyStyleCustomizeSheetOverlay
+import com.music.bitchord.ui.player.mochy.MochyTurntableStyle
+import com.music.bitchord.ui.player.mochy.StyleTones
+import com.music.bitchord.ui.player.mochy.rememberMochyLivePosition
+import com.music.bitchord.ui.player.mochy.rememberMochyStyleTones
 import com.music.bitchord.ui.theme.rememberArtworkPalette
+import com.music.bitchord.ui.utils.containSheetGestures
+import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.sin
 
 private val SmoothEase = CubicBezierEasing(0.20f, 1f, 0.30f, 1f)
 
-/** Shared read-only UI snapshot consumed by every PlayerStyle. */
-data class PlayerStyleUiState(
-    val song: Song,
-    val isPlaying: Boolean,
-    val likeStatus: LikeStatus,
-    val shuffleEnabled: Boolean,
-    val repeatMode: Int,
-    val durationMs: Long,
-    val positionProvider: () -> Long,
-    val isPreview: Boolean = false,
-)
-
-/** Shared action contract routing every style to the single existing ExoPlayer / MediaController. */
-data class PlayerStyleActions(
-    val onPlayPause: () -> Unit,
-    val onNext: () -> Unit,
-    val onPrevious: () -> Unit,
-    val onSeekTo: (Long) -> Unit,
-    val onToggleLike: () -> Unit,
-    val onToggleShuffle: () -> Unit,
-    val onCycleRepeat: () -> Unit,
-    val onOpenQueue: () -> Unit,
-    val onOpenLyrics: () -> Unit,
-    val onOpenMenu: () -> Unit,
-    val onOpenStyleSelector: () -> Unit,
-    val onDismissPlayer: () -> Unit,
-)
-
-private val NoOpActions = PlayerStyleActions(
+private val NoOpMochyActions = MochyPlayerActions(
     onPlayPause = {},
     onNext = {},
     onPrevious = {},
     onSeekTo = {},
+    onSeekBy = {},
     onToggleLike = {},
     onToggleShuffle = {},
     onCycleRepeat = {},
-    onOpenQueue = {},
-    onOpenLyrics = {},
+    onToggleAutoplay = {},
+    onJumpToQueue = {},
+    onRemoveFromQueue = {},
     onOpenMenu = {},
+    onOpenLyrics = {},
+    onOpenQueue = {},
+    onOpenAudioOutput = {},
+    onOpenCustomize = {},
     onOpenStyleSelector = {},
+    onToggleLandscape = {},
     onDismissPlayer = {},
 )
 
 /**
- * Single dispatcher host for STUDIOS alternate Player Styles (`VINYL`, `POSTER`, `LYRICS`, `TIMELINE`)
- * and the interactive `PlayerStyleSelector` with `PredictiveBackHandler`.
+ * Unified Mochy-Music player host & selector overlay.
  *
- * - `PlayerStyle.ORIGINAL` is rendered untouched by `NowPlayingScreen` in `MainActivity.kt`.
- * - Switching styles never stops or restarts the playing track.
- * - Progress updates are read via `positionProvider: () -> Long` inside leaf/draw scopes so
- *   the whole player never recomposes on progress ticks.
- * - Animations pause automatically when the track is paused, in preview, or when the player closes.
+ * - [PlayerStyle.ORIGINAL] stays untouched and is rendered directly by Studios' `NowPlayingScreen`.
+ * - Every alternate style comes from Mochy-Music's design system (`FLAGSHIP`, `TURNTABLE`, `VIDEO`,
+ *   `IPOD`, `POSTER`, `TIMELINE`, `LYRICS`, `BEDSIDE`, `BEDSIDE_TILES`), sharing ONE unified
+ *   [MochyPlayerSession], ONE [MochyPlayerActions], ONE frame-synced [MochyLivePosition] clock,
+ *   and shared Lyrics / Queue / Customize / Audio Output overlays.
  */
 @Composable
 fun StudiosPlayerStylesOverlay(
@@ -197,66 +167,185 @@ fun StudiosPlayerStylesOverlay(
     onCycleRepeat: () -> Unit,
     onOpenMenu: () -> Unit,
     onDismissPlayer: () -> Unit,
+    queue: List<Song> = emptyList(),
+    queueIndex: Int = 0,
+    hasPrevious: Boolean = true,
+    hasNext: Boolean = true,
+    autoplayEnabled: Boolean = false,
+    lyrics: List<LyricLine>? = null,
+    lyricsUnavailable: Boolean = false,
+    onToggleAutoplay: () -> Unit = {},
+    onJumpToQueue: (Int) -> Unit = {},
+    onRemoveFromQueue: (Int) -> Unit = {},
+    onOpenAlbum: ((String) -> Unit)? = null,
+    onOpenArtist: ((String?, String) -> Unit)? = null,
 ) {
     val activeStyle by SpotifyModState.mediaPlayerStyle.collectAsStateWithLifecycle()
     val selectorOpen by SpotifyModState.playerStyleSelectorOpen.collectAsStateWithLifecycle()
+    val lyricsOffsetMs by AppSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
+    val host = remember { runCatching { PlayerPlatform.host }.getOrNull() }
+    val outputFormat = host?.outputFormat?.collectAsStateWithLifecycle()?.value
     val haptics = LocalHapticFeedback.current
 
-    // Live position ticker runs ONLY when an alternate style is active (zero work in ORIGINAL!)
-    val livePosState = remember(song.videoId) {
-        mutableLongStateOf(SpotifyModState.livePositionReader?.invoke() ?: 0L)
-    }
-    LaunchedEffect(song.videoId, isPlaying, activeStyle, selectorOpen) {
-        if (activeStyle == PlayerStyle.ORIGINAL) return@LaunchedEffect
-        livePosState.longValue = SpotifyModState.livePositionReader?.invoke() ?: 0L
-        while (isPlaying && !selectorOpen) {
-            delay(250L)
-            livePosState.longValue = SpotifyModState.livePositionReader?.invoke() ?: livePosState.longValue
+    // Shared overlay sheets across ALL Mochy styles (no more switching back to ORIGINAL!)
+    var lyricsOpen by remember { mutableStateOf(false) }
+    var queueOpen by remember { mutableStateOf(false) }
+    var customizeOpen by remember { mutableStateOf(false) }
+    var outputOpen by remember { mutableStateOf(false) }
+    val mochyLandscape by SpotifyModState.mochyStyleLandscape.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    // Honor Bedside immediate landscape mode + Rotate toggle for turnable styles; restore automatically on exit/switch
+    androidx.compose.runtime.DisposableEffect(activeStyle, mochyLandscape, selectorOpen) {
+        val activity = generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }
+            .filterIsInstance<android.app.Activity>()
+            .firstOrNull()
+        val shouldRotate = (activeStyle.isBedside || (activeStyle.turnable && mochyLandscape)) && !selectorOpen
+        if (activity != null && shouldRotate) {
+            activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        }
+        onDispose {
+            if (activity != null && shouldRotate) {
+                activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
         }
     }
-    val positionProvider = remember(livePosState) { { livePosState.longValue } }
 
-    val uiState = PlayerStyleUiState(
-        song = song,
-        isPlaying = isPlaying,
-        likeStatus = likeStatus,
-        shuffleEnabled = shuffleEnabled,
-        repeatMode = repeatMode,
-        durationMs = durationMs,
-        positionProvider = positionProvider,
+    // Close sub-sheets cleanly when leaving alternate style or opening selector
+    LaunchedEffect(activeStyle, selectorOpen) {
+        if (activeStyle == PlayerStyle.ORIGINAL || selectorOpen) {
+            lyricsOpen = false
+            queueOpen = false
+            customizeOpen = false
+            outputOpen = false
+        }
+    }
+
+    // Unified fallback reader for live playback position
+    val livePosFallback = remember(song.videoId) {
+        { SpotifyModState.livePositionReader?.invoke() ?: 0L }
+    }
+    // Single frame-synced position clock shared by EVERY Mochy style & Lyrics sheet
+    val mochyPos = rememberMochyLivePosition(
+        songId = song.videoId,
+        isPlaying = isPlaying && !selectorOpen && activeStyle != PlayerStyle.ORIGINAL,
         isPreview = false,
+        durationMs = durationMs,
+        fallbackReader = livePosFallback,
     )
-    val actions = PlayerStyleActions(
-        onPlayPause = onPlayPause,
-        onNext = onNext,
-        onPrevious = onPrevious,
-        onSeekTo = onSeekTo,
-        onToggleLike = onToggleLike,
-        onToggleShuffle = onToggleShuffle,
-        onCycleRepeat = onCycleRepeat,
-        onOpenQueue = {
-            SpotifyModState.mediaPlayerStyle.value = PlayerStyle.ORIGINAL
-            SpotifyModPrefs.saveAll()
-        },
-        onOpenLyrics = {
-            val next = if (activeStyle == PlayerStyle.LYRICS) PlayerStyle.POSTER else PlayerStyle.LYRICS
-            SpotifyModState.mediaPlayerStyle.value = next
-            SpotifyModPrefs.saveAll()
-        },
-        onOpenMenu = onOpenMenu,
-        onOpenStyleSelector = { SpotifyModState.playerStyleSelectorOpen.value = true },
-        onDismissPlayer = onDismissPlayer,
-    )
+
+    // Prefer direct lyrics from MainActivity; gracefully fall back to SpotifyModState.activeLyricsEntries
+    val fallbackEntries by SpotifyModState.activeLyricsEntries.collectAsStateWithLifecycle()
+    val effectiveLyrics = remember(lyrics, fallbackEntries, song.videoId) {
+        if (!lyrics.isNullOrEmpty()) {
+            lyrics
+        } else {
+            fallbackEntries.map { e ->
+                LyricLine(
+                    timeMs = e.timeMs,
+                    text = e.text,
+                    sungUntilMs = e.endMs.takeIf { it > e.timeMs },
+                )
+            }
+        }
+    }
+
+    val session = remember(
+        song, queue, queueIndex, isPlaying, likeStatus, shuffleEnabled, repeatMode,
+        autoplayEnabled, hasPrevious, hasNext, durationMs, effectiveLyrics,
+        lyricsUnavailable, lyricsOffsetMs, outputFormat?.summary, mochyPos,
+    ) {
+        MochyPlayerSession(
+            song = song,
+            queue = queue,
+            queueIndex = queueIndex,
+            isPlaying = isPlaying,
+            likeStatus = likeStatus,
+            shuffleEnabled = shuffleEnabled,
+            repeatMode = repeatMode,
+            autoplayEnabled = autoplayEnabled,
+            hasPrevious = hasPrevious,
+            hasNext = hasNext,
+            durationMs = durationMs,
+            lyrics = effectiveLyrics,
+            lyricsUnavailable = lyricsUnavailable,
+            lyricsOffsetMs = lyricsOffsetMs,
+            outputFormatSummary = outputFormat?.summary.orEmpty(),
+            positionProvider = { mochyPos.positionMs() },
+            isPreview = false,
+        )
+    }
+
+    val actions = remember(
+        onPlayPause, onNext, onPrevious, onSeekTo, onToggleLike, onToggleShuffle,
+        onCycleRepeat, onToggleAutoplay, onJumpToQueue, onRemoveFromQueue, onOpenMenu,
+        onOpenAlbum, onOpenArtist, onDismissPlayer, durationMs,
+    ) {
+        MochyPlayerActions(
+            onPlayPause = onPlayPause,
+            onNext = onNext,
+            onPrevious = onPrevious,
+            onSeekTo = onSeekTo,
+            onSeekBy = { delta ->
+                val target = (mochyPos.positionMs() + delta).coerceIn(0L, durationMs.coerceAtLeast(1L))
+                onSeekTo(target)
+            },
+            onToggleLike = onToggleLike,
+            onToggleShuffle = onToggleShuffle,
+            onCycleRepeat = onCycleRepeat,
+            onToggleAutoplay = onToggleAutoplay,
+            onJumpToQueue = onJumpToQueue,
+            onRemoveFromQueue = onRemoveFromQueue,
+            onOpenMenu = onOpenMenu,
+            onOpenLyrics = { lyricsOpen = true },
+            onOpenQueue = { queueOpen = true },
+            onOpenAudioOutput = { outputOpen = true },
+            onOpenCustomize = { customizeOpen = true },
+            onOpenStyleSelector = { SpotifyModState.playerStyleSelectorOpen.value = true },
+            onToggleLandscape = {
+                SpotifyModState.mochyStyleLandscape.value = !SpotifyModState.mochyStyleLandscape.value
+                SpotifyModPrefs.saveAll()
+            },
+            onOpenAlbum = onOpenAlbum,
+            onOpenArtist = onOpenArtist,
+            onDismissPlayer = onDismissPlayer,
+        )
+    }
+
+    val tones = rememberMochyStyleTones(song.thumbnailUrl)
+
+    // Back handling for open sub-sheets
+    BackHandler(enabled = lyricsOpen || queueOpen || customizeOpen || outputOpen) {
+        when {
+            customizeOpen -> customizeOpen = false
+            outputOpen -> outputOpen = false
+            lyricsOpen -> lyricsOpen = false
+            queueOpen -> queueOpen = false
+        }
+    }
 
     if (activeStyle != PlayerStyle.ORIGINAL) {
-        val dismissDrag = remember { mutableFloatStateOf(0f) }
+        val gestureGuard = remember { com.music.bitchord.ui.player.mochy.MochyGestureGuard() }
+        val styleMenuBackdrop = rememberSnapshotBackdrop()
+        LaunchedEffect(activeStyle, selectorOpen) {
+            if (activeStyle == PlayerStyle.ORIGINAL || selectorOpen) styleMenuBackdrop.release()
+        }
+        DisposableEffect(Unit) {
+            onDispose { styleMenuBackdrop.release() }
+        }
         val zoomState = animateFloatAsState(
-            targetValue = if (selectorOpen) 0.68f else 1f,
+            targetValue = if (selectorOpen) 0.66f else 1f,
             animationSpec = spring(dampingRatio = 0.84f, stiffness = 260f),
-            label = "altPlayerSelectorZoom",
+            label = "mochyPlayerSelectorZoom",
         )
         val rounded28 = remember { RoundedCornerShape(28.dp) }
+        val dismissOffsetY = remember { Animatable(0f) }
+        val dismissScope = rememberCoroutineScope()
 
+        CompositionLocalProvider(
+            com.music.bitchord.ui.player.mochy.LocalMochyGestureGuard provides gestureGuard,
+            LocalMochyMenuBackdrop provides styleMenuBackdrop,
+        ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -265,59 +354,264 @@ fun StudiosPlayerStylesOverlay(
                     val z = zoomState.value
                     scaleX = z
                     scaleY = z
-                    translationY = dismissDrag.floatValue.coerceAtLeast(0f)
-                    if (z < 0.995f) {
+                    translationY = if (selectorOpen) 0f else dismissOffsetY.value
+                    if (z < 0.995f || dismissOffsetY.value > 2f) {
                         clip = true
                         shape = rounded28
                     }
                 }
-                .pointerInput(activeStyle, selectorOpen) {
-                    if (selectorOpen || activeStyle == PlayerStyle.TIMELINE) return@pointerInput
-                    detectVerticalDragGestures(
-                        onDragEnd = {
-                            if (dismissDrag.floatValue > 165f) onDismissPlayer()
-                            dismissDrag.floatValue = 0f
-                        },
-                        onDragCancel = { dismissDrag.floatValue = 0f },
-                        onVerticalDrag = { _, dy ->
-                            dismissDrag.floatValue = (dismissDrag.floatValue + dy).coerceAtLeast(0f)
-                        },
-                    )
-                }
-                .pointerInput(selectorOpen) {
-                    if (selectorOpen) return@pointerInput
-                    detectTapGestures(
-                        onLongPress = {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            SpotifyModState.playerStyleSelectorOpen.value = true
-                        },
-                    )
+                .pointerInput(selectorOpen, lyricsOpen, queueOpen, customizeOpen, outputOpen, gestureGuard) {
+                    if (selectorOpen || lyricsOpen || queueOpen || customizeOpen || outputOpen) return@pointerInput
+                    awaitPointerEventScope {
+                        while (true) {
+                            val downEv = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Final)
+                            val down = downEv.changes.firstOrNull { it.pressed && !it.previousPressed && !it.isConsumed }
+                                ?: continue
+                            if (gestureGuard.isLocked) continue
+                            val downId = down.id
+                            val downPos = down.position
+                            val startMs = android.os.SystemClock.uptimeMillis()
+                            while (true) {
+                                val rem = (560L - (android.os.SystemClock.uptimeMillis() - startMs)).coerceAtLeast(1L)
+                                val nextEv = withTimeoutOrNull(rem) {
+                                    awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Final)
+                                }
+                                if (nextEv == null) {
+                                    if (!gestureGuard.isLocked) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        SpotifyModState.playerStyleSelectorOpen.value = true
+                                    }
+                                    break
+                                }
+                                if (gestureGuard.isLocked) break
+                                val ch = nextEv.changes.firstOrNull { it.id == downId }
+                                if (ch == null || !ch.pressed || ch.isConsumed || (ch.position - downPos).getDistance() > 20f) {
+                                    break
+                                }
+                            }
+                        }
+                    }
                 },
         ) {
-            AnimatedContent(
-                targetState = activeStyle,
-                transitionSpec = {
-                    (fadeIn(tween(240, easing = SmoothEase)) + scaleIn(tween(280, easing = SmoothEase), initialScale = 0.97f)) togetherWith
-                        fadeOut(tween(180))
-                },
-                label = "playerStyleDispatcher",
-            ) { style ->
-                PlayerStyleDispatcher(style = style, state = uiState, actions = actions)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .containSheetGestures()
+                    .snapshotBackdropSource(styleMenuBackdrop, floor = Color.Black),
+            ) {
+                AnimatedContent(
+                    targetState = activeStyle,
+                    transitionSpec = {
+                        (fadeIn(tween(240, easing = SmoothEase)) + scaleIn(tween(280, easing = SmoothEase), initialScale = 0.97f)) togetherWith
+                            fadeOut(tween(180))
+                    },
+                    label = "mochyStyleDispatcher",
+                ) { style ->
+                    MochyStyleDispatcher(
+                        style = style,
+                        session = session,
+                        position = mochyPos,
+                        tones = tones,
+                        actions = actions,
+                    )
+                }
             }
+
+            // Safe top-edge swipe-down-to-dismiss handle (stays clear of Timeline/Lyrics/Turntable/Bedside/iPod gestures)
+            if (!selectorOpen && !lyricsOpen && !queueOpen && !customizeOpen && !outputOpen) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .statusBarsPadding()
+                        .fillMaxWidth(0.54f)
+                        .height(28.dp)
+                        .pointerInput(gestureGuard) {
+                            detectVerticalDragGestures(
+                                onDragEnd = {
+                                    dismissScope.launch {
+                                        if (dismissOffsetY.value > 220f) {
+                                            dismissOffsetY.animateTo(1600f, tween(210))
+                                            dismissOffsetY.snapTo(0f)
+                                            onDismissPlayer()
+                                        } else {
+                                            dismissOffsetY.animateTo(0f, spring(dampingRatio = 0.82f, stiffness = 340f))
+                                        }
+                                    }
+                                },
+                                onDragCancel = {
+                                    dismissScope.launch {
+                                        dismissOffsetY.animateTo(0f, spring(dampingRatio = 0.82f, stiffness = 340f))
+                                    }
+                                },
+                                onVerticalDrag = { change, dragAmount ->
+                                    if (gestureGuard.isLocked) return@detectVerticalDragGestures
+                                    if (dragAmount > 0f || dismissOffsetY.value > 0f) {
+                                        change.consume()
+                                        dismissScope.launch {
+                                            dismissOffsetY.snapTo((dismissOffsetY.value + dragAmount).coerceAtLeast(0f))
+                                        }
+                                    }
+                                },
+                            )
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (!activeStyle.isBedside) {
+                        Box(
+                            Modifier
+                                .width(36.dp)
+                                .height(4.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.30f)),
+                        )
+                    }
+                }
+            }
+
+            // Unified Shared Sheets across ALL Mochy styles
+            MochyLyricsSheetOverlay(
+                visible = lyricsOpen,
+                session = session,
+                position = mochyPos,
+                tones = tones,
+                onSeekTo = onSeekTo,
+                onOpenQueue = { lyricsOpen = false; queueOpen = true },
+                onDismiss = { lyricsOpen = false },
+            )
+            MochyQueueSheetOverlay(
+                visible = queueOpen,
+                session = session,
+                actions = actions,
+                tones = tones,
+                onDismiss = { queueOpen = false },
+            )
+            MochyStyleCustomizeSheetOverlay(
+                visible = customizeOpen,
+                style = activeStyle,
+                tones = tones,
+                onDismiss = { customizeOpen = false },
+            )
+            if (outputOpen && host != null) {
+                val outputs = host.rememberAudioOutputs()
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.62f))
+                        .clickable { outputOpen = false },
+                    contentAlignment = Alignment.BottomCenter,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                            .background(Color(0xFF16161B))
+                            .border(0.7.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                            .clickable(enabled = false) {}
+                            .navigationBarsPadding()
+                            .padding(horizontal = 20.dp, vertical = 18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = tr("Audio output", "Keluaran audio"),
+                                    color = Color.White,
+                                    fontFamily = MochyInterFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 18.sp,
+                                )
+                                outputFormat?.summary?.takeIf { it.isNotBlank() }?.let { fmt ->
+                                    Text(
+                                        text = fmt,
+                                        color = Color.White.copy(alpha = 0.60f),
+                                        fontFamily = MochyInterFontFamily,
+                                        fontSize = 12.sp,
+                                    )
+                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = 0.12f))
+                                    .clickable { outputOpen = false },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(Icons.Rounded.Close, "Close", tint = Color.White, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                        if (outputs.isEmpty()) {
+                            Text(
+                                text = tr("Using default system audio output", "Memakai keluaran audio bawaan sistem"),
+                                color = Color.White.copy(alpha = 0.65f),
+                                fontFamily = MochyInterFontFamily,
+                                fontSize = 13.5.sp,
+                                modifier = Modifier.padding(vertical = 12.dp),
+                            )
+                        } else {
+                            outputs.forEach { dev ->
+                                val label = dev.name.ifBlank {
+                                    when (dev.kind) {
+                                        AudioOutputKind.BLUETOOTH -> "Bluetooth"
+                                        AudioOutputKind.WIRED -> "Wired headphones"
+                                        AudioOutputKind.USB -> "USB DAC"
+                                        AudioOutputKind.HDMI -> "HDMI"
+                                        AudioOutputKind.PHONE -> "Phone speaker"
+                                        AudioOutputKind.OTHER -> "Audio output"
+                                    }
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(if (dev.isActive) Color.White else Color.White.copy(alpha = 0.08f))
+                                        .clickable {
+                                            host.selectAudioOutput(dev.id)
+                                            outputOpen = false
+                                        }
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = label,
+                                        color = if (dev.isActive) Color.Black else Color.White,
+                                        fontFamily = MochyInterFontFamily,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 14.sp,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    if (dev.isActive) {
+                                        Icon(Icons.Rounded.Check, null, tint = Color.Black, modifier = Modifier.size(18.dp))
+                                    }
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(4.dp))
+                    }
+                }
+            }
+        }
         }
     }
 
     if (selectorOpen) {
         PlayerStyleSelectorOverlay(
-            song = song,
+            session = session,
+            position = mochyPos,
+            tones = tones,
             activeStyle = activeStyle,
-            durationMs = durationMs,
-            positionProvider = positionProvider,
             onSelect = { picked ->
-                // Switch UI state immediately without blocking on SharedPreferences I/O
                 SpotifyModState.mediaPlayerStyle.value = picked
+                SpotifyModState.mochyStyleLandscape.value = false
                 SpotifyModState.playerStyleSelectorOpen.value = false
                 SpotifyModPrefs.saveAll()
+            },
+            onCustomize = { picked ->
+                SpotifyModState.mediaPlayerStyle.value = picked
+                SpotifyModState.mochyStyleLandscape.value = false
+                SpotifyModState.playerStyleSelectorOpen.value = false
+                SpotifyModPrefs.saveAll()
+                if (picked.editable) customizeOpen = true
             },
             onDismiss = {
                 SpotifyModState.playerStyleSelectorOpen.value = false
@@ -326,982 +620,421 @@ fun StudiosPlayerStylesOverlay(
     }
 }
 
-/** Single clean dispatcher: `when (style)` selects the style composable. */
 @Composable
-private fun PlayerStyleDispatcher(
+private fun MochyStyleDispatcher(
     style: PlayerStyle,
-    state: PlayerStyleUiState,
-    actions: PlayerStyleActions,
+    session: MochyPlayerSession,
+    position: MochyLivePosition,
+    tones: StyleTones,
+    actions: MochyPlayerActions,
 ) {
     when (style) {
-        PlayerStyle.VINYL -> VinylPlayerStyle(state, actions)
-        PlayerStyle.POSTER -> PosterPlayerStyle(state, actions)
-        PlayerStyle.LYRICS -> LyricsPlayerStyle(state, actions)
-        PlayerStyle.TIMELINE -> TimelinePlayerStyle(state, actions)
-        PlayerStyle.ORIGINAL -> OriginalPlayerPreview(state)
+        PlayerStyle.TURNTABLE -> MochyTurntableStyle(session, position, tones, actions)
+        PlayerStyle.IPOD -> MochyIpodStyle(session, position, tones, actions)
+        PlayerStyle.BEDSIDE -> MochyBedsideStyle(session, position, tones, actions)
+        PlayerStyle.POSTER -> MochyPosterStyle(session, position, tones, actions)
+        PlayerStyle.ORIGINAL -> OriginalPlayerPreviewCard(session, position, tones)
     }
 }
 
-// ============================================================================================
-// SHARED ALBUM-COLOR BACKDROP & COMPACT CONTROLS
-// ============================================================================================
-
 @Composable
-private fun rememberAlbumAccent(artworkUrl: String?): Pair<Color, Color> {
-    val palette = rememberArtworkPalette(artworkUrl)
-    val bgCol = palette.background
-    val primaryTarget = if (bgCol != Color.Unspecified) bgCol else Color(0xFF282436)
-    val darkTarget = if (bgCol != Color.Unspecified) Color(bgCol.red * 0.45f, bgCol.green * 0.45f, bgCol.blue * 0.45f, 1f) else Color(0xFF101016)
-    val primary by animateColorAsState(primaryTarget, tween(550), label = "albumPrimary")
-    val dark by animateColorAsState(darkTarget, tween(550), label = "albumDark")
-    return primary to dark
-}
-
-@Composable
-private fun AlbumBackdropWash(
-    artworkUrl: String?,
-    primary: Color,
-    dark: Color,
-    modifier: Modifier = Modifier,
-    artworkAlpha: Float = 0.42f,
+private fun OriginalPlayerPreviewCard(
+    session: MochyPlayerSession,
+    position: MochyLivePosition,
+    tones: StyleTones,
 ) {
-    val ctx = LocalContext.current
-    val lowResRequest = remember(artworkUrl) {
-        ImageRequest.Builder(ctx).data(artworkUrl).size(96, 96).crossfade(350).build()
-    }
-    Box(modifier = modifier.background(dark)) {
-        AsyncImage(
-            model = lowResRequest,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer { alpha = artworkAlpha },
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .drawWithCache {
-                    val brush = Brush.verticalGradient(
-                        0f to primary.copy(alpha = 0.42f),
-                        0.55f to dark.copy(alpha = 0.78f),
-                        1f to Color(0xFF09090D).copy(alpha = 0.94f),
-                    )
-                    onDrawBehind { drawRect(brush) }
-                },
-        )
-    }
-}
-
-@Composable
-private fun StyleTopHeader(
-    label: String,
-    actions: PlayerStyleActions,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .statusBarsPadding()
-            .padding(horizontal = 18.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CircleActionButton(Icons.Rounded.KeyboardArrowDown, "Minimize", onClick = actions.onDismissPlayer)
-        Text(
-            text = label.uppercase(),
-            color = Color.White.copy(alpha = 0.62f),
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.16.em,
-            modifier = Modifier.clickable(onClick = actions.onOpenStyleSelector),
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CircleActionButton(Icons.Rounded.Tune, "Switch Style", onClick = actions.onOpenStyleSelector)
-            CircleActionButton(Icons.Rounded.MoreHoriz, "More", onClick = actions.onOpenMenu)
-        }
-    }
-}
-
-@Composable
-private fun CircleActionButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    contentDescription: String,
-    active: Boolean = false,
-    sizeDp: Int = 38,
-    onClick: () -> Unit,
-) {
+    val palette = rememberArtworkPalette(imageUrl = session.song.thumbnailUrl, dark = true)
+    val dur = session.safeDurationMs.toFloat()
+    val frac = (position.positionMs().toFloat() / dur).coerceIn(0f, 1f)
     Box(
-        modifier = Modifier
-            .size(sizeDp.dp)
-            .clip(CircleShape)
-            .background(if (active) Color.White else Color.White.copy(alpha = 0.14f))
-            .clickable(onClick = onClick),
+        Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(palette.wash, palette.background, Color.Black))),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = if (active) Color.Black else Color.White,
-            modifier = Modifier.size((sizeDp * 0.52f).dp),
-        )
-    }
-}
-
-/** Complete basic transport & utility row present in every PlayerStyle. */
-@Composable
-private fun FullBasicControlsBar(
-    state: PlayerStyleUiState,
-    actions: PlayerStyleActions,
-    compact: Boolean = false,
-    modifier: Modifier = Modifier,
-) {
-    val liked = state.likeStatus == LikeStatus.LIKE
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 14.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Shuffle,
-                contentDescription = "Shuffle",
-                tint = if (state.shuffleEnabled) Color.White else Color.White.copy(alpha = 0.45f),
-                modifier = Modifier.size(22.dp).clickable(onClick = actions.onToggleShuffle),
-            )
-            Icon(
-                imageVector = Icons.Rounded.SkipPrevious,
-                contentDescription = "Previous",
-                tint = Color.White,
-                modifier = Modifier.size(34.dp).clickable(onClick = actions.onPrevious),
-            )
-            Box(
-                modifier = Modifier
-                    .size(if (compact) 54.dp else 62.dp)
-                    .clip(CircleShape)
-                    .background(Color.White)
-                    .clickable(onClick = actions.onPlayPause),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription = "Play or Pause",
-                    tint = Color.Black,
-                    modifier = Modifier.size(if (compact) 30.dp else 34.dp),
-                )
-            }
-            Icon(
-                imageVector = Icons.Rounded.SkipNext,
-                contentDescription = "Next",
-                tint = Color.White,
-                modifier = Modifier.size(34.dp).clickable(onClick = actions.onNext),
-            )
-            Icon(
-                imageVector = if (state.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                contentDescription = "Repeat",
-                tint = if (state.repeatMode != Player.REPEAT_MODE_OFF) Color.White else Color.White.copy(alpha = 0.45f),
-                modifier = Modifier.size(22.dp).clickable(onClick = actions.onCycleRepeat),
-            )
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                contentDescription = "Like",
-                tint = if (liked) Color(0xFFFF375F) else Color.White.copy(alpha = 0.72f),
-                modifier = Modifier.size(22.dp).clickable(onClick = actions.onToggleLike),
-            )
-            Icon(
-                imageVector = Icons.Rounded.Subtitles,
-                contentDescription = "Lyrics",
-                tint = Color.White.copy(alpha = 0.78f),
-                modifier = Modifier.size(22.dp).clickable(onClick = actions.onOpenLyrics),
-            )
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
-                contentDescription = "Queue",
-                tint = Color.White.copy(alpha = 0.78f),
-                modifier = Modifier.size(22.dp).clickable(onClick = actions.onOpenQueue),
-            )
-        }
-    }
-}
-
-/** Leaf time + progress bar: reads `positionProvider()` in draw/leaf scope without recomposing parent. */
-@Composable
-private fun LeafProgressScrubber(
-    positionProvider: () -> Long,
-    durationMs: Long,
-    onSeekTo: (Long) -> Unit,
-    accentColor: Color = Color.White,
-    barHeightDp: Float = 5f,
-    modifier: Modifier = Modifier,
-) {
-    val dragFrac = remember { mutableStateOf<Float?>(null) }
-    Column(modifier = modifier.fillMaxWidth()) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(26.dp)
-                .pointerInput(durationMs) {
-                    detectTapGestures { offset ->
-                        if (durationMs > 0L && size.width > 0) {
-                            onSeekTo(((offset.x / size.width).coerceIn(0f, 1f) * durationMs).toLong())
-                        }
-                    }
-                }
-                .pointerInput(durationMs) {
-                    detectDragGestures(
-                        onDragEnd = {
-                            val f = dragFrac.value
-                            if (f != null && durationMs > 0L) onSeekTo((f * durationMs).toLong())
-                            dragFrac.value = null
-                        },
-                        onDragCancel = { dragFrac.value = null },
-                    ) { change, _ ->
-                        if (durationMs > 0L && size.width > 0) {
-                            dragFrac.value = (change.position.x / size.width).coerceIn(0f, 1f)
-                        }
-                    }
-                }
-                .drawBehind {
-                    val frac = dragFrac.value
-                        ?: if (durationMs > 0L) (positionProvider().toFloat() / durationMs).coerceIn(0f, 1f) else 0f
-                    val cy = size.height / 2f
-                    val h = barHeightDp.dp.toPx()
-                    drawRoundRect(
-                        color = Color.White.copy(alpha = 0.20f),
-                        topLeft = Offset(0f, cy - h / 2f),
-                        size = Size(size.width, h),
-                        cornerRadius = CornerRadius(h, h),
-                    )
-                    drawRoundRect(
-                        color = accentColor,
-                        topLeft = Offset(0f, cy - h / 2f),
-                        size = Size(size.width * frac, h),
-                        cornerRadius = CornerRadius(h, h),
-                    )
-                    drawCircle(
-                        color = Color.White,
-                        radius = (barHeightDp * 1.15f).dp.toPx(),
-                        center = Offset(size.width * frac, cy),
-                    )
-                },
-        )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            LeafSecondText(
-                positionProvider = {
-                    val f = dragFrac.value
-                    if (f != null && durationMs > 0L) (f * durationMs).toLong() else positionProvider()
-                },
-                style = TextStyle(fontSize = 11.5.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
-                color = Color.White.copy(alpha = 0.68f),
-            )
-            Text(
-                text = formatTimeMs(durationMs),
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.Medium,
-                color = Color.White.copy(alpha = 0.56f),
-            )
-        }
-    }
-}
-
-@Composable
-private fun LeafSecondText(
-    positionProvider: () -> Long,
-    style: TextStyle,
-    color: Color,
-    modifier: Modifier = Modifier,
-) {
-    val sec by remember(positionProvider) { derivedStateOf { (positionProvider() / 1000L).coerceAtLeast(0L) } }
-    Text(
-        text = formatTimeMs(sec * 1000L),
-        style = style,
-        color = color,
-        maxLines = 1,
-        softWrap = false,
-        modifier = modifier,
-    )
-}
-
-// ============================================================================================
-// GAYA 1: VINYL (Spinning Vinyl Disc + Interactive Tonearm Needle as Seek Bar)
-// ============================================================================================
-
-@Composable
-private fun VinylPlayerStyle(state: PlayerStyleUiState, actions: PlayerStyleActions) {
-    val (primary, dark) = rememberAlbumAccent(state.song.thumbnailUrl)
-    val rotation = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(state.isPlaying, state.isPreview) {
-        if (!state.isPlaying || state.isPreview) return@LaunchedEffect
-        var lastNs = 0L
-        while (true) {
-            withFrameNanos { now ->
-                if (lastNs != 0L) {
-                    val dt = ((now - lastNs) / 1_000_000_000f).coerceAtMost(0.05f)
-                    rotation.floatValue = (rotation.floatValue + dt * 33.3f) % 360f
-                }
-                lastNs = now
-            }
-        }
-    }
-    // Dragging the tonearm scrubs progress from outer groove (0.0) to inner groove (1.0)
-    val needleDragFrac = remember { mutableStateOf<Float?>(null) }
-
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val landscape = maxWidth > maxHeight
-        val discSize = minOf(maxWidth * if (landscape) 0.38f else 0.76f, maxHeight * 0.42f).coerceIn(170.dp, 310.dp)
-
-        AlbumBackdropWash(state.song.thumbnailUrl, primary, dark, Modifier.fillMaxSize())
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .navigationBarsPadding(),
+                .padding(horizontal = 26.dp, vertical = 48.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.Center,
         ) {
-            StyleTopHeader("Vinyl", actions)
-
-            // Spinning Vinyl + Interactive Tonearm Seek Needle
-            Box(
-                modifier = Modifier
-                    .size(discSize + 24.dp)
-                    .pointerInput(state.durationMs, state.isPreview) {
-                        if (state.isPreview || state.durationMs <= 0L) return@pointerInput
-                        detectDragGestures(
-                            onDragEnd = {
-                                val f = needleDragFrac.value
-                                if (f != null && state.durationMs > 0L) actions.onSeekTo((f * state.durationMs).toLong())
-                                needleDragFrac.value = null
-                            },
-                            onDragCancel = { needleDragFrac.value = null },
-                        ) { change, _ ->
-                            val pivot = Offset(size.width * 0.88f, size.height * 0.14f)
-                            val angleDeg = (atan2((change.position.y - pivot.y).toDouble(), (change.position.x - pivot.x).toDouble()) * 180.0 / PI).toFloat()
-                            // Outer groove = 108 deg -> Inner groove = 144 deg
-                            needleDragFrac.value = ((angleDeg - 108f) / 36f).coerceIn(0f, 1f)
-                        }
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(discSize)
-                        .graphicsLayer { rotationZ = rotation.floatValue }
-                        .drawWithCache {
-                            val sheen = Brush.sweepGradient(
-                                0f to Color.Transparent,
-                                0.16f to Color.White.copy(alpha = 0.11f),
-                                0.30f to Color.Transparent,
-                                0.66f to Color.White.copy(alpha = 0.08f),
-                                1f to Color.Transparent,
-                            )
-                            onDrawBehind {
-                                val r = size.minDimension / 2f
-                                drawCircle(Color(0xFF0E0E12), radius = r)
-                                for (i in 1..13) {
-                                    val gr = r * (0.43f + i * 0.04f)
-                                    drawCircle(
-                                        color = Color.White.copy(alpha = if (i % 3 == 0) 0.08f else 0.03f),
-                                        radius = gr,
-                                        style = Stroke(width = 1.dp.toPx()),
-                                    )
-                                }
-                                drawCircle(brush = sheen, radius = r)
-                            }
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    AsyncImage(
-                        model = state.song.thumbnailUrl,
-                        contentDescription = state.song.title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(discSize * 0.42f)
-                            .clip(CircleShape)
-                            .border(2.dp, Color(0xFF1E1E24), CircleShape),
-                    )
-                    Box(
-                        modifier = Modifier
-                            .size(14.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFF101014))
-                            .border(1.5.dp, Color.White.copy(alpha = 0.45f), CircleShape),
-                    )
-                }
-
-                // Interactive Tonearm Needle (angle directly represents playback progress 0..1!)
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .drawBehind {
-                            val frac = needleDragFrac.value
-                                ?: if (state.durationMs > 0L) (state.positionProvider().toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
-                            val pivot = Offset(size.width * 0.88f, size.height * 0.14f)
-                            val deg = if (state.isPlaying || needleDragFrac.value != null) 108f + frac * 36f else 94f
-                            val rad = Math.toRadians(deg.toDouble())
-                            val len = size.width * 0.50f
-                            val tip = Offset(pivot.x + (cos(rad) * len).toFloat(), pivot.y + (sin(rad) * len).toFloat())
-                            drawCircle(Color(0xFF2C2C34), radius = 15.dp.toPx(), center = pivot)
-                            drawCircle(Color(0xFFB6B8C4), radius = 5.5.dp.toPx(), center = pivot)
-                            drawLine(Color(0xFFE0E2EC), start = pivot, end = tip, strokeWidth = 4.dp.toPx(), cap = StrokeCap.Round)
-                            drawCircle(Color.White, radius = 6.5.dp.toPx(), center = tip)
-                        },
-                )
-            }
-
-            // Song metadata + progress + basic controls
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 14.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(
-                    text = state.song.title,
-                    color = Color.White,
-                    fontSize = 21.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    modifier = Modifier.basicMarquee(iterations = if (state.isPreview) 0 else Int.MAX_VALUE),
-                )
-                Text(
-                    text = state.song.artist,
-                    color = Color.White.copy(alpha = 0.68f),
-                    fontSize = 14.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                LeafProgressScrubber(
-                    positionProvider = {
-                        val f = needleDragFrac.value
-                        if (f != null && state.durationMs > 0L) (f * state.durationMs).toLong() else state.positionProvider()
-                    },
-                    durationMs = state.durationMs,
-                    onSeekTo = actions.onSeekTo,
-                )
-                FullBasicControlsBar(state, actions, compact = landscape)
-            }
-        }
-    }
-}
-
-// ============================================================================================
-// GAYA 2: POSTER (Full-Bleed Cover Art + Bold Editorial Title)
-// ============================================================================================
-
-@Composable
-private fun PosterPlayerStyle(state: PlayerStyleUiState, actions: PlayerStyleActions) {
-    val (primary, dark) = rememberAlbumAccent(state.song.thumbnailUrl)
-    Box(Modifier.fillMaxSize().background(dark)) {
-        // Full-bleed edge-to-edge cover art
-        AsyncImage(
-            model = state.song.thumbnailUrl,
-            contentDescription = state.song.title,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
-        )
-        // Editorial gradient veil for crisp white typography
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .drawWithCache {
-                    val veil = Brush.verticalGradient(
-                        0.0f to Color.Black.copy(alpha = 0.42f),
-                        0.35f to Color.Transparent,
-                        0.60f to dark.copy(alpha = 0.72f),
-                        1.0f to Color.Black.copy(alpha = 0.94f),
-                    )
-                    onDrawBehind { drawRect(veil) }
-                },
-        )
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .navigationBarsPadding(),
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            StyleTopHeader("Poster", actions)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(
-                    text = state.song.title,
-                    color = Color.White,
-                    fontSize = 34.sp,
-                    lineHeight = 37.sp,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = (-0.03).em,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = state.song.artist,
-                    color = Color.White.copy(alpha = 0.76f),
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(4.dp))
-                LeafProgressScrubber(
-                    positionProvider = state.positionProvider,
-                    durationMs = state.durationMs,
-                    onSeekTo = actions.onSeekTo,
-                    accentColor = primary.copy(alpha = 0.95f).takeIf { it != Color.Black } ?: Color.White,
-                )
-                FullBasicControlsBar(state, actions)
-            }
-        }
-    }
-}
-
-// ============================================================================================
-// GAYA 3: LYRICS (Synced Lyrics as Main Centerpiece)
-// ============================================================================================
-
-@Composable
-private fun LyricsPlayerStyle(state: PlayerStyleUiState, actions: PlayerStyleActions) {
-    val (primary, dark) = rememberAlbumAccent(state.song.thumbnailUrl)
-    val entries by SpotifyModState.activeLyricsEntries.collectAsStateWithLifecycle()
-    val unsynced by SpotifyModState.activeLyricsUnsynced.collectAsStateWithLifecycle()
-    val listState = rememberLazyListState()
-
-    val activeIdx by remember(entries, unsynced, state.isPreview) {
-        derivedStateOf {
-            if (entries.isEmpty() || unsynced || state.isPreview) -1
-            else {
-                val now = state.positionProvider()
-                entries.indexOfLast { !it.isGap && it.text.isNotBlank() && it.timeMs <= now + 180L }
-            }
-        }
-    }
-    LaunchedEffect(activeIdx) {
-        if (activeIdx >= 0 && !state.isPreview) {
-            listState.animateScrollToItem((activeIdx - 1).coerceAtLeast(0))
-        }
-    }
-
-    Box(Modifier.fillMaxSize()) {
-        AlbumBackdropWash(state.song.thumbnailUrl, primary, dark, Modifier.fillMaxSize(), artworkAlpha = 0.34f)
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .navigationBarsPadding(),
-        ) {
-            StyleTopHeader("Lyrics", actions)
-
-            // Compact song bar
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 22.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                AsyncImage(
-                    model = state.song.thumbnailUrl,
-                    contentDescription = state.song.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)),
-                )
-                Column(Modifier.weight(1f)) {
-                    Text(state.song.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(state.song.artist, color = Color.White.copy(alpha = 0.65f), fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-
-            // Main Synced Lyrics Stage
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .padding(horizontal = 24.dp, vertical = 10.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (entries.isEmpty()) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = state.song.title,
-                            color = Color.White.copy(alpha = 0.85f),
-                            fontSize = 26.sp,
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center,
-                        )
-                        Text(
-                            text = tr("No synced lyrics for this track", "Lirik tersinkron belum tersedia"),
-                            color = Color.White.copy(alpha = 0.48f),
-                            fontSize = 13.sp,
-                        )
-                    }
-                } else {
-                    LazyColumn(
-                        state = listState,
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                        contentPadding = PaddingValues(vertical = 28.dp),
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        itemsIndexed(
-                            items = entries,
-                            key = { idx, item -> "${idx}_${item.timeMs}" },
-                            contentType = { _, _ -> "lyric_line" },
-                        ) { idx, item ->
-                            if (item.text.isNotBlank()) {
-                                val isCurrent = !unsynced && idx == activeIdx
-                                Text(
-                                    text = item.text,
-                                    color = if (isCurrent || unsynced) Color.White else Color.White.copy(alpha = 0.34f),
-                                    fontSize = if (isCurrent) 27.sp else 21.sp,
-                                    lineHeight = if (isCurrent) 33.sp else 27.sp,
-                                    fontWeight = if (isCurrent) FontWeight.Black else FontWeight.Bold,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable(enabled = !unsynced && !state.isPreview) {
-                                            actions.onSeekTo(item.timeMs)
-                                        },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                LeafProgressScrubber(positionProvider = state.positionProvider, durationMs = state.durationMs, onSeekTo = actions.onSeekTo)
-                FullBasicControlsBar(state, actions, compact = true)
-            }
-        }
-    }
-}
-
-// ============================================================================================
-// GAYA 4: TIMELINE (Large Tactile Progress + Compact Song Info)
-// ============================================================================================
-
-@Composable
-private fun TimelinePlayerStyle(state: PlayerStyleUiState, actions: PlayerStyleActions) {
-    val (primary, dark) = rememberAlbumAccent(state.song.thumbnailUrl)
-    val dragFrac = remember { mutableStateOf<Float?>(null) }
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .drawBehind {
-                val frac = dragFrac.value
-                    ?: if (state.durationMs > 0L) (state.positionProvider().toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
-                val splitY = size.height * (0.18f + 0.62f * frac)
-                drawRect(primary.copy(alpha = 0.55f), size = Size(size.width, splitY))
-                drawRect(dark, topLeft = Offset(0f, splitY), size = Size(size.width, size.height - splitY))
-                drawRect(Color.White.copy(alpha = 0.25f), topLeft = Offset(0f, splitY - 1f), size = Size(size.width, 2f))
-            }
-            .pointerInput(state.durationMs, state.isPreview) {
-                if (state.isPreview || state.durationMs <= 0L) return@pointerInput
-                detectVerticalDragGestures(
-                    onDragEnd = {
-                        val f = dragFrac.value
-                        if (f != null && state.durationMs > 0L) actions.onSeekTo((f * state.durationMs).toLong())
-                        dragFrac.value = null
-                    },
-                    onDragCancel = { dragFrac.value = null },
-                ) { change, _ ->
-                    val lo = size.height * 0.18f
-                    val hi = size.height * 0.80f
-                    dragFrac.value = ((change.position.y - lo) / (hi - lo).coerceAtLeast(1f)).coerceIn(0f, 1f)
-                }
-            },
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .navigationBarsPadding(),
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column {
-                StyleTopHeader("Timeline", actions)
-                // Compact Song Info Header
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    AsyncImage(
-                        model = state.song.thumbnailUrl,
-                        contentDescription = state.song.title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)),
-                    )
-                    Column(Modifier.weight(1f)) {
-                        Text(state.song.title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(state.song.artist, color = Color.White.copy(alpha = 0.72f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-
-            // Large Timecode Centerpiece
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 26.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                LeafSecondText(
-                    positionProvider = {
-                        val f = dragFrac.value
-                        if (f != null && state.durationMs > 0L) (f * state.durationMs).toLong() else state.positionProvider()
-                    },
-                    style = TextStyle(
-                        fontSize = 72.sp,
-                        fontWeight = FontWeight.Black,
-                        fontFamily = FontFamily.Monospace,
-                        letterSpacing = (-0.04).em,
-                    ),
-                    color = Color.White,
-                )
-                Text(
-                    text = "/ ${formatTimeMs(state.durationMs)}",
-                    fontSize = 30.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    fontFamily = FontFamily.Monospace,
-                    color = Color.White.copy(alpha = 0.56f),
-                )
-            }
-
-            Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 18.dp)) {
-                FullBasicControlsBar(state, actions)
-            }
-        }
-    }
-}
-
-/** Faithful preview of the Original STUDIOS player inside the Style Selector card. */
-@Composable
-private fun OriginalPlayerPreview(state: PlayerStyleUiState) {
-    val (primary, dark) = rememberAlbumAccent(state.song.thumbnailUrl)
-    Box(Modifier.fillMaxSize()) {
-        AlbumBackdropWash(state.song.thumbnailUrl, primary, dark, Modifier.fillMaxSize())
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 26.dp, vertical = 54.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Spacer(Modifier.height(8.dp))
             AsyncImage(
-                model = state.song.thumbnailUrl,
+                model = session.song.thumbnailUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(20.dp)),
+                modifier = Modifier
+                    .fillMaxWidth(0.88f)
+                    .aspectRatio(1f)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color.White.copy(alpha = 0.08f)),
             )
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(state.song.title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(state.song.artist, color = Color.White.copy(alpha = 0.68f), fontSize = 15.sp, maxLines = 1)
+            Spacer(Modifier.height(28.dp))
+            Text(
+                text = session.song.title,
+                color = Color.White,
+                fontFamily = MochyInterFontFamily,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = session.song.artist,
+                color = Color.White.copy(alpha = 0.68f),
+                fontFamily = MochyInterFontFamily,
+                fontSize = 15.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(22.dp))
+            // Live progress bar preview
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.88f)
+                    .height(4.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.22f)),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(frac.coerceAtLeast(0.02f))
+                        .height(4.dp)
+                        .clip(CircleShape)
+                        .background(Color.White),
+                )
             }
-            LeafProgressScrubber(positionProvider = state.positionProvider, durationMs = state.durationMs, onSeekTo = {})
-            FullBasicControlsBar(state, NoOpActions, compact = true)
+            Spacer(Modifier.height(20.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(24.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(16.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.45f)))
+                Box(
+                    Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.92f)),
+                )
+                Box(Modifier.size(16.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.45f)))
+            }
+            Spacer(Modifier.height(22.dp))
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.12f))
+                    .border(0.7.dp, Color.White.copy(alpha = 0.20f), CircleShape)
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
+            ) {
+                Text(
+                    text = tr("BERYL DEFAULT · LIQUID GLASS", "BAWAAN BERYL · LIQUID GLASS"),
+                    color = tones.inkSoft,
+                    fontFamily = MochyInterFontFamily,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.12.em,
+                )
+            }
         }
     }
 }
 
-// ============================================================================================
-// STYLE SELECTOR WITH PREDICTIVE BACK HANDLER & REAL LIVE PREVIEWS
-// ============================================================================================
+// =================================================================================================
+// EXACT MOCHY-MUSIC PLAYER SELECTOR (vid1 00:23 & vid2 00:26 — PlayerSelector.kt)
+// =================================================================================================
 
 @Composable
 fun PlayerStyleSelectorOverlay(
-    song: Song,
+    session: MochyPlayerSession,
+    position: MochyLivePosition,
+    tones: StyleTones,
     activeStyle: PlayerStyle,
-    durationMs: Long,
-    positionProvider: () -> Long,
     onSelect: (PlayerStyle) -> Unit,
+    onCustomize: (PlayerStyle) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val styles = remember { PlayerStyle.entries }
-    val initialPage = remember(activeStyle) { styles.indexOf(activeStyle).coerceAtLeast(0) }
-    val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { styles.size })
-    val haptics = LocalHapticFeedback.current
+    val initialIdx = remember { styles.indexOf(activeStyle).coerceAtLeast(0) }
+    val pagerState = rememberPagerState(initialPage = initialIdx, pageCount = { styles.size })
     val scope = rememberCoroutineScope()
-    val currentStyle = styles[pagerState.currentPage]
+    val haptics = LocalHapticFeedback.current
 
-    // 0f = full-screen player, 1f = selector cards; PredictiveBackHandler scrubs this 1f -> 0f!
-    val openProgress = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        openProgress.animateTo(1f, spring(dampingRatio = 0.84f, stiffness = 300f))
-    }
+    var lockMode by remember { mutableStateOf(false) }
+    val lockLabels = remember { listOf("Turntable", "Bedside", "Off") }
+    val lockPager = rememberPagerState(initialPage = 0, pageCount = { lockLabels.size })
 
-    val animateCloseAndRun: (() -> Unit) -> Unit = { action ->
-        scope.launch {
-            openProgress.animateTo(0f, tween(240, easing = SmoothEase))
-            action()
-        }
-    }
+    val enterAnim = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { enterAnim.animateTo(1f, spring(dampingRatio = 0.88f, stiffness = 210f)) }
 
-    PredictiveBackHandler(enabled = true) { backFlow ->
+    var backProgress by remember { mutableStateOf(0f) }
+    PredictiveBackHandler { flow ->
         try {
-            backFlow.collect { event ->
-                openProgress.snapTo((1f - event.progress).coerceIn(0f, 1f))
-            }
-            openProgress.animateTo(0f, tween(180, easing = SmoothEase))
+            flow.collect { ev -> backProgress = ev.progress }
             onDismiss()
         } catch (_: CancellationException) {
-            openProgress.animateTo(1f, spring(dampingRatio = 0.80f, stiffness = 360f))
+            backProgress = 0f
         }
     }
 
-    Box(
+    val livePreviewSession = remember(session) {
+        session.copy(isPreview = true, isPlaying = session.isPlaying)
+    }
+    val pausedPreviewSession = remember(session) {
+        session.copy(isPreview = true, isPlaying = false)
+    }
+
+    val currentStyle = styles[pagerState.currentPage]
+    val subtitleText = if (lockMode) lockLabels[lockPager.currentPage] else currentStyle.label
+    val cardShape = remember { RoundedCornerShape(30.dp) }
+
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .zIndex(50f)
-            .drawBehind { drawRect(Color.Black.copy(alpha = 0.88f * openProgress.value.coerceIn(0f, 1f))) }
             .graphicsLayer {
-                val p = openProgress.value
-                val s = 1.24f - 0.24f * p
-                scaleX = s
-                scaleY = s
-                alpha = (p * 1.35f).coerceIn(0f, 1f)
+                val p = enterAnim.value * (1f - backProgress * 0.25f)
+                alpha = enterAnim.value * (1f - backProgress * 0.35f)
+                scaleX = 0.94f + 0.06f * p
+                scaleY = 0.94f + 0.06f * p
             }
-            .clickable { animateCloseAndRun(onDismiss) },
+            .background(Color.Black)
+            .statusBarsPadding()
+            .navigationBarsPadding(),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(vertical = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column {
-                    Text(tr("Player Style", "Gaya Pemutar"), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                    Text(
-                        text = "${pagerState.currentPage + 1} / ${styles.size} • Swipe to preview",
-                        color = Color.White.copy(alpha = 0.56f),
-                        fontSize = 12.sp,
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.14f))
-                        .clickable { animateCloseAndRun(onDismiss) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White, modifier = Modifier.size(19.dp))
-                }
-            }
+        val wide = maxWidth > maxHeight
+        val horizPad = if (wide) maxWidth * 0.22f else 56.dp
 
-            HorizontalPager(
-                state = pagerState,
-                contentPadding = PaddingValues(horizontal = 56.dp),
-                pageSpacing = 18.dp,
-                beyondViewportPageCount = 1,
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            // Exact Mochy Header: < back circle left, Styles / subtitle centered, [♪ | 🔒] mode pill right
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f)
-                    .padding(vertical = 14.dp),
-            ) { page ->
-                val item = styles[page]
-                val isSelected = item == activeStyle
-                val isVisibleCenter = pagerState.currentPage == page
-                val previewState = PlayerStyleUiState(
-                    song = song,
-                    isPlaying = false, // Non-visible / preview cards never burn CPU animating!
-                    likeStatus = LikeStatus.INDIFFERENT,
-                    shuffleEnabled = false,
-                    repeatMode = Player.REPEAT_MODE_OFF,
-                    durationMs = durationMs.coerceAtLeast(180_000L),
-                    positionProvider = positionProvider,
-                    isPreview = true,
-                )
+                    .padding(top = 10.dp, start = 22.dp, end = 22.dp)
+                    .height(40.dp),
+            ) {
                 Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            val offset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).coerceIn(-1f, 1f)
-                            val sc = 1f - abs(offset) * 0.10f
-                            scaleX = sc
-                            scaleY = sc
-                            alpha = 1f - abs(offset) * 0.32f
-                        }
-                        .clip(RoundedCornerShape(28.dp))
-                        .background(Color(0xFF141418))
-                        .border(
-                            width = if (isSelected) 2.dp else 1.dp,
-                            color = if (isSelected) Color.White else Color.White.copy(alpha = 0.15f),
-                            shape = RoundedCornerShape(28.dp),
-                        )
-                        .clickable {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            animateCloseAndRun { onSelect(item) }
-                        },
+                        .align(Alignment.CenterStart)
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.12f))
+                        .clickable { onDismiss() },
                 ) {
-                    // Render the ACTUAL style composable scaled into a virtual phone frame
-                    if (isVisibleCenter || abs(pagerState.currentPage - page) <= 1) {
-                        ScaledStylePreviewFrame(style = item, state = previewState)
-                    }
-                    if (isSelected) {
-                        Row(
+                    Image(
+                        painter = painterResource(R.drawable.arrow_back_ios),
+                        contentDescription = "Back",
+                        colorFilter = ColorFilter.tint(Color.White),
+                        modifier = Modifier.size(15.dp).offset(x = (-0.5).dp),
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.align(Alignment.Center),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = if (lockMode) tr("Lock screen", "Layar kunci") else tr("Styles", "Gaya"),
+                        color = Color.White,
+                        fontFamily = MochyInterFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                        letterSpacing = (-0.05).em,
+                    )
+                    Text(
+                        text = subtitleText,
+                        color = Color.White.copy(alpha = 0.65f),
+                        fontFamily = MochyInterFontFamily,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 11.sp,
+                        letterSpacing = (-0.03).em,
+                    )
+                }
+
+                MochySelectorModePill(
+                    lockMode = lockMode,
+                    onSelectMode = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        lockMode = it
+                    },
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                )
+            }
+
+            Spacer(Modifier.height(if (wide) 12.dp else 18.dp))
+
+            if (!lockMode) {
+                var preloadCount by remember { mutableIntStateOf(0) }
+                LaunchedEffect(Unit) {
+                    delay(180L)
+                    preloadCount = 1
+                }
+                val styleFling = androidx.compose.foundation.pager.PagerDefaults.flingBehavior(
+                    state = pagerState,
+                    snapPositionalThreshold = 0.25f,
+                )
+                HorizontalPager(
+                    state = pagerState,
+                    flingBehavior = styleFling,
+                    beyondViewportPageCount = preloadCount,
+                    contentPadding = PaddingValues(horizontal = horizPad),
+                    pageSpacing = 14.dp,
+                    key = { styles[it].key },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                ) { pageIdx ->
+                    val style = styles[pageIdx]
+                    val isCurrent = pageIdx == pagerState.currentPage
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                val pageOffset = ((pagerState.currentPage - pageIdx) + pagerState.currentPageOffsetFraction).coerceIn(-1f, 1f)
+                                val dist = kotlin.math.abs(pageOffset)
+                                val sc = 1f - dist * 0.04f
+                                scaleX = sc
+                                scaleY = sc
+                                alpha = 1f - dist * 0.28f
+                            }
+                            .clip(cardShape)
+                            .border(
+                                width = 1.dp,
+                                color = Color.White.copy(alpha = if (isCurrent) 0.24f else 0.14f),
+                                shape = cardShape,
+                            ),
+                    ) {
+                        ScaledMochyPreviewFrame(
+                            style = style,
+                            session = if (isCurrent) livePreviewSession else pausedPreviewSession,
+                            position = position,
+                            tones = tones,
+                        )
+                        // Transparent click catcher sitting above preview content:
+                        // yields cleanly to HorizontalPager drags, selects center card on tap,
+                        // and scrolls smoothly to side cards on tap.
+                        Box(
                             modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(14.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(Color.White)
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                .fillMaxSize()
+                                .clickable(
+                                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                                    indication = null,
+                                ) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    if (isCurrent) onSelect(style)
+                                    else scope.launch { pagerState.animateScrollToPage(pageIdx) }
+                                },
+                        )
+                    }
+                }
+            } else {
+                val lockFling = androidx.compose.foundation.pager.PagerDefaults.flingBehavior(
+                    state = lockPager,
+                    snapPositionalThreshold = 0.25f,
+                )
+                HorizontalPager(
+                    state = lockPager,
+                    flingBehavior = lockFling,
+                    contentPadding = PaddingValues(horizontal = horizPad),
+                    pageSpacing = 14.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                ) { pageIdx ->
+                    val label = lockLabels[pageIdx]
+                    val isCurrent = pageIdx == lockPager.currentPage
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(cardShape)
+                            .background(Color(0xFF0E0E10))
+                            .border(1.dp, Color.White.copy(alpha = if (isCurrent) 0.22f else 0.14f), cardShape)
+                            .clickable {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                if (!isCurrent) scope.launch { lockPager.animateScrollToPage(pageIdx) }
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.Black, modifier = Modifier.size(13.dp))
-                            Text("Active", color = Color.Black, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Image(
+                                painter = painterResource(R.drawable.lock),
+                                contentDescription = null,
+                                colorFilter = ColorFilter.tint(Color.White.copy(alpha = 0.52f)),
+                                modifier = Modifier.size(30.dp),
+                            )
+                            Text(
+                                text = label,
+                                color = Color.White,
+                                fontFamily = MochyInterFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 20.sp,
+                                letterSpacing = (-0.04).em,
+                            )
+                            Text(
+                                text = if (label == "Off") "System lock screen" else "Lock screen style preview",
+                                color = Color.White.copy(alpha = 0.52f),
+                                fontFamily = MochyInterFontFamily,
+                                fontSize = 12.sp,
+                            )
                         }
                     }
                 }
             }
 
+            // Centered indicator dots + Edit & Set dark pills (exact Mochy PlayerSelector!)
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 14.dp, bottom = if (wide) 14.dp else 22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Text(currentStyle.label, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text(currentStyle.subtitle, color = Color.White.copy(alpha = 0.62f), fontSize = 13.sp, textAlign = TextAlign.Center)
-                Box(
+                val count = if (lockMode) lockLabels.size else styles.size
+                val current = if (lockMode) lockPager.currentPage else pagerState.currentPage
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    repeat(count) { i ->
+                        Box(
+                            Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = if (i == current) 0.92f else 0.28f)),
+                        )
+                    }
+                }
+
+                val editable = !lockMode && currentStyle.editable
+                Row(
                     modifier = Modifier
+                        .then(if (wide) Modifier.widthIn(max = 440.dp) else Modifier)
                         .fillMaxWidth()
-                        .height(50.dp)
-                        .clip(RoundedCornerShape(25.dp))
-                        .background(Color.White)
-                        .clickable {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            animateCloseAndRun { onSelect(currentStyle) }
-                        },
-                    contentAlignment = Alignment.Center,
+                        .padding(horizontal = 30.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(
-                        text = if (currentStyle == activeStyle) "Keep ${currentStyle.label}" else "Apply ${currentStyle.label}",
-                        color = Color.Black,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
+                    MochySelectorCardButton(
+                        label = tr("Edit", "Ubah"),
+                        enabled = editable,
+                        dimmed = !editable,
+                        onClick = { onCustomize(currentStyle) },
+                        modifier = Modifier.weight(1f),
+                    )
+                    MochySelectorCardButton(
+                        label = tr("Set", "Pakai"),
+                        enabled = true,
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            if (lockMode) {
+                                lockMode = false
+                            } else {
+                                onSelect(currentStyle)
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
@@ -1310,36 +1043,150 @@ fun PlayerStyleSelectorOverlay(
 }
 
 @Composable
-private fun ScaledStylePreviewFrame(style: PlayerStyle, state: PlayerStyleUiState) {
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .pointerInput(Unit) { /* swallow internal clicks so card tap selects style */ },
+private fun MochySelectorModePill(
+    lockMode: Boolean,
+    onSelectMode: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val playerFill by animateColorAsState(
+        targetValue = if (!lockMode) Color.White.copy(alpha = 0.18f) else Color.Transparent,
+        animationSpec = tween(220),
+        label = "pillPlayerFill",
+    )
+    val lockFill by animateColorAsState(
+        targetValue = if (lockMode) Color.White.copy(alpha = 0.18f) else Color.Transparent,
+        animationSpec = tween(220),
+        label = "pillLockFill",
+    )
+    val playerTint by animateColorAsState(
+        targetValue = if (!lockMode) Color.White else Color.White.copy(alpha = 0.52f),
+        animationSpec = tween(220),
+        label = "pillPlayerTint",
+    )
+    val lockTint by animateColorAsState(
+        targetValue = if (lockMode) Color.White else Color.White.copy(alpha = 0.52f),
+        animationSpec = tween(220),
+        label = "pillLockTint",
+    )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .height(34.dp)
+            .clip(RoundedCornerShape(50))
+            .background(Color.White.copy(alpha = 0.12f))
+            .padding(3.dp),
     ) {
-        val cardW = maxWidth
-        val cardH = maxHeight
-        val scale = minOf(cardW.value / 360f, cardH.value / 760f).coerceIn(0.45f, 1f)
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(width = 36.dp, height = 28.dp)
+                .clip(RoundedCornerShape(50))
+                .background(playerFill)
+                .clickable { onSelectMode(false) },
+        ) {
+            Image(
+                painter = painterResource(R.drawable.music_note),
+                contentDescription = "Player styles",
+                colorFilter = ColorFilter.tint(playerTint),
+                modifier = Modifier.size(16.dp),
+            )
+        }
+        Spacer(Modifier.width(4.dp))
         Box(
             modifier = Modifier
-                .align(Alignment.Center)
-                .layout { measurable, _ ->
-                    val wPx = (360.dp.toPx()).toInt()
-                    val hPx = (760.dp.toPx()).toInt()
-                    val placeable = measurable.measure(Constraints.fixed(wPx, hPx))
-                    layout(cardW.roundToPx(), cardH.roundToPx()) {
-                        placeable.placeWithLayer((cardW.roundToPx() - wPx) / 2, (cardH.roundToPx() - hPx) / 2) {
-                            scaleX = scale
-                            scaleY = scale
-                        }
-                    }
-                },
+                .width(1.dp)
+                .height(16.dp)
+                .background(Color.White.copy(alpha = 0.80f)),
+        )
+        Spacer(Modifier.width(4.dp))
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(width = 36.dp, height = 28.dp)
+                .clip(RoundedCornerShape(50))
+                .background(lockFill)
+                .clickable { onSelectMode(true) },
         ) {
-            PlayerStyleDispatcher(style = style, state = state, actions = NoOpActions)
+            Image(
+                painter = painterResource(R.drawable.lock),
+                contentDescription = "Lock screen styles",
+                colorFilter = ColorFilter.tint(lockTint),
+                modifier = Modifier.size(15.dp),
+            )
         }
     }
 }
 
-private fun formatTimeMs(ms: Long): String {
-    val totalSec = (ms / 1000L).coerceAtLeast(0L)
-    return "%d:%02d".format(totalSec / 60L, totalSec % 60L)
+@Composable
+private fun MochySelectorCardButton(
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    dimmed: Boolean = false,
+) {
+    Box(
+        modifier = modifier
+            .height(40.dp)
+            .clip(RoundedCornerShape(50))
+            .background(Color.White.copy(alpha = if (dimmed) 0.06f else 0.15f))
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            color = Color.White.copy(alpha = if (dimmed) 0.35f else 1f),
+            fontFamily = MochyInterFontFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 14.sp,
+            letterSpacing = (-0.05).em,
+        )
+    }
+}
+
+/** Scales a live phone-sized style cleanly inside a selector carousel card with zero cropping (matching Mochy PlayerSelector). */
+@Composable
+private fun ScaledMochyPreviewFrame(
+    style: PlayerStyle,
+    session: MochyPlayerSession,
+    position: MochyLivePosition,
+    tones: StyleTones,
+) {
+    val baseDensity = LocalDensity.current
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black),
+        contentAlignment = Alignment.Center,
+    ) {
+        val outerW = constraints.maxWidth.toFloat().coerceAtLeast(1f)
+        val outerH = constraints.maxHeight.toFloat().coerceAtLeast(1f)
+        val outerWInt = constraints.maxWidth.coerceAtLeast(1)
+        val outerHInt = constraints.maxHeight.coerceAtLeast(1)
+        val virtualWPx = with(baseDensity) { 390.dp.roundToPx() }.coerceAtLeast(1)
+        val virtualHPx = (virtualWPx.toFloat() * (outerH / outerW)).toInt().coerceAtLeast(1)
+        val scale = (outerW / virtualWPx.toFloat()).coerceAtLeast(0.1f)
+
+        Box(
+            modifier = Modifier
+                .layout { measurable, _ ->
+                    val p = measurable.measure(Constraints.fixed(virtualWPx, virtualHPx))
+                    layout(outerWInt, outerHInt) {
+                        p.place((outerWInt - virtualWPx) / 2, (outerHInt - virtualHPx) / 2)
+                    }
+                }
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                },
+        ) {
+            MochyStyleDispatcher(
+                style = style,
+                session = session,
+                position = position,
+                tones = tones,
+                actions = NoOpMochyActions,
+            )
+        }
+    }
 }

@@ -118,9 +118,11 @@ class PlayerSheetMotion(
     /**
      * Whether the player is already on its way down. A second close — back
      * pressed twice, say — restarted the slide from a standstill where it
-     * stood, a visible stall halfway home.
+     * stood, a visible stall halfway home. Exposed as Compose state so Home's
+     * Liquid Glass transition can trigger ~0.4s after closing starts.
      */
-    private var closing = false
+    var isClosing by mutableStateOf(false)
+        private set
 
     private fun travel(): Float =
         dock.sheetTravel.takeIf { it > 0f } ?: (windowInfo?.containerSize?.height ?: 0).toFloat()
@@ -172,7 +174,7 @@ class PlayerSheetMotion(
     fun open() {
         if (shown()) {
             // Tapped while still on its way down: back up from where it is.
-            if (closing && holding) {
+            if (isClosing && holding) {
                 settle?.cancel()
                 reopening()
                 val from = held
@@ -184,7 +186,7 @@ class PlayerSheetMotion(
             return
         }
         settle?.cancel()
-        closing = false
+        isClosing = false
         val travel = travel()
         held = travel
         // Raised already open: [held] is what slides it up.
@@ -247,15 +249,15 @@ class PlayerSheetMotion(
 
     /** A close caught before it finished: the player is staying up after all. */
     private fun reopening() {
-        closing = false
+        isClosing = false
         passTouchesThrough(false)
         window?.setWindowAnimations(windowAnimations)
     }
 
     /** From the sheet: whatever asked for it to hide, this is how it goes. */
     fun close() {
-        if (!shown() || closing) return
-        closing = true
+        if (!shown() || isClosing) return
+        isClosing = true
         quietWindow()
         passTouchesThrough(true)
         settle?.cancel()
@@ -277,7 +279,7 @@ class PlayerSheetMotion(
             // downward drag on the bar has nothing to pull.
             if (delta >= 0f || shown()) return
             settle?.cancel()
-            closing = false
+            isClosing = false
             held = travel()
             pullStartAt = held
             pullStartNanos = System.nanoTime()
@@ -300,10 +302,10 @@ class PlayerSheetMotion(
         // finger left it.
         val open = if (flick) speed < 0f else held < travel / 2f
         if (!open) {
-            closing = true
+            isClosing = true
             quietWindow()
             passTouchesThrough(true)
-        } else if (closing) {
+        } else if (isClosing) {
             // Caught by the mini player on its way down and pulled back up.
             reopening()
         }
@@ -319,7 +321,7 @@ class PlayerSheetMotion(
 
     /** From the host, once the sheet has left composition. */
     fun onSheetGone() {
-        closing = false
+        isClosing = false
         sheetSampleAt = Float.NaN
         sheetVelocity = 0f
         settle?.cancel()

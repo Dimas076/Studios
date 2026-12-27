@@ -81,6 +81,15 @@ object SpotifyModPrefs {
         SpotifyModState.playerShowVolumeBar.value = p.getBoolean("playerShowVolumeBar", true)
         SpotifyModState.playerControlScale.value = p.getFloat("playerControlScale", 1.0f).coerceIn(0.80f, 1.25f)
 
+        SpotifyModState.mochyFlagshipLayout.value = p.getString("mochyFlagshipLayout", "THREE") ?: "THREE"
+        SpotifyModState.mochyFlagshipBg.value = p.getString("mochyFlagshipBg", "AMBIENT") ?: "AMBIENT"
+        SpotifyModState.mochyPosterVisualizer.value = p.getBoolean("mochyPosterVisualizer", true)
+        SpotifyModState.mochyIpodTheme.value = p.getString("mochyIpodTheme", "SILVER") ?: "SILVER"
+        SpotifyModState.mochyBedsideClockFace.value = p.getString("mochyBedsideClockFace", "BIG") ?: "BIG"
+        SpotifyModState.mochyBedsideNightTint.value = p.getString("mochyBedsideNightTint", "OFF") ?: "OFF"
+        SpotifyModState.mochyBedsideScreenSaver.value = p.getBoolean("mochyBedsideScreenSaver", true)
+        SpotifyModState.mochyStyleLandscape.value = p.getBoolean("mochyStyleLandscape", false)
+
         SpotifyModState.lyricsActiveLinePosition.value = p.getInt("lyricsActiveLinePosition", 2).coerceIn(1, 5)
         SpotifyModState.lyricsFontSizeScale.value = p.getFloat("lyricsFontSizeScale", 1.0f).coerceIn(0.75f, 1.45f)
         SpotifyModState.lyricsLineSpacingScale.value = p.getFloat("lyricsLineSpacingScale", 1.0f).coerceIn(0.70f, 1.60f)
@@ -155,6 +164,14 @@ object SpotifyModPrefs {
             .putFloat("playerScrubberHeightDp", SpotifyModState.playerScrubberHeightDp.value)
             .putBoolean("playerShowVolumeBar", SpotifyModState.playerShowVolumeBar.value)
             .putFloat("playerControlScale", SpotifyModState.playerControlScale.value)
+            .putString("mochyFlagshipLayout", SpotifyModState.mochyFlagshipLayout.value)
+            .putString("mochyFlagshipBg", SpotifyModState.mochyFlagshipBg.value)
+            .putBoolean("mochyPosterVisualizer", SpotifyModState.mochyPosterVisualizer.value)
+            .putString("mochyIpodTheme", SpotifyModState.mochyIpodTheme.value)
+            .putString("mochyBedsideClockFace", SpotifyModState.mochyBedsideClockFace.value)
+            .putString("mochyBedsideNightTint", SpotifyModState.mochyBedsideNightTint.value)
+            .putBoolean("mochyBedsideScreenSaver", SpotifyModState.mochyBedsideScreenSaver.value)
+            .putBoolean("mochyStyleLandscape", SpotifyModState.mochyStyleLandscape.value)
             .putInt("lyricsActiveLinePosition", SpotifyModState.lyricsActiveLinePosition.value)
             .putFloat("lyricsFontSizeScale", SpotifyModState.lyricsFontSizeScale.value)
             .putFloat("lyricsLineSpacingScale", SpotifyModState.lyricsLineSpacingScale.value)

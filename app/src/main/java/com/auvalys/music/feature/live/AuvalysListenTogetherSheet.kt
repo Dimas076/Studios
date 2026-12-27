@@ -1704,6 +1704,220 @@ fun AuvalysListenTogetherSheet(
     }
 }
 
+/**
+ * Full-page Settings -> Listen Together screen connected to the Auvalys live server
+ * (`https://srv.auvalys.id` / `wss://srv.auvalys.id/v1/live`), exposing the same features
+ * as the Radio page's Listen Together integration plus full active-room controls.
+ */
+@Composable
+fun AuvalysListenTogetherScreen(
+    contentPadding: PaddingValues,
+    inviteCode: String? = null,
+    onInviteHandled: () -> Unit = {},
+    onBack: () -> Unit = {},
+) {
+    val context = LocalContext.current
+    val account by AuvalysLiveClient.account.collectAsStateWithLifecycle()
+    val authBusy by AuvalysLiveClient.authBusy.collectAsStateWithLifecycle()
+    val errorBanner by AuvalysLiveClient.errorBanner.collectAsStateWithLifecycle()
+    val activeRoom by AuvalysLiveClient.activeRoom.collectAsStateWithLifecycle()
+    val publicRooms by AuvalysLiveClient.publicRooms.collectAsStateWithLifecycle()
+    val roomsLoading by AuvalysLiveClient.roomsLoading.collectAsStateWithLifecycle()
+    val chatMessages by AuvalysLiveClient.chatMessages.collectAsStateWithLifecycle()
+    val globalMessages by AuvalysLiveClient.globalMessages.collectAsStateWithLifecycle()
+    val onlineCount by AuvalysLiveClient.onlineCount.collectAsStateWithLifecycle()
+    val connectionState by AuvalysLiveClient.connectionState.collectAsStateWithLifecycle()
+    val pendingCode by AuvalysLiveClient.pendingJoinCode.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        AuvalysLiveClient.init(context)
+        AuvalysLiveClient.refreshPublicRooms()
+        if (AuvalysLiveClient.account.value != null) {
+            AuvalysLiveClient.connectIfNeeded(context)
+            AuvalysLiveClient.subscribeGlobalChat(context)
+        }
+    }
+
+    LaunchedEffect(inviteCode) {
+        val code = inviteCode?.trim()?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+        AuvalysLiveClient.pendingJoinCode.value = code
+        onInviteHandled()
+    }
+
+    LaunchedEffect(account?.id, account?.username, pendingCode) {
+        val code = pendingCode
+        if (!code.isNullOrBlank() && account != null && !account?.username.isNullOrBlank()) {
+            AuvalysLiveClient.pendingJoinCode.value = null
+            AuvalysLiveClient.connectIfNeeded(context)
+            AuvalysLiveClient.joinRoom(code)
+        }
+    }
+
+    val statusDotColor = when (connectionState) {
+        "ONLINE" -> Color(0xFF4ADE80)
+        "CONNECTING" -> Color(0xFFFACC15)
+        "ERROR" -> Color(0xFFF87171)
+        else -> MonoMuted
+    }
+    val statusLabel = when (connectionState) {
+        "ONLINE" -> if (onlineCount > 0) "Online · $onlineCount live" else "Online"
+        "CONNECTING" -> "Connecting…"
+        "ERROR" -> "Connection error"
+        else -> "Standby"
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(contentPadding)
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        // Server status & Global Public Chat header card (Auvalys srv.auvalys.id)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color(0xFF17181E), Color(0xFF101116)),
+                    ),
+                )
+                .border(1.dp, Color.White.copy(alpha = 0.09f), RoundedCornerShape(20.dp))
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.09f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                MochyLiveWaveBars(active = connectionState == "ONLINE", color = Color.White)
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Beryl Live",
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    maxLines = 1,
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(statusDotColor),
+                    )
+                    Text(
+                        text = "$statusLabel · Beryl Live",
+                        fontSize = 11.5.sp,
+                        color = MonoMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.12f))
+                    .clickable {
+                        AuvalysLiveClient.refreshPublicRooms()
+                        if (account != null) {
+                            AuvalysLiveClient.connectIfNeeded(context)
+                            AuvalysLiveClient.subscribeGlobalChat(context)
+                        }
+                        AuvalysLiveClient.showGlobalChatModal.value = true
+                    }
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+            ) {
+                Text(
+                    text = if (globalMessages.isNotEmpty()) "Chat (${globalMessages.size})" else "Public chat",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White,
+                )
+            }
+        }
+
+        AnimatedVisibility(visible = !errorBanner.isNullOrBlank()) {
+            errorBanner?.let { err ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MonoSurfaceHigh)
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(err, fontSize = 12.sp, color = Color.White.copy(alpha = 0.85f), modifier = Modifier.weight(1f))
+                    Icon(
+                        Icons.Rounded.Close,
+                        null,
+                        tint = MonoMuted,
+                        modifier = Modifier.size(16.dp).clickable { AuvalysLiveClient.clearError() },
+                    )
+                }
+            }
+        }
+
+        when {
+            account == null -> MonoSignInSection(
+                busy = authBusy,
+                onSignIn = { AuvalysLiveClient.startGoogleSignIn(context) },
+                onGuestSignIn = { chosenName ->
+                    AuvalysLiveClient.signInAsGuest(context, chosenName) { ok ->
+                        if (ok) Toast.makeText(context, "Connected as $chosenName", Toast.LENGTH_SHORT).show()
+                    }
+                },
+            )
+            account!!.username.isNullOrBlank() -> MonoUsernameSetupSection(
+                busy = authBusy,
+                onSave = { AuvalysLiveClient.setUsername(context, it) },
+            )
+            activeRoom != null -> MonoActiveRoomSection(
+                context = context,
+                room = activeRoom!!,
+                myId = account!!.id,
+                messages = chatMessages,
+                isFullScreen = true,
+                onBack = onBack,
+                onSendChat = { text, replyId -> AuvalysLiveClient.sendChat(text, replyId) },
+                onLeave = { AuvalysLiveClient.leaveRoom() },
+                onCloseRoom = { AuvalysLiveClient.endRoom() },
+            )
+            else -> {
+                MonoSheetLobbySection(
+                    context = context,
+                    account = account!!,
+                    rooms = publicRooms,
+                    loading = roomsLoading,
+                    onRefresh = { AuvalysLiveClient.refreshPublicRooms() },
+                    onCreateRoom = { name, isPub, ctrlAll ->
+                        AuvalysLiveClient.connectIfNeeded(context)
+                        AuvalysLiveClient.createRoom(context, name, isPub, ctrlAll)
+                    },
+                    onJoinCode = { code ->
+                        AuvalysLiveClient.connectIfNeeded(context)
+                        AuvalysLiveClient.joinRoom(code)
+                    },
+                    onSignOut = { AuvalysLiveClient.signOut(context) },
+                )
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+
 @Composable
 private fun MonoActiveRoomSection(
     context: Context,

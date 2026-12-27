@@ -1288,25 +1288,28 @@ internal fun Ios26PullToSearchContainer(
             content()
         }
 
+        val onMainTab by com.music.bitchord.ui.SpotifyModState.isOnMainTab.collectAsState()
+        val inBg by com.music.bitchord.ui.SpotifyModState.isAppInBackground.collectAsState()
         if (headerFade > 0.04f || pullPx > 1f) {
-            val idleTransition = rememberInfiniteTransition(label = "searchHintCascade")
-            val wavePhase by idleTransition.animateFloat(
-                initialValue = 0f,
-                targetValue = 1f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 1250, easing = FastOutSlowInEasing),
-                    repeatMode = RepeatMode.Restart,
-                ),
-                label = "chevronWave",
-            )
+            val wavePhaseState = if (onMainTab && !inBg) {
+                val idleTransition = rememberInfiniteTransition(label = "searchHintCascade")
+                idleTransition.animateFloat(
+                    initialValue = 0f,
+                    targetValue = 1f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(durationMillis = 1250, easing = FastOutSlowInEasing),
+                        repeatMode = RepeatMode.Restart,
+                    ),
+                    label = "chevronWave",
+                )
+            } else {
+                remember { mutableStateOf(0.5f) }
+            }
             val pClamped = smoothProgress.coerceIn(0f, 1.25f)
             val outlineFraction = smoothProgress.coerceIn(0f, 1f)
             val pullActive = (pullPx > 1.5f)
             val unifiedScale = (1f + 0.36f * pClamped) * armedPopScale * tabBounceScale.value
             val textAlpha = if (pullActive) 1f else (headerFade * 0.90f)
-            val wave1 = kotlin.math.sin(wavePhase * kotlin.math.PI).toFloat().coerceIn(0f, 1f)
-            val wave2Phase = (wavePhase + 0.68f) % 1f
-            val wave2 = kotlin.math.sin(wave2Phase * kotlin.math.PI).toFloat().coerceIn(0f, 1f)
 
             Column(
                 modifier = Modifier
@@ -1428,6 +1431,7 @@ internal fun Ios26PullToSearchContainer(
                         modifier = Modifier
                             .size(16.dp)
                             .graphicsLayer {
+                                val wave1 = kotlin.math.sin(wavePhaseState.value * kotlin.math.PI).toFloat().coerceIn(0f, 1f)
                                 val sc = if (pullActive) (1f + 0.34f * pClamped) else (0.94f + 0.12f * wave1)
                                 scaleX = sc
                                 scaleY = sc
@@ -1443,6 +1447,8 @@ internal fun Ios26PullToSearchContainer(
                             modifier = Modifier
                                 .size(if (pullActive) 17.dp else 16.dp)
                                 .graphicsLayer {
+                                    val wave2Phase = (wavePhaseState.value + 0.68f) % 1f
+                                    val wave2 = kotlin.math.sin(wave2Phase * kotlin.math.PI).toFloat().coerceIn(0f, 1f)
                                     val sc = if (pullActive) {
                                         (0.50f + 0.78f * arrow2Progress) * (1f + 0.14f * pClamped)
                                     } else {

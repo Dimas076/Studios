@@ -395,9 +395,13 @@ fun SettingsScreen(
 
     val replayGenres by AppSettings.replayGenres.collectAsStateWithLifecycle()
 
-    // Read here so the row can say "In a party · ABC123" rather than making
-    // somebody open the screen to find out whether they are still in one.
+    // Read here so the row can reflect live Auvalys Listen Together state,
+    // and DirectSourceStream stays aware of any active legacy party sync.
     val party by ListenTogether.state.collectAsStateWithLifecycle()
+    val auvalysRoom by com.auvalys.music.feature.live.AuvalysLiveClient.activeRoom.collectAsStateWithLifecycle()
+    val auvalysOnline by com.auvalys.music.feature.live.AuvalysLiveClient.onlineCount.collectAsStateWithLifecycle()
+    val auvalysConn by com.auvalys.music.feature.live.AuvalysLiveClient.connectionState.collectAsStateWithLifecycle()
+    val auvalysAccount by com.auvalys.music.feature.live.AuvalysLiveClient.account.collectAsStateWithLifecycle()
 
     // Filters the rows below — see [SettingsSearch]. Blank shows everything,
     // exactly as if the field weren't there.
@@ -587,9 +591,10 @@ fun SettingsScreen(
         }
         if (section == null) {
             var audioQualityExpanded by rememberSaveable { mutableStateOf(false) }
-            val setupCardName = remember(account?.name) {
-                com.music.bitchord.data.listentogether.ListenTogether.nickname()
-                    .ifBlank { account?.name.orEmpty().ifBlank { "Listener" } }
+            val setupCardName = remember(account?.name, auvalysAccount?.name) {
+                auvalysAccount?.name?.takeIf { it.isNotBlank() }
+                    ?: com.music.bitchord.data.listentogether.ListenTogether.nickname()
+                        .ifBlank { account?.name.orEmpty().ifBlank { "Listener" } }
             }
             Spacer(Modifier.statusBarsPadding().height(64.dp))
             if (!searching) {
@@ -669,14 +674,18 @@ fun SettingsScreen(
                 // five signed-in people, and being signed in is the whole of what
                 // the row needs before it will do anything.
                 val listenTogetherTitle = stringResource(R.string.listen_together)
-                row(listenTogetherTitle, "jam", "party", "sync", "friends") {
+                row(listenTogetherTitle, "jam", "party", "sync", "friends", "auvalys") {
+                    val room = auvalysRoom
+                    val subtitle = when {
+                        room != null -> tr("In room · ${room.code} (${room.members.size} listening)", "Di ruang · ${room.code} (${room.members.size} mendengarkan)")
+                        auvalysConn == "ONLINE" && auvalysOnline > 0 -> "Beryl Live · $auvalysOnline online"
+                        else -> "Beryl Live"
+                    }
                     SettingsRow(
                         icon = SfIcons.Groups,
                         title = listenTogetherTitle,
-                        subtitle = party.code?.let {
-                            stringResource(R.string.listen_together_in_party, it)
-                        } ?: stringResource(R.string.listen_together_subtitle),
-                        badge = party.members.size.takeIf { party.inParty && it > 1 }?.toString(),
+                        subtitle = subtitle,
+                        badge = room?.members?.size?.takeIf { it > 1 }?.toString(),
                         onClick = onListenTogether,
                     )
                 }
@@ -788,8 +797,10 @@ fun SettingsScreen(
                     audioQualityContent = {
                         AnimatedVisibility(
                             visible = audioQualityExpanded,
-                            enter = expandVertically(tween(280)) + fadeIn(tween(240)),
-                            exit = shrinkVertically(tween(240)) + fadeOut(tween(180)),
+                            enter = expandVertically(tween(340, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f))) +
+                                fadeIn(tween(260, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f))),
+                            exit = shrinkVertically(tween(260, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f))) +
+                                fadeOut(tween(180)),
                         ) {
                             Column(
                                 modifier = Modifier
@@ -799,6 +810,22 @@ fun SettingsScreen(
                                     .background(Color(0xFF242429)),
                             ) {
                                 SettingsRow(
+                                    icon = SfIcons.Wifi,
+                                    title = stringResource(R.string.on_wifi),
+                                    badge = stringResource(R.string.in_use).takeIf { metered == false },
+                                    value = wifiQuality.localizedLabel(),
+                                    onClick = { onOpenChoice(SettingsChoiceKind.AUDIO_QUALITY_WIFI) },
+                                )
+                                RowDivider()
+                                SettingsRow(
+                                    icon = SfIcons.SignalCellularAlt,
+                                    title = stringResource(R.string.on_mobile_data),
+                                    badge = stringResource(R.string.in_use).takeIf { metered == true },
+                                    value = cellularQuality.localizedLabel(),
+                                    onClick = { onOpenChoice(SettingsChoiceKind.AUDIO_QUALITY_CELLULAR) },
+                                )
+                                RowDivider()
+                                SettingsRow(
                                     icon = SfIcons.Extension,
                                     title = stringResource(R.string.source),
                                     subtitle = stringResource(R.string.sources_subtitle),
@@ -807,9 +834,8 @@ fun SettingsScreen(
                                 RowDivider()
                                 SettingsRow(
                                     icon = SfIcons.GraphicEq,
-                                    title = tr("Audio Lab Quality & FX", "Kualitas Audio Lab & Efek"),
-                                    subtitle = tr("Wi-Fi, Mobile Data, Dolby Atmos & Spatial", "Wi-Fi, Data Seluler, Dolby Atmos & Spasial"),
-                                    value = wifiQuality.localizedLabel(),
+                                    title = tr("Audio Lab & FX", "Audio Lab & Efek"),
+                                    subtitle = tr("EQ, Dolby Atmos & Spatial Audio", "EQ, Dolby Atmos & Audio Spasial"),
                                     onClick = {
                                         com.music.bitchord.ui.SpotifyModState.audioLabStartPage.value = 3
                                         com.music.bitchord.ui.SpotifyModState.showAudioLabModal.value = true
@@ -1285,12 +1311,27 @@ fun SettingsScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(
-                                        text = styleOpt.label,
-                                        fontSize = 14.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (selected) Color.Black else Color.White,
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Text(
+                                            text = styleOpt.label,
+                                            fontSize = 14.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (selected) Color.Black else Color.White,
+                                        )
+                                        Text(
+                                            text = if (styleOpt.isMochy) "BERYL" else "DEFAULT",
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (selected) Color.White else Color.White.copy(alpha = 0.78f),
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(if (selected) Color.Black.copy(alpha = 0.80f) else Color.White.copy(alpha = 0.12f))
+                                                .padding(horizontal = 5.dp, vertical = 1.5.dp),
+                                        )
+                                    }
                                     Text(
                                         text = styleOpt.subtitle,
                                         fontSize = 12.sp,
@@ -2637,7 +2678,7 @@ fun SettingsScreen(
         if (section == null && searchQuery.isBlank()) {
         Text(
             text = buildAnnotatedString {
-                append("Spotify  •  v$version")
+                append("Beryl  •  v$version")
             },
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -2653,7 +2694,6 @@ fun SettingsScreen(
     val sectionTitleText = section?.let { stringResource(it.title) }
     if (sectionTitleText != null) {
         val p = mochyCollapse.coerceIn(0f, 1f)
-        val blurMid = (kotlin.math.sin(p * kotlin.math.PI.toFloat()) * 10f).dp
         Box(
             modifier = Modifier
                 .align(Alignment.TopStart)
@@ -2671,7 +2711,6 @@ fun SettingsScreen(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
-                    .then(if (blurMid > 0.3.dp) Modifier.blur(blurMid) else Modifier)
                     .graphicsLayer {
                         transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
                         val sc = androidx.compose.ui.util.lerp(1f, 0.64f, p)

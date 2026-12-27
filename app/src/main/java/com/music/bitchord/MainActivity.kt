@@ -312,6 +312,7 @@ import com.music.bitchord.ui.components.FrostedTopBar
 import com.music.bitchord.ui.components.LastfmLoginAlert
 import com.music.bitchord.ui.components.LocalAppBackdrop
 import com.music.bitchord.ui.components.LocalLiquidGlassEnabled
+import com.music.bitchord.ui.components.LocalLiquidGlassIntensity
 import com.music.bitchord.ui.components.backdrop.backdrops.LayerBackdrop
 import com.music.bitchord.ui.components.backdrop.backdrops.layerBackdrop
 import com.music.bitchord.ui.components.backdrop.backdrops.rememberLayerBackdrop
@@ -728,15 +729,8 @@ private fun BitChordApp(
     // Recording the backdrop layer costs a draw pass, so it only runs when a
     // liquid-glass surface (the nav bar or artwork-page back button) can sample it.
     val glassActive = LocalLiquidGlassEnabled.current && isGlassSupported()
-    // "Reduce dynamic blur" keeps the glass bar's *shape* — the folding
-    // now-playing-and-tabs component is a layout, not an effect, and dropping
-    // back to the two stacked bars would be answering a question about material
-    // with a different screen. What it drops is the sampling: the surfaces fill
-    // solid (see [Modifier.liquidGlass]) and the whole-page layer recording
-    // below goes with them, which is the part that costs a draw pass.
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val progressiveBlur by AppSettings.progressiveBlur.collectAsStateWithLifecycle()
-    val glassSamplesBackdrop = glassActive && !reduceDynamicBlur
     // What folds [GlassNavBar] between its expanded and inline shapes. Held here
     // rather than inside the bar because the page's scroll is what drives it,
     // and the page is a sibling of the bar rather than a child.
@@ -754,18 +748,7 @@ private fun BitChordApp(
      * permanent pane.
      */
     var showNowPlaying by remember { mutableStateOf(false) }
-    // The DAC's own volume while direct USB output owns it; the full player
-    // has its own bar for that, so the HUD stays out of its way.
-    androidx.compose.runtime.SideEffect { VolumeHud.suppressed = showNowPlaying }
-    // The Top Picks and mood artwork loop forever; nobody sees it with the
-    // app in the background or Now Playing pulled up over the page.
-    val appForeground = com.music.bitchord.ui.rememberIsForeground()
-    val artworkMotion = appForeground && !showNowPlaying
-    // Top Picks turns over each hour; coming back to the app after a
-    // turn-over is an open too.
-    LaunchedEffect(appForeground) {
-        if (appForeground) viewModel.refreshTopPicksIfStale()
-    }
+    val reducePlayerMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     // Where the two ends of opening and closing the player meet: the mini
     // player's cover reports itself here, the sheet its offset, and the player
     // flies its artwork between them — see [PlayerDock].
@@ -783,6 +766,49 @@ private fun BitChordApp(
         )
     }
     playerSheetMotion.windowInfo = LocalWindowInfo.current
+    // Smoothly ramp Liquid Glass back on ~0.4s after Media Player starts closing
+    // (instead of waiting for the entire ~0.9s spring settle and then delaying further).
+    val glassTarget = if (glassActive && !reduceDynamicBlur && (!showNowPlaying || playerSheetMotion.isClosing)) 1f else 0f
+    val glassReturnState = animateFloatAsState(
+        targetValue = glassTarget,
+        animationSpec = if (reducePlayerMotion) {
+            androidx.compose.animation.core.snap()
+        } else if (glassTarget > 0.5f) {
+            tween(
+                durationMillis = 460,
+                delayMillis = 400,
+                easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f),
+            )
+        } else {
+            tween(
+                durationMillis = 150,
+                easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f),
+            )
+        },
+        label = "liquidGlassReturn",
+    )
+    val glassIntensityProvider = remember(glassReturnState) { { glassReturnState.value } }
+    // Keep appBackdrop recording once Home becomes active or glass begins ramping back in.
+    // Derived so MainActivity only recomposes when the boolean flips, not on every animation frame.
+    val glassSamplesBackdrop by remember(glassActive, reduceDynamicBlur, showNowPlaying) {
+        derivedStateOf {
+            glassActive && !reduceDynamicBlur && (
+                !showNowPlaying || playerSheetMotion.isClosing || glassReturnState.value > 0.005f
+                )
+        }
+    }
+    // The DAC's own volume while direct USB output owns it; the full player
+    // has its own bar for that, so the HUD stays out of its way.
+    androidx.compose.runtime.SideEffect { VolumeHud.suppressed = showNowPlaying }
+    // The Top Picks and mood artwork loop forever; nobody sees it with the
+    // app in the background or Now Playing pulled up over the page.
+    val appForeground = com.music.bitchord.ui.rememberIsForeground()
+    val artworkMotion = appForeground && !showNowPlaying
+    // Top Picks turns over each hour; coming back to the app after a
+    // turn-over is an open too.
+    LaunchedEffect(appForeground) {
+        if (appForeground) viewModel.refreshTopPicksIfStale()
+    }
     // Whether a portrait player fully up has the page covered. Derived, so the
     // page's draw below hears when that flips rather than on every frame of the
     // sheet's travel: read straight off the fraction, each of those frames
@@ -795,7 +821,6 @@ private fun BitChordApp(
     // player and no artwork flying between the two. Everything below that
     // takes part in the docking asks for [activeDock] / this, never for the
     // dock or the motion directly.
-    val reducePlayerMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val activeDock = playerDock.takeIf { !reducePlayerMotion }
     playerSheetMotion.flingVelocity = with(LocalDensity.current) { PLAYER_PULL_FLING_VELOCITY.toPx() }
     // How the app takes the player down, whatever for: a back press, or a page
@@ -1444,7 +1469,7 @@ private fun BitChordApp(
     val moodsGridState = rememberLazyGridState()
     val searchListState = rememberLazyListState()
     val mixesListState = rememberLazyListState()
-    val (pillSourceMod, pillGlassMod) = rememberPullPillGlassPair(glassActive, reduceDynamicBlur)
+    val (pillSourceMod, pillGlassMod) = rememberPullPillGlassPair(glassActive, reduceDynamicBlur, glassSamplesBackdrop)
     LaunchedEffect(selectedTab) {
         if (selectedTab == TAB_EXPLORE || selectedTab == TAB_RADIO || selectedTab == TAB_LIBRARY) {
             com.music.bitchord.ui.SpotifyModState.searchPillTabBounceTrigger.value = System.currentTimeMillis()
@@ -3188,6 +3213,13 @@ private fun BitChordApp(
             shuffleEnabled = shuffleEnabled,
             repeatMode = player.repeatMode,
             durationMs = player.durationMs,
+            queue = player.queue,
+            queueIndex = player.queueIndex,
+            hasPrevious = player.hasPrevious,
+            hasNext = player.hasNext,
+            autoplayEnabled = autoplayEnabled,
+            lyrics = lyrics,
+            lyricsUnavailable = lyricsChecked && lyrics.isNullOrEmpty(),
             onPlayPause = { togglePlayPause() },
             onNext = { controller?.seekToNextMediaItem() },
             onPrevious = { controller?.seekToPrevious() },
@@ -3211,6 +3243,68 @@ private fun BitChordApp(
                     }
                     AppSettings.setRepeatMode(next)
                     it.repeatMode = next
+                }
+            },
+            onToggleAutoplay = { controller?.toggleAutoplay() },
+            onJumpToQueue = { index ->
+                controller?.let { c ->
+                    val historySong = player.queue.getOrNull(index)
+                        ?.takeIf { index < c.currentMediaItemIndex }
+                    if (historySong == null) {
+                        c.seekTo(index, 0L)
+                        c.play()
+                    } else {
+                        scope.launch {
+                            if (!c.replayFromHistory(index, historySong)) c.seekTo(index, 0L)
+                            c.play()
+                        }
+                    }
+                }
+            },
+            onRemoveFromQueue = { index ->
+                val queueSong = player.queue.getOrNull(index)
+                val c = controller
+                if (c != null && queueSong != null) scope.launch { c.removeQueueItemWithUndo(index, queueSong) }
+            },
+            onOpenAlbum = { id ->
+                dismissPlayer()
+                viewModel.openDetail(
+                    id,
+                    song.albumName ?: song.title,
+                    song.artist,
+                    song.thumbnailUrl,
+                    BrowseType.ALBUM,
+                )
+            },
+            onOpenArtist = { id, name ->
+                dismissPlayer()
+                if (id != null) {
+                    viewModel.openDetail(
+                        id,
+                        name,
+                        context.getString(R.string.artist),
+                        null,
+                        BrowseType.ARTIST,
+                    )
+                } else {
+                    scope.launch {
+                        val found = YtMusicRepository.findArtistPageId(name).getOrNull()
+                        if (found != null) {
+                            viewModel.openDetail(
+                                found,
+                                name,
+                                context.getString(R.string.artist),
+                                null,
+                                BrowseType.ARTIST,
+                            )
+                        } else {
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.couldnt_find, name),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    }
                 }
             },
             onOpenMenu = {
@@ -3238,6 +3332,9 @@ private fun BitChordApp(
         if (!navigator.pop() && !viewModel.closeMoodGenre()) selectedTab = TAB_HOME
     }
 
+    CompositionLocalProvider(
+        LocalLiquidGlassIntensity provides glassIntensityProvider,
+    ) {
     Box(
         Modifier
             .fillMaxSize()
@@ -3389,6 +3486,14 @@ private fun BitChordApp(
                         val isPush = !tabSwap && !libraryShowAllSwap && (dTarget > dInit || (dTarget > 0 && dInit == dTarget && initial.key != target.key))
                         val isPop = !tabSwap && !libraryShowAllSwap && dTarget < dInit
                         val smoothEase = androidx.compose.animation.core.CubicBezierEasing(0.18f, 1f, 0.30f, 1f)
+                        val mochyEase = androidx.compose.animation.core.CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+                        val isSettingsRoute: (AppDestination) -> Boolean = { d ->
+                            d is AppDestination.Route && (
+                                d.entry.route == AppRoute.Settings ||
+                                    d.entry.route is AppRoute.SettingsSection ||
+                                    d.entry.route is AppRoute.SettingsChoice
+                                )
+                        }
                         if (tabSwap || libraryShowAllSwap) {
                             // Smooth slightly-slower Zoom-Out -> Normal transition (zero black flash, silky settle)
                             androidx.compose.animation.ContentTransform(
@@ -3646,20 +3751,14 @@ private fun BitChordApp(
                                 onDone = { navigator.pop() },
                             )
                         } else if (pageRoute == AppRoute.ListenTogether) {
-                            ListenTogetherScreen(
-                                signedIn = signedIn,
+                            com.auvalys.music.feature.live.AuvalysListenTogetherScreen(
+                                contentPadding = listPadding,
                                 inviteCode = activeJamInviteCode,
-                                inviteServer = activeJamInviteServer,
                                 onInviteHandled = {
                                     activeJamInviteCode = null
                                     activeJamInviteServer = null
                                 },
-                                onSignIn = {
-                                    navigator.clear()
-                                    webSession = WebSessionMode.SIGN_IN
-                                },
-                                contentPadding = listPadding,
-                                onEditServer = { editingPartyServer = true },
+                                onBack = { navigator.pop() },
                             )
                         } else if (pageRoute == AppRoute.Equalizer) {
                             LaunchedEffect(Unit) {
@@ -4506,59 +4605,37 @@ private fun BitChordApp(
                         // round-trip time is meaningful while coordinating a
                         // party, but would be noise in the rest of the app.
                         if (route == AppRoute.ListenTogether) {
+                            val auvalysConn by com.auvalys.music.feature.live.AuvalysLiveClient.connectionState.collectAsStateWithLifecycle()
+                            val auvalysOnline by com.auvalys.music.feature.live.AuvalysLiveClient.onlineCount.collectAsStateWithLifecycle()
+                            val statusText = when (auvalysConn) {
+                                "ONLINE" -> if (auvalysOnline > 0) "$auvalysOnline online" else "Online"
+                                "CONNECTING" -> "Connecting…"
+                                "ERROR" -> "Offline"
+                                else -> "Beryl"
+                            }
+                            val statusColor = when (auvalysConn) {
+                                "ONLINE" -> Color(0xFF4ADE80)
+                                "CONNECTING" -> Color(0xFFFACC15)
+                                "ERROR" -> MaterialTheme.colorScheme.error
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            }
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
                                 modifier = Modifier.padding(horizontal = 8.dp),
                             ) {
-                                when (val state = partyServerStatus) {
-                                    is ServerConnectionState.CustomFallback -> {
-                                        Icon(
-                                            Icons.Rounded.CloudOff,
-                                            contentDescription = stringResource(R.string.listen_together_top_bar_fallback, stringResource(R.string.listen_together_ping, state.latencyMs)),
-                                            tint = MaterialTheme.colorScheme.error,
-                                            modifier = Modifier.size(14.dp),
-                                        )
-                                        Spacer(Modifier.width(4.dp))
-                                        Text(
-                                            text = stringResource(R.string.listen_together_ping, state.latencyMs),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.error,
-                                            maxLines = 1,
-                                        )
-                                    }
-                                    is ServerConnectionState.CustomOnline -> {
-                                        Text(
-                                            text = stringResource(R.string.listen_together_ping, state.latencyMs),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
-                                        )
-                                    }
-                                    is ServerConnectionState.DefaultOnline -> {
-                                        Text(
-                                            text = stringResource(R.string.listen_together_ping, state.latencyMs),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
-                                        )
-                                    }
-                                    ServerConnectionState.Checking -> {
-                                        Text(
-                                            text = stringResource(R.string.listen_together_server_checking),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                        )
-                                    }
-                                    ServerConnectionState.Offline -> {
-                                        Text(
-                                            text = stringResource(R.string.listen_together_server_offline_dash),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.error,
-                                            maxLines = 1,
-                                        )
-                                    }
-                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(statusColor),
+                                )
+                                Text(
+                                    text = statusText,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (auvalysConn == "ERROR") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                )
                             }
                         }
                         // Only worth surfacing where there's room for it and it won't
@@ -5413,12 +5490,17 @@ private fun BitChordApp(
                         if (false) {
                         }
                     }
-                    CompositionLocalProvider(LocalAppBackdrop provides livePlayerBackdrop) {
+                    CompositionLocalProvider(
+                        LocalAppBackdrop provides livePlayerBackdrop,
+                        LocalLiquidGlassIntensity provides { 1f },
+                    ) {
                         IosMenuPopover(
                             item = songActions?.takeIf { songMenuOrigin == null && menuFromPlayer },
                             anchor = songMenuAnchor,
                             onDismiss = { songActions = null },
-                            backdrop = livePlayerBackdrop,
+                            backdrop = if (playerLiveCanvas) livePlayerBackdrop else playerBackdrop,
+                            preferBelow = true,
+                            disableAdditiveContent = true,
                         ) { song ->
                             songMenuBody(song)
                         }
@@ -5442,7 +5524,10 @@ private fun BitChordApp(
                     ) { song ->
                         songMenuBody(song)
                     }
-                    CompositionLocalProvider(LocalAppBackdrop provides livePlayerBackdrop) {
+                    CompositionLocalProvider(
+                        LocalAppBackdrop provides livePlayerBackdrop,
+                        LocalLiquidGlassIntensity provides { 1f },
+                    ) {
                         com.music.bitchord.ui.components.MacOsVolumeHudOverlay(
                             modifier = Modifier.fillMaxSize().zIndex(999f),
                         )
@@ -6576,6 +6661,7 @@ private fun BitChordApp(
         )
 
     }
+    }
 }
 
 /**
@@ -7512,23 +7598,35 @@ private fun androidx.compose.foundation.layout.BoxScope.MainBottomChromeHost(
 private fun rememberPullPillGlassPair(
     glassActive: Boolean,
     reduceDynamicBlur: Boolean,
+    recordActive: Boolean,
 ): Pair<(@Composable () -> Modifier)?, (@Composable () -> Modifier)?> {
     val floorColor = MaterialTheme.colorScheme.background
-    val pillBackdrop = rememberLayerBackdrop(
-        onDraw = {
-            drawRect(floorColor)
-            drawContent()
-        },
-    )
+    val pillOnDraw: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit =
+        remember(floorColor) {
+            {
+                drawRect(floorColor)
+                drawContent()
+            }
+        }
+    val pillBackdrop = rememberLayerBackdrop(onDraw = pillOnDraw)
     if (!glassActive || reduceDynamicBlur) return null to null
-    val sourceMod: @Composable () -> Modifier = { Modifier.layerBackdrop(pillBackdrop) }
-    val glassMod: @Composable () -> Modifier = {
-        Modifier.liquidGlass(
-            shape = CircleShape,
-            surfaceTint = Color.White.copy(alpha = 0.08f),
-            backdropOverride = pillBackdrop,
-            resolutionScaleOverride = 0.16f,
-        )
+    // Sample a dedicated sibling layer instead of ancestor appBackdrop so the
+    // pull pill never draws appBackdrop into itself while recording (RenderNode
+    // cycle crash on Android 16). Cull recording while covered by the player.
+    val cachedSourceMod: @Composable () -> Modifier = remember(pillBackdrop) {
+        { Modifier.layerBackdrop(pillBackdrop) }
+    }
+    val sourceMod: (@Composable () -> Modifier)? = if (recordActive) cachedSourceMod else null
+    val glassMod: @Composable () -> Modifier = remember(pillBackdrop) {
+        {
+            Modifier.liquidGlass(
+                shape = CircleShape,
+                surfaceTint = Color.White.copy(alpha = 0.08f),
+                backdropOverride = pillBackdrop,
+                resolutionScaleOverride = 0.16f,
+                blurMultiplier = 1.15f,
+            )
+        }
     }
     return sourceMod to glassMod
 }

@@ -296,8 +296,10 @@ fun SpotifyHomeMochyHero(
         }
     }
 
-    LaunchedEffect(pagerState.settledPage, isDragged, gachaRolling, pages.size) {
-        if (isDragged || gachaRolling) return@LaunchedEffect
+    val isOnMainTab by SpotifyModState.isOnMainTab.collectAsState()
+    val isInBackground by SpotifyModState.isAppInBackground.collectAsState()
+    LaunchedEffect(pagerState.settledPage, isDragged, gachaRolling, pages.size, isOnMainTab, isInBackground) {
+        if (isDragged || gachaRolling || isInBackground || !isOnMainTab) return@LaunchedEffect
         val settled = pagerState.settledPage
         val curHeroPage = pages[settled.mod(pages.size)]
         val holdMs = when (curHeroPage) {
@@ -306,7 +308,9 @@ fun SpotifyHomeMochyHero(
             else -> 5_500L
         }
         delay(holdMs)
-        if (!isDragged && !gachaRolling && pagerState.settledPage == settled && scrollProgress() < 0.35f) {
+        if (!isDragged && !gachaRolling && !isInBackground && isOnMainTab &&
+            pagerState.settledPage == settled && scrollProgress() < 0.35f
+        ) {
             pagerState.animateScrollToPage(
                 settled + 1,
                 animationSpec = tween(820, easing = HeroSlideEasing),
@@ -315,7 +319,7 @@ fun SpotifyHomeMochyHero(
     }
 
     val isV2 by SpotifyModState.uiStyleV2.collectAsState()
-    val v2CardShape = RoundedCornerShape(30.dp)
+    val v2CardShape = remember { RoundedCornerShape(30.dp) }
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -334,10 +338,18 @@ fun SpotifyHomeMochyHero(
                     scaleY = sc
                     alpha = (1f - 0.78f * p).coerceIn(0.18f, 1f)
                     translationY = p * size.height * 0.22f
-                    if (scrollBlurCache.isNotEmpty()) {
+                    renderEffect = if (p < 0.95f && scrollBlurCache.isNotEmpty()) {
                         val step = (p * scrollBlurCache.size).roundToInt().coerceIn(0, scrollBlurCache.size)
-                        renderEffect = scrollBlurCache[step]
+                        scrollBlurCache[step]
+                    } else {
+                        null
                     }
+                } else {
+                    scaleX = 1f
+                    scaleY = 1f
+                    alpha = 1f
+                    translationY = 0f
+                    renderEffect = null
                 }
             }
             .then(
@@ -514,16 +526,17 @@ private fun MochyAnimatedRewrapHeroPage(
         (java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) % 100).toString().padStart(2, '0')
     }
     val clockSec = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-    LaunchedEffect(isCurrentPage) {
-        if (!isCurrentPage) return@LaunchedEffect
-        var last = -1L
+    val onMainTab by SpotifyModState.isOnMainTab.collectAsState()
+    val inBg by SpotifyModState.isAppInBackground.collectAsState()
+    LaunchedEffect(isCurrentPage, onMainTab, inBg) {
+        if (!isCurrentPage || !onMainTab || inBg) return@LaunchedEffect
+        var lastMs = android.os.SystemClock.uptimeMillis()
         while (true) {
-            androidx.compose.runtime.withFrameNanos { now ->
-                if (last >= 0L) {
-                    clockSec.floatValue += ((now - last) / 1_000_000_000f).coerceAtMost(0.05f)
-                }
-                last = now
-            }
+            kotlinx.coroutines.delay(50L) // ~20fps smooth ambient drift; 6x fewer backdrop invalidations
+            val nowMs = android.os.SystemClock.uptimeMillis()
+            val dt = ((nowMs - lastMs) / 1000f).coerceIn(0f, 0.08f)
+            lastMs = nowMs
+            clockSec.floatValue += dt
         }
     }
     val stairSteps = remember {
@@ -539,43 +552,45 @@ private fun MochyAnimatedRewrapHeroPage(
             listOf(Color(0xFFA9E1E6).copy(alpha = 0.92f), Color(0xFFE6B07A).copy(alpha = 0.78f)),
         )
     }
+    val bgBrush = remember {
+        Brush.linearGradient(
+            0f to Color(0xFF2E6168),
+            0.45f to Color(0xFF1A2A32),
+            0.78f to Color(0xFF6A4630),
+            1f to Color(0xFF12191C),
+        )
+    }
 
     PageWipe(pageOffset = pageOffset, curve = wipeCurve, blur = edgeBlur) {
         androidx.compose.foundation.layout.BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .clickable(interactionSource = null, indication = null, onClick = onOpenRewrap)
-                .background(
-                    Brush.linearGradient(
-                        0f to Color(0xFF2E6168),
-                        0.45f to Color(0xFF1A2A32),
-                        0.78f to Color(0xFF6A4630),
-                        1f to Color(0xFF12191C),
-                    ),
-                ),
+                .background(bgBrush),
         ) {
             val w = maxWidth
             val h = maxHeight
-            val t = clockSec.floatValue
+            val orbBrush = remember(w, h, density) {
+                Brush.radialGradient(
+                    colors = listOf(Color(0xFFD69A62).copy(alpha = 0.42f), Color.Transparent),
+                    center = Offset(with(density) { (w * 0.85f).toPx() }, with(density) { (h * 0.18f).toPx() }),
+                    radius = with(density) { (w * 0.8f).toPx() },
+                )
+            }
 
-            // Drifting ambient peach & teal glow orbs
+            // Drifting ambient peach & teal glow orbs (deferred draw-phase read!)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
+                        val t = clockSec.floatValue
                         translationX = kotlin.math.sin(t * 0.45f) * 24.dp.toPx()
                         translationY = kotlin.math.cos(t * 0.35f) * 18.dp.toPx()
                     }
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(Color(0xFFD69A62).copy(alpha = 0.42f), Color.Transparent),
-                            center = Offset(with(density) { (w * 0.85f).toPx() }, with(density) { (h * 0.18f).toPx() }),
-                            radius = with(density) { (w * 0.8f).toPx() },
-                        ),
-                    ),
+                    .background(orbBrush),
             )
 
-            // Giant breathing 2-digit year typography
+            // Giant breathing 2-digit year typography (deferred draw-phase read!)
             androidx.compose.foundation.text.BasicText(
                 text = yearShort,
                 style = androidx.compose.ui.text.TextStyle(
@@ -589,12 +604,13 @@ private fun MochyAnimatedRewrapHeroPage(
                 modifier = Modifier
                     .offset(x = -w * 0.05f, y = h * 0.14f)
                     .graphicsLayer {
+                        val t = clockSec.floatValue
                         translationX = kotlin.math.sin(t * 0.32f) * 8.dp.toPx()
                         alpha = 0.88f
                     },
             )
 
-            // Animated 4-cover staircase stepping down to the left
+            // Animated 4-cover staircase stepping down to the left (deferred draw-phase read!)
             val stair = w * 0.48f
             val shape = remember(stair) { RoundedCornerShape(stair * 0.13f) }
             stairSteps.forEachIndexed { k, step ->
@@ -607,6 +623,7 @@ private fun MochyAnimatedRewrapHeroPage(
                         .offset(x = w * step[0] - stair * 0.35f, y = h * step[1])
                         .size(stair)
                         .graphicsLayer {
+                            val t = clockSec.floatValue
                             translationY = kotlin.math.sin(t * 0.85f + k * 1.15f) * 4.dp.toPx()
                             rotationZ = -4f + k * 1.5f
                         }
@@ -1234,13 +1251,20 @@ private fun MochyListenTogetherHeroPage(
                 0, 1 -> {
                     // MODE 0 (Live Room Chat) & MODE 1 (Live Global Chat): identical 5-row monochrome highlight stack
                     if (!coverUrl.isNullOrBlank()) {
+                        val ctx = androidx.compose.ui.platform.LocalContext.current
+                        val lowResCover = remember(coverUrl, ctx) {
+                            coil3.request.ImageRequest.Builder(ctx)
+                                .data(coverUrl)
+                                .size(160)
+                                .build()
+                        }
                         AsyncImage(
-                            model = coverUrl,
+                            model = lowResCover,
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .fillMaxSize()
-                                .blur(26.dp)
+                                .blur(22.dp)
                                 .graphicsLayer { alpha = 0.24f },
                         )
                         Box(
@@ -1577,7 +1601,6 @@ private fun HeroHighlightChatRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (smoothBlur > 0.25f) Modifier.blur(smoothBlur.dp) else Modifier)
             .graphicsLayer {
                 val sc = smoothScale * (0.94f + 0.06f * ep)
                 scaleX = sc
