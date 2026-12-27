@@ -1,5 +1,6 @@
 package com.auvalys.music.feature.live
 
+import com.music.bitchord.ui.tr
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -635,14 +636,14 @@ fun AuvalysRadioListenTogetherSection() {
                 }
                 Column {
                     Text(
-                        text = "Listen Together",
+                        text = tr("Listen Together", "Dengar Bareng"),
                         fontSize = if (isV2) 21.sp else 22.5.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = Color.White,
                     )
                     if (isV2 && onlineCount > 0) {
                         Text(
-                            text = "$onlineCount live now",
+                            text = tr("$onlineCount live now", "$onlineCount sedang online"),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
                             color = Color.White.copy(alpha = 0.56f),
@@ -663,7 +664,7 @@ fun AuvalysRadioListenTogetherSection() {
                 ) {
                     MonoAvatar(name = acc.name, avatarUrl = myAvatar, size = 26.dp, highlighted = false)
                     Text(
-                        text = if (acc.isGuest) "${acc.name} · Guest" else acc.name,
+                        text = if (acc.isGuest) tr("${acc.name} · Guest", "${acc.name} · Tamu") else acc.name,
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Color.White,
@@ -784,7 +785,7 @@ fun AuvalysRadioListenTogetherSection() {
                                     Icon(Icons.Rounded.Radio, null, tint = Color.White, modifier = Modifier.size(20.dp))
                                     Spacer(Modifier.width(12.dp))
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text("Your room", fontSize = 11.5.sp, color = MonoMuted)
+                                        Text(tr("Your room", "Ruangmu"), fontSize = 11.5.sp, color = MonoMuted)
                                         Text(
                                             room.name,
                                             fontSize = 15.sp,
@@ -794,7 +795,7 @@ fun AuvalysRadioListenTogetherSection() {
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                     }
-                                    Text("${room.members.size} listeners", fontSize = 12.sp, color = MonoMuted)
+                                    Text(tr("${room.members.size} listeners", "${room.members.size} pendengar"), fontSize = 12.sp, color = MonoMuted)
                                     Spacer(Modifier.width(4.dp))
                                     Icon(Icons.Rounded.ChevronRight, null, tint = MonoMuted, modifier = Modifier.size(18.dp))
                                 }
@@ -818,7 +819,7 @@ fun AuvalysRadioListenTogetherSection() {
                             ) {
                                 Icon(Icons.Rounded.Person, null, tint = Color.Black, modifier = Modifier.size(20.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text("Sign in with Google", fontSize = 15.5.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                                Text(tr("Sign in with Google", "Masuk dengan Google"), fontSize = 15.5.sp, fontWeight = FontWeight.Bold, color = Color.Black)
                             }
                         }
                         MonoSpringButton(
@@ -835,7 +836,7 @@ fun AuvalysRadioListenTogetherSection() {
                             ) {
                                 Icon(Icons.Rounded.Groups, null, tint = Color.White, modifier = Modifier.size(20.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text("Continue as Guest", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                                Text(tr("Continue as Guest", "Lanjut sebagai tamu"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
                             }
                         }
                     } else {
@@ -859,7 +860,7 @@ fun AuvalysRadioListenTogetherSection() {
                             ) {
                                 Icon(Icons.Rounded.Add, null, tint = Color.Black, modifier = Modifier.size(21.dp))
                                 Spacer(Modifier.width(7.dp))
-                                Text("Create a room", fontSize = 15.5.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                                Text(tr("Create a room", "Buat ruang"), fontSize = 15.5.sp, fontWeight = FontWeight.Bold, color = Color.Black)
                             }
                         }
                         MonoSpringButton(
@@ -882,7 +883,7 @@ fun AuvalysRadioListenTogetherSection() {
                             ) {
                                 Icon(Icons.Rounded.QrCode, null, tint = Color.White, modifier = Modifier.size(20.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text("Join with a code", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                                Text(tr("Join with a code", "Gabung dengan kode"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
                             }
                         }
                     }
@@ -898,7 +899,7 @@ fun AuvalysRadioListenTogetherSection() {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Text("Active rooms", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = MonoMuted)
+                            Text(tr("Active rooms", "Ruang aktif"), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = MonoMuted)
                             if (roomsLoading) {
                                 CircularProgressIndicator(modifier = Modifier.size(12.dp), strokeWidth = 1.6.dp, color = MonoMuted)
                             }
@@ -914,7 +915,7 @@ fun AuvalysRadioListenTogetherSection() {
                                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                             ) {
                                 Text(
-                                    text = if (isExpanded) "Less" else "More",
+                                    text = if (isExpanded) tr("Less", "Ringkas") else tr("More", "Lainnya"),
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = Color.White.copy(alpha = 0.80f),
@@ -938,7 +939,7 @@ fun AuvalysRadioListenTogetherSection() {
                                 .padding(vertical = 18.dp, horizontal = 14.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text("No public rooms right now — create one above", fontSize = 12.5.sp, color = MonoMuted)
+                            Text(tr("No public rooms right now — create one above", "Belum ada ruang publik, buat di atas"), fontSize = 12.5.sp, color = MonoMuted)
                         }
                     } else {
                         val pageSize = if (isExpanded) 7 else 1
@@ -1061,7 +1062,7 @@ fun AuvalysRadioListenTogetherSection() {
     pendingConfirmRoom?.let { target ->
         MonoJoinRoomConfirmDialog(
             roomName = target.name,
-            subtitle = "${target.hostName} • ${target.members} listeners",
+            subtitle = tr("${target.hostName} • ${target.members} listeners", "${target.hostName} • ${target.members} pendengar"),
             onDismiss = { pendingConfirmRoom = null },
             onConfirmJoin = {
                 pendingConfirmRoom = null
@@ -1166,7 +1167,7 @@ private fun MonoPublicRoomRow(
                 )
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    text = if (isV2) room.hostName else "${room.hostName} • ${room.members} listeners",
+                    text = if (isV2) room.hostName else tr("${room.hostName} • ${room.members} listeners", "${room.hostName} • ${room.members} pendengar"),
                     fontSize = 13.sp,
                     color = MonoMuted,
                     maxLines = 1,
@@ -1233,7 +1234,7 @@ private fun MonoGlobalChatCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = if (onlineCount > 0) "$onlineCount people online" else "Public chat",
+                text = if (onlineCount > 0) tr("$onlineCount people online", "$onlineCount orang online") else tr("Public chat", "Obrolan publik"),
                 fontSize = 12.sp,
                 color = MonoMuted,
             )
@@ -1269,7 +1270,7 @@ private fun MonoGlobalChatCard(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("Sign in to chat", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                    Text(tr("Sign in to chat", "Masuk untuk mengobrol"), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.Black)
                 }
             }
         } else {
@@ -1332,9 +1333,9 @@ private fun MonoGlobalChatOverlaySheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column {
-                    Text("Public chat", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(tr("Public chat", "Obrolan publik"), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     if (onlineCount > 0) {
-                        Text("$onlineCount people online", fontSize = 12.sp, color = MonoMuted)
+                        Text(tr("$onlineCount people online", "$onlineCount orang online"), fontSize = 12.sp, color = MonoMuted)
                     }
                 }
                 Box(
@@ -1382,7 +1383,7 @@ private fun MonoGlobalChatOverlaySheet(
                     },
                 ) {
                     Box(modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-                        Text("Sign in to chat", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                        Text(tr("Sign in to chat", "Masuk untuk mengobrol"), fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Color.Black)
                     }
                 }
             } else {
@@ -1508,7 +1509,7 @@ private fun SmartChatList(
             ) {
                 if (unreadBelow > 0) {
                     Text(
-                        text = "$unreadBelow new",
+                        text = tr("$unreadBelow new", "$unreadBelow baru"),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.Black,
@@ -1552,7 +1553,7 @@ private fun MonoChatInputBar(
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
-            placeholder = { Text("Write a message", fontSize = 13.sp, color = MonoMuted) },
+            placeholder = { Text(tr("Write a message", "Tulis pesan"), fontSize = 13.sp, color = MonoMuted) },
             singleLine = true,
             shape = RoundedCornerShape(24.dp),
             colors = OutlinedTextFieldDefaults.colors(
@@ -1840,7 +1841,7 @@ fun AuvalysListenTogetherScreen(
                     .padding(horizontal = 12.dp, vertical = 7.dp),
             ) {
                 Text(
-                    text = if (globalMessages.isNotEmpty()) "Chat (${globalMessages.size})" else "Public chat",
+                    text = if (globalMessages.isNotEmpty()) tr("Chat (${globalMessages.size})", "Obrolan (${globalMessages.size})") else tr("Public chat", "Obrolan publik"),
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = Color.White,
@@ -1973,7 +1974,7 @@ private fun MonoActiveRoomSection(
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(room.name, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("Code ${room.code} • ${room.members.size} listeners", fontSize = 13.sp, color = MonoMuted)
+            Text(tr("Code ${room.code} • ${room.members.size} listeners", "Kode ${room.code} • ${room.members.size} pendengar"), fontSize = 13.sp, color = MonoMuted)
         }
         if (isFreeTimeline && !isHost) {
             Row(
@@ -1986,7 +1987,7 @@ private fun MonoActiveRoomSection(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Icon(Icons.Rounded.Sync, "Resync", tint = Color.Black, modifier = Modifier.size(14.dp))
-                Text("Resync", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                Text(tr("Resync", "Sinkronkan"), fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.Black)
             }
         }
     }
@@ -2169,31 +2170,31 @@ private fun MonoActiveRoomSection(
         val totalQueueCount = roomQueue.size + if (isHost) roomSuggestions.size else 0
         MonoRoomCircleAction(
             icon = Icons.AutoMirrored.Rounded.QueueMusic,
-            label = if (totalQueueCount > 0) "Queue ($totalQueueCount)" else "Queue",
+            label = if (totalQueueCount > 0) tr("Queue ($totalQueueCount)", "Antrean ($totalQueueCount)") else tr("Queue", "Antrean"),
             onClick = { showQueueDialog = true },
         )
         if (canControl || room.suggestEnabled) {
             MonoRoomCircleAction(
                 icon = Icons.Rounded.Add,
-                label = if (canControl) "Add song" else "Suggest",
+                label = if (canControl) tr("Add song", "Tambah lagu") else tr("Suggest", "Usulkan"),
                 onClick = { showAddSongDialog = true },
             )
         }
         MonoRoomCircleAction(
             icon = Icons.Rounded.Share,
-            label = "Share",
+            label = tr("Share", "Bagikan"),
             onClick = { showShareDialog = true },
         )
         if (isHost) {
             MonoRoomCircleAction(
                 icon = Icons.Rounded.Tune,
-                label = "Room",
+                label = tr("Room", "Ruang"),
                 onClick = { showHostSettingsDialog = true },
             )
         } else {
             MonoRoomCircleAction(
                 icon = Icons.Rounded.Sync,
-                label = "Resync",
+                label = tr("Resync", "Sinkronkan"),
                 onClick = {
                     AuvalysLiveClient.requestResync()
                     Toast.makeText(context, "Synced to room", Toast.LENGTH_SHORT).show()
@@ -2225,8 +2226,8 @@ private fun MonoActiveRoomSection(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column {
-                Text("Room chat", fontSize = 16.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                Text("Tap message to reply", fontSize = 11.5.sp, color = MonoSubtle)
+                Text(tr("Room chat", "Obrolan ruang"), fontSize = 16.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(tr("Tap message to reply", "Ketuk pesan untuk membalas"), fontSize = 11.5.sp, color = MonoSubtle)
             }
             Box(
                 modifier = Modifier
@@ -2290,8 +2291,8 @@ private fun MonoActiveRoomSection(
             textContentColor = Color.White,
             title = {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Members", fontWeight = FontWeight.Bold)
-                    Text("${room.members.size} listeners", fontSize = 12.sp, color = MonoMuted)
+                    Text(tr("Members", "Anggota"), fontWeight = FontWeight.Bold)
+                    Text(tr("${room.members.size} listeners", "${room.members.size} pendengar"), fontSize = 12.sp, color = MonoMuted)
                 }
             },
             text = {
@@ -2353,7 +2354,7 @@ private fun MonoActiveRoomSection(
             },
             confirmButton = {
                 TextButton(onClick = { showMembersDialog = false }) {
-                    Text("Close", color = Color.White)
+                    Text(tr("Close", "Tutup"), color = Color.White)
                 }
             },
         )
@@ -2493,7 +2494,7 @@ private fun MonoSignInSection(
         ) {
             Icon(Icons.Rounded.Groups, null, tint = Color.White, modifier = Modifier.size(28.dp))
         }
-        Text("Listen Together", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        Text(tr("Listen Together", "Dengar Bareng"), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
         Text(
             "Sign in with Google to sync your profile photo, or continue as a Guest with any display name.",
             fontSize = 14.sp,
@@ -2514,7 +2515,7 @@ private fun MonoSignInSection(
                 if (busy) {
                     CircularProgressIndicator(modifier = Modifier.size(19.dp), strokeWidth = 2.dp, color = Color.Black)
                 } else {
-                    Text("Sign in with Google", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                    Text(tr("Sign in with Google", "Masuk dengan Google"), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.Black)
                 }
             }
         }
@@ -2529,7 +2530,7 @@ private fun MonoSignInSection(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("Continue as Guest", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                Text(tr("Continue as Guest", "Lanjut sebagai tamu"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
             }
         }
     }
@@ -2562,8 +2563,8 @@ private fun MonoUsernameSetupSection(
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Choose a username", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White)
-        Text("3–20 lowercase letters, numbers, dots, or underscores.", fontSize = 12.5.sp, color = MonoMuted)
+        Text(tr("Choose a username", "Pilih nama pengguna"), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        Text(tr("3–20 lowercase letters, numbers, dots, or underscores.", "3–20 huruf kecil, angka, titik, atau garis bawah."), fontSize = 12.5.sp, color = MonoMuted)
         OutlinedTextField(
             value = username,
             onValueChange = { username = it.lowercase().filter { c -> c.isLetterOrDigit() || c == '.' || c == '_' } },
@@ -2586,7 +2587,7 @@ private fun MonoUsernameSetupSection(
         ) {
             Box(modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
                 if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.Black)
-                else Text("Continue", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                else Text(tr("Continue", "Lanjut"), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.Black)
             }
         }
     }
@@ -2616,7 +2617,7 @@ private fun MonoSheetLobbySection(
         Column(
             modifier = Modifier.clickable { showEditName = true },
         ) {
-            Text("Listen Together", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text(tr("Listen Together", "Dengar Bareng"), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -2648,7 +2649,7 @@ private fun MonoSheetLobbySection(
                     .clickable(onClick = onSignOut)
                     .padding(horizontal = 12.dp, vertical = 7.dp),
             ) {
-                Text("Sign out", fontSize = 11.5.sp, color = MonoMuted)
+                Text(tr("Sign out", "Keluar"), fontSize = 11.5.sp, color = MonoMuted)
             }
         }
     }
@@ -2660,7 +2661,7 @@ private fun MonoSheetLobbySection(
         Row(modifier = Modifier.fillMaxWidth().padding(vertical = 13.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Add, null, tint = Color.Black, modifier = Modifier.size(19.dp))
             Spacer(Modifier.width(6.dp))
-            Text("Create a room", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+            Text(tr("Create a room", "Buat ruang"), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.Black)
         }
     }
 
@@ -2671,17 +2672,17 @@ private fun MonoSheetLobbySection(
         Row(modifier = Modifier.fillMaxWidth().padding(vertical = 13.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.QrCode, null, tint = Color.White, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Join with a code", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+            Text(tr("Join with a code", "Gabung dengan kode"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
         }
     }
 
-    Text("Active rooms", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = MonoMuted)
+    Text(tr("Active rooms", "Ruang aktif"), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = MonoMuted)
     if (rooms.isEmpty() && !loading) {
         Box(
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MonoSurface).padding(18.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text("No public rooms right now", fontSize = 12.5.sp, color = MonoMuted)
+            Text(tr("No public rooms right now", "Belum ada ruang publik"), fontSize = 12.5.sp, color = MonoMuted)
         }
     } else {
         rooms.take(10).forEach { r ->
@@ -2704,7 +2705,7 @@ private fun MonoSheetLobbySection(
     pendingConfirmRoom?.let { target ->
         MonoJoinRoomConfirmDialog(
             roomName = target.name,
-            subtitle = "${target.hostName} • ${target.members} listeners",
+            subtitle = tr("${target.hostName} • ${target.members} listeners", "${target.hostName} • ${target.members} pendengar"),
             onDismiss = { pendingConfirmRoom = null },
             onConfirmJoin = {
                 pendingConfirmRoom = null
@@ -2747,13 +2748,13 @@ private fun MonoCreateRoomDialog(
         containerColor = MonoSurface,
         titleContentColor = Color.White,
         textContentColor = Color.White,
-        title = { Text("Create a room", fontWeight = FontWeight.Bold) },
+        title = { Text(tr("Create a room", "Buat ruang"), fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it.take(40) },
-                    placeholder = { Text("Room name", color = MonoMuted) },
+                    placeholder = { Text(tr("Room name", "Nama ruang"), color = MonoMuted) },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -2767,7 +2768,7 @@ private fun MonoCreateRoomDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Public room", fontSize = 14.sp, color = Color.White)
+                    Text(tr("Public room", "Ruang publik"), fontSize = 14.sp, color = Color.White)
                     Switch(
                         checked = isPublic,
                         onCheckedChange = { isPublic = it },
@@ -2775,7 +2776,7 @@ private fun MonoCreateRoomDialog(
                     )
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Everyone controls playback", fontSize = 14.sp, color = Color.White)
+                    Text(tr("Everyone controls playback", "Semua bisa mengatur pemutaran"), fontSize = 14.sp, color = Color.White)
                     Switch(
                         checked = controlAll,
                         onCheckedChange = { controlAll = it },
@@ -2786,12 +2787,12 @@ private fun MonoCreateRoomDialog(
         },
         confirmButton = {
             TextButton(onClick = { onCreate(name.trim().ifBlank { "Listening Room" }, isPublic, controlAll) }) {
-                Text("Create", color = Color.White, fontWeight = FontWeight.Bold)
+                Text(tr("Create", "Buat"), color = Color.White, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = MonoMuted)
+                Text(tr("Cancel", "Batal"), color = MonoMuted)
             }
         },
     )
@@ -2808,12 +2809,12 @@ private fun MonoJoinCodeDialog(
         containerColor = MonoSurface,
         titleContentColor = Color.White,
         textContentColor = Color.White,
-        title = { Text("Join with a code", fontWeight = FontWeight.Bold) },
+        title = { Text(tr("Join with a code", "Gabung dengan kode"), fontWeight = FontWeight.Bold) },
         text = {
             OutlinedTextField(
                 value = code,
                 onValueChange = { code = it.uppercase().filter { c -> c.isLetterOrDigit() }.take(10) },
-                placeholder = { Text("Room code", color = MonoMuted) },
+                placeholder = { Text(tr("Room code", "Kode ruang"), color = MonoMuted) },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -2829,12 +2830,12 @@ private fun MonoJoinCodeDialog(
         },
         confirmButton = {
             TextButton(onClick = { if (code.isNotBlank()) onJoin(code) }) {
-                Text("Join", color = Color.White, fontWeight = FontWeight.Bold)
+                Text(tr("Join", "Gabung"), color = Color.White, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = MonoMuted)
+                Text(tr("Cancel", "Batal"), color = MonoMuted)
             }
         },
     )
@@ -3049,7 +3050,7 @@ private fun IosMonochromeChatBubble(
                                 .clickable { onJoinInvite(inv.code) }
                                 .padding(horizontal = 13.dp, vertical = 7.dp),
                         ) {
-                            Text("Join", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                            Text(tr("Join", "Gabung"), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.Black)
                         }
                     }
                 }
@@ -3080,7 +3081,7 @@ private fun MonoReplyPreviewBar(
         )
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "Replying to ${replyingTo.senderName}",
+                text = tr("Replying to ${replyingTo.senderName}", "Membalas ${replyingTo.senderName}"),
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
@@ -3116,7 +3117,7 @@ private fun MonoJoinRoomConfirmDialog(
         shape = RoundedCornerShape(24.dp),
         title = {
             Text(
-                text = "Join room?",
+                text = tr("Join room?", "Gabung ke ruang?"),
                 fontSize = 19.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
@@ -3137,7 +3138,7 @@ private fun MonoJoinRoomConfirmDialog(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "Your playback will sync with this listening room.",
+                    text = tr("Your playback will sync with this listening room.", "Pemutaranmu akan diselaraskan dengan ruang ini."),
                     fontSize = 12.5.sp,
                     color = MonoSubtle,
                 )
@@ -3151,7 +3152,7 @@ private fun MonoJoinRoomConfirmDialog(
                     .clickable(onClick = onConfirmJoin)
                     .padding(horizontal = 20.dp, vertical = 9.dp),
             ) {
-                Text("Join", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                Text(tr("Join", "Gabung"), fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Color.Black)
             }
         },
         dismissButton = {
@@ -3162,7 +3163,7 @@ private fun MonoJoinRoomConfirmDialog(
                     .clickable(onClick = onDismiss)
                     .padding(horizontal = 18.dp, vertical = 9.dp),
             ) {
-                Text("Cancel", fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = Color.White)
+                Text(tr("Cancel", "Batal"), fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = Color.White)
             }
         },
     )
@@ -3194,8 +3195,8 @@ private fun MonoRoomQueueDialog(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Room Queue", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                Text("${queue.size} up next", fontSize = 12.5.sp, color = MonoMuted)
+                Text(tr("Room Queue", "Antrean Ruang"), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(tr("${queue.size} up next", "${queue.size} berikutnya"), fontSize = 12.5.sp, color = MonoMuted)
             }
         },
         text = {
@@ -3204,7 +3205,7 @@ private fun MonoRoomQueueDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (nowPlaying != null) {
-                    Text("Now playing", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MonoMuted)
+                    Text(tr("Now playing", "Sedang diputar"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MonoMuted)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -3294,7 +3295,7 @@ private fun MonoRoomQueueDialog(
                     }
                 }
 
-                Text("Up next", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MonoMuted)
+                Text(tr("Up next", "Berikutnya"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MonoMuted)
                 if (queue.isEmpty()) {
                     Box(
                         modifier = Modifier
@@ -3304,7 +3305,7 @@ private fun MonoRoomQueueDialog(
                             .padding(vertical = 22.dp, horizontal = 14.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text("Queue is empty — add songs to sync with the room.", fontSize = 13.sp, color = MonoMuted)
+                        Text(tr("Queue is empty — add songs to sync with the room.", "Antrean kosong, tambahkan lagu untuk ruang ini."), fontSize = 13.sp, color = MonoMuted)
                     }
                 } else {
                     LazyColumn(
@@ -3365,13 +3366,13 @@ private fun MonoRoomQueueDialog(
                         .clickable(onClick = onAddSong)
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                 ) {
-                    Text("Add song", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                    Text(tr("Add song", "Tambah lagu"), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.Black)
                 }
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close", color = Color.White)
+                Text(tr("Close", "Tutup"), color = Color.White)
             }
         },
     )
@@ -3391,7 +3392,7 @@ private fun MonoGuestNameDialog(
         textContentColor = Color.White,
         shape = RoundedCornerShape(24.dp),
         title = {
-            Text("Continue as Guest", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text(tr("Continue as Guest", "Lanjut sebagai tamu"), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Color.White)
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -3404,7 +3405,7 @@ private fun MonoGuestNameDialog(
                 OutlinedTextField(
                     value = displayName,
                     onValueChange = { displayName = it.take(30) },
-                    placeholder = { Text("Your display name", color = MonoMuted) },
+                    placeholder = { Text(tr("Your display name", "Nama tampilanmu"), color = MonoMuted) },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -3419,7 +3420,7 @@ private fun MonoGuestNameDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 TextButton(onClick = onSignInGoogle, modifier = Modifier.align(Alignment.Start)) {
-                    Text("Or sign in with Google instead", fontSize = 12.5.sp, color = Color.White.copy(alpha = 0.78f))
+                    Text(tr("Or sign in with Google instead", "Atau masuk dengan Google"), fontSize = 12.5.sp, color = Color.White.copy(alpha = 0.78f))
                 }
             }
         },
@@ -3432,7 +3433,7 @@ private fun MonoGuestNameDialog(
                     .padding(horizontal = 20.dp, vertical = 9.dp),
             ) {
                 Text(
-                    "Continue",
+                    tr("Continue", "Lanjut"),
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.Bold,
                     color = if (displayName.isNotBlank()) Color.Black else MonoMuted,
@@ -3441,7 +3442,7 @@ private fun MonoGuestNameDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = MonoMuted)
+                Text(tr("Cancel", "Batal"), color = MonoMuted)
             }
         },
     )
@@ -3463,7 +3464,7 @@ private fun MonoEditNameDialog(
         textContentColor = Color.White,
         shape = RoundedCornerShape(24.dp),
         title = {
-            Text("Edit Display Name", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text(tr("Edit Display Name", "Ubah nama tampilan"), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Color.White)
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -3476,7 +3477,7 @@ private fun MonoEditNameDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it.take(30) },
-                    placeholder = { Text("Display name", color = MonoMuted) },
+                    placeholder = { Text(tr("Display name", "Nama tampilan"), color = MonoMuted) },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -3505,7 +3506,7 @@ private fun MonoEditNameDialog(
                         ) {
                             Icon(Icons.Rounded.Person, null, tint = Color.White, modifier = Modifier.size(17.dp))
                             Spacer(Modifier.width(7.dp))
-                            Text("Link Google Account & Photo", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                            Text(tr("Link Google Account & Photo", "Hubungkan akun & foto Google"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
                         }
                     }
                 }
@@ -3529,7 +3530,7 @@ private fun MonoEditNameDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = MonoMuted)
+                Text(tr("Cancel", "Batal"), color = MonoMuted)
             }
         },
     )
@@ -3556,8 +3557,8 @@ private fun MonoHostSettingsDialog(
         shape = RoundedCornerShape(24.dp),
         title = {
             Column {
-                Text("Host Controls", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                Text("Code ${room.code} • ${room.members.size} listeners", fontSize = 12.sp, color = MonoMuted)
+                Text(tr("Host Controls", "Kontrol Tuan Rumah"), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(tr("Code ${room.code} • ${room.members.size} listeners", "Kode ${room.code} • ${room.members.size} pendengar"), fontSize = 12.sp, color = MonoMuted)
             }
         },
         text = {
@@ -3571,8 +3572,8 @@ private fun MonoHostSettingsDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Text("Public room", fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-                        Text("Visible in Beryl Live Rooms list", fontSize = 12.sp, color = MonoMuted)
+                        Text(tr("Public room", "Ruang publik"), fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                        Text(tr("Visible in Beryl Live Rooms list", "Tampil di daftar ruang Beryl Live"), fontSize = 12.sp, color = MonoMuted)
                     }
                     Switch(
                         checked = isPublic,
@@ -3595,8 +3596,8 @@ private fun MonoHostSettingsDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Text("Everyone can control", fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-                        Text("Off = only you control tracks & seek", fontSize = 12.sp, color = MonoMuted)
+                        Text(tr("Everyone can control", "Semua bisa mengatur"), fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                        Text(tr("Off = only you control tracks & seek", "Mati = hanya kamu yang mengatur lagu"), fontSize = 12.sp, color = MonoMuted)
                     }
                     Switch(
                         checked = controlAll,
@@ -3619,8 +3620,8 @@ private fun MonoHostSettingsDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Text("Allow song suggestions", fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-                        Text("Listeners can suggest songs into Queue", fontSize = 12.sp, color = MonoMuted)
+                        Text(tr("Allow song suggestions", "Izinkan usulan lagu"), fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                        Text(tr("Listeners can suggest songs into Queue", "Pendengar bisa mengusulkan lagu ke antrean"), fontSize = 12.sp, color = MonoMuted)
                     }
                     Switch(
                         checked = allowSuggest,
@@ -3649,8 +3650,8 @@ private fun MonoHostSettingsDialog(
                 ) {
                     Icon(Icons.Rounded.Radio, null, tint = Color.White, modifier = Modifier.size(19.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Post invite to Global Chat", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-                        Text("Let Beryl listeners join with 1 tap", fontSize = 11.5.sp, color = MonoMuted)
+                        Text(tr("Post invite to Global Chat", "Kirim undangan ke obrolan umum"), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                        Text(tr("Let Beryl listeners join with 1 tap", "Pendengar Beryl bisa gabung sekali ketuk"), fontSize = 11.5.sp, color = MonoMuted)
                     }
                 }
 
@@ -3666,15 +3667,15 @@ private fun MonoHostSettingsDialog(
                 ) {
                     Icon(Icons.Rounded.Refresh, null, tint = Color.White, modifier = Modifier.size(19.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Push current track to listeners", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-                        Text("Re-broadcast your live song & position", fontSize = 11.5.sp, color = MonoMuted)
+                        Text(tr("Push current track to listeners", "Kirim lagu ini ke pendengar"), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                        Text(tr("Re-broadcast your live song & position", "Siarkan ulang lagu dan posisinya"), fontSize = 11.5.sp, color = MonoMuted)
                     }
                 }
             }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Done", color = Color.White, fontWeight = FontWeight.Bold)
+                Text(tr("Done", "Selesai"), color = Color.White, fontWeight = FontWeight.Bold)
             }
         },
     )

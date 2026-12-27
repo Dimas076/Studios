@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.player.mochy
 
+import com.music.bitchord.ui.tr
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -1202,7 +1203,7 @@ fun BoxScope.MochyStyleMenu(
             if (style.editable) {
                 add(
                     MochyMenuRow(
-                        label = "Customize ${style.label}",
+                        label = tr("Customize ${style.label}", "Atur ${style.label}"),
                         icon = Icons.Rounded.Tune,
                         separatorBefore = !style.turnable || style.isBedside,
                     ) { onOpenChange(false); actions.onOpenCustomize() },
@@ -1210,7 +1211,7 @@ fun BoxScope.MochyStyleMenu(
             }
             add(
                 MochyMenuRow(
-                    label = "Switch style",
+                    label = tr("Switch style", "Ganti gaya"),
                     icon = Icons.Rounded.Palette,
                     separatorBefore = !style.editable && (!style.turnable || style.isBedside),
                 ) { onOpenChange(false); actions.onOpenStyleSelector() },
@@ -1523,7 +1524,7 @@ fun MochyLyricsSheetOverlay(
                                     Icon(Icons.Rounded.Subtitles, null, tint = Color.White.copy(alpha = 0.35f), modifier = Modifier.size(44.dp))
                                     Spacer(Modifier.height(10.dp))
                                     Text(
-                                        text = if (session.lyricsUnavailable) "No lyrics found for this song" else "Loading lyrics…",
+                                        text = if (session.lyricsUnavailable) tr("No lyrics found for this song", "Lirik lagu ini tidak ditemukan") else tr("Loading lyrics…", "Memuat lirik…"),
                                         color = Color.White.copy(alpha = 0.65f),
                                         fontFamily = MochyInterFontFamily,
                                         fontSize = 14.sp,
@@ -1598,12 +1599,12 @@ fun MochyLyricsSheetOverlay(
                                         label = "sheetLyricAlpha",
                                     )
                                     val nextMs = lines.getOrNull(index + 1)?.timeMs ?: (line.timeMs + 3500L)
-                                    val lyricStyle = TextStyle(
+                                    val lyricStyle = berylLyricStyle(TextStyle(
                                         fontFamily = MochyInterFontFamily,
                                         fontSize = if (isActive) 25.sp else 22.sp,
                                         lineHeight = if (isActive) 32.sp else 28.sp,
                                         fontWeight = if (isActive) FontWeight.Bold else FontWeight.SemiBold,
-                                    )
+                                    ))
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -1677,7 +1678,7 @@ fun MochyLyricsSheetOverlay(
                             )
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    text = "Next Song",
+                                    text = tr("Next Song", "Lagu Berikutnya"),
                                     color = Color.White.copy(alpha = 0.56f),
                                     fontFamily = MochyInterFontFamily,
                                     fontSize = 11.sp,
@@ -1742,14 +1743,14 @@ fun MochyQueueSheetOverlay(
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            text = "Up next",
+                            text = tr("Up next", "Berikutnya"),
                             color = Color.White,
                             fontFamily = MochyInterFontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 20.sp,
                         )
                         Text(
-                            text = "${session.queue.size} tracks in queue",
+                            text = tr("${session.queue.size} tracks in queue", "${session.queue.size} lagu dalam antrean"),
                             color = Color.White.copy(alpha = 0.6f),
                             fontFamily = MochyInterFontFamily,
                             fontSize = 12.sp,
@@ -1787,7 +1788,7 @@ fun MochyQueueSheetOverlay(
                             Icon(Icons.Rounded.MusicNote, null, tint = Color.White.copy(alpha = 0.35f), modifier = Modifier.size(44.dp))
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                text = "Queue is empty",
+                                text = tr("Queue is empty", "Antrean kosong"),
                                 color = Color.White.copy(alpha = 0.65f),
                                 fontFamily = MochyInterFontFamily,
                                 fontSize = 14.sp,
@@ -1916,7 +1917,7 @@ fun MochyStyleCustomizeSheetOverlay(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            text = "Customize ${style.label}",
+                            text = tr("Customize ${style.label}", "Atur ${style.label}"),
                             color = Color.White,
                             fontFamily = MochyInterFontFamily,
                             fontWeight = FontWeight.Bold,
@@ -1935,13 +1936,13 @@ fun MochyStyleCustomizeSheetOverlay(
                 when (style) {
                     PlayerStyle.POSTER -> {
                         CustomizeChipRow(
-                            title = "Rim visualizer bars",
+                            title = tr("Rim visualizer bars", "Batang visualizer tepi"),
                             options = listOf("ON" to "On", "OFF" to "Off"),
                             selected = if (posterVis) "ON" else "OFF",
                             onSelect = { SpotifyModState.mochyPosterVisualizer.value = (it == "ON"); SpotifyModPrefs.saveAll() },
                         )
                         CustomizeChipRow(
-                            title = "Background",
+                            title = tr("Background", "Latar belakang"),
                             options = listOf("AMBIENT" to "Ambient", "COVER_GRADIENT" to "Cover blur", "DARK_GRADIENT" to "Dark", "SOLID" to "Solid"),
                             selected = flagshipBg,
                             onSelect = { SpotifyModState.mochyFlagshipBg.value = it; SpotifyModPrefs.saveAll() },
@@ -1949,7 +1950,7 @@ fun MochyStyleCustomizeSheetOverlay(
                     }
                     PlayerStyle.IPOD -> {
                         CustomizeChipRow(
-                            title = "iPod chassis theme",
+                            title = tr("iPod chassis theme", "Warna bodi iPod"),
                             options = listOf("SILVER" to "Silver", "BLACK" to "Black", "U2" to "U2 Red", "TRUE_DARK" to "True Dark"),
                             selected = ipodTheme,
                             onSelect = { SpotifyModState.mochyIpodTheme.value = it; SpotifyModPrefs.saveAll() },
@@ -1957,19 +1958,19 @@ fun MochyStyleCustomizeSheetOverlay(
                     }
                     PlayerStyle.BEDSIDE -> {
                         CustomizeChipRow(
-                            title = "Clock face",
+                            title = tr("Clock face", "Tampilan jam"),
                             options = listOf("BIG" to "Big", "STACKED" to "Stacked", "ANALOG" to "Analog", "COVER" to "Cover"),
                             selected = bedsideFace,
                             onSelect = { SpotifyModState.mochyBedsideClockFace.value = it; SpotifyModPrefs.saveAll() },
                         )
                         CustomizeChipRow(
-                            title = "Night tint",
+                            title = tr("Night tint", "Warna malam"),
                             options = listOf("OFF" to "White", "ORANGE" to "Warm orange", "COVER" to "Cover tint"),
                             selected = bedsideTint,
                             onSelect = { SpotifyModState.mochyBedsideNightTint.value = it; SpotifyModPrefs.saveAll() },
                         )
                         CustomizeChipRow(
-                            title = "OLED screen saver drift",
+                            title = tr("OLED screen saver drift", "Geser pelindung layar OLED"),
                             options = listOf("ON" to "On", "OFF" to "Off"),
                             selected = if (bedsideSaver) "ON" else "OFF",
                             onSelect = { SpotifyModState.mochyBedsideScreenSaver.value = (it == "ON"); SpotifyModPrefs.saveAll() },
@@ -1977,7 +1978,7 @@ fun MochyStyleCustomizeSheetOverlay(
                     }
                     else -> {
                         CustomizeChipRow(
-                            title = "Background",
+                            title = tr("Background", "Latar belakang"),
                             options = listOf("AMBIENT" to "Ambient", "COVER_GRADIENT" to "Cover blur", "DARK_GRADIENT" to "Dark", "SOLID" to "Solid"),
                             selected = flagshipBg,
                             onSelect = { SpotifyModState.mochyFlagshipBg.value = it; SpotifyModPrefs.saveAll() },

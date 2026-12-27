@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.player.mochy
 
+import com.music.bitchord.ui.tr
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animate
@@ -658,7 +659,7 @@ private fun MochyFlagshipBottomBar(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Icon(Icons.Rounded.Subtitles, "Lyrics", tint = Color.White.copy(alpha = 0.92f), modifier = Modifier.size(13.5.dp))
-                    Text("Lyrics", color = Color.White, fontFamily = MochyInterFontFamily, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text(tr("Lyrics", "Lirik"), color = Color.White, fontFamily = MochyInterFontFamily, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
                 Box(Modifier.width(1.dp).height(14.dp).background(Color.White.copy(alpha = 0.16f)))
                 Row(
@@ -671,7 +672,7 @@ private fun MochyFlagshipBottomBar(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Icon(Icons.AutoMirrored.Rounded.QueueMusic, "Queue", tint = Color.White.copy(alpha = 0.92f), modifier = Modifier.size(13.5.dp))
-                    Text("Queue", color = Color.White, fontFamily = MochyInterFontFamily, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text(tr("Queue", "Antrean"), color = Color.White, fontFamily = MochyInterFontFamily, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }

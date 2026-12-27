@@ -651,7 +651,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.MochyPosterTextBlock(
                             positionMsProvider = { position.positionMs() + offsetMs },
                             brightColor = tones.ink,
                             dimColor = tones.ink.copy(alpha = 0.36f),
-                            style = mochyPosterType(baseSize * 0.90f, FontWeight.ExtraBold),
+                            style = berylLyricStyle(mochyPosterType(baseSize * 0.90f, FontWeight.ExtraBold)),
                             maxLines = 4,
                             overflow = TextOverflow.Ellipsis,
                             featherDp = 34.dp,
@@ -666,7 +666,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.MochyPosterTextBlock(
                         Text(
                             text = upcoming,
                             color = tones.ink.copy(alpha = 0.26f),
-                            style = mochyPosterType(baseSize * 0.66f, FontWeight.Bold),
+                            style = berylLyricStyle(mochyPosterType(baseSize * 0.66f, FontWeight.Bold)),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )

@@ -977,7 +977,7 @@ fun PlayerStyleSelectorOverlay(
                                 letterSpacing = (-0.04).em,
                             )
                             Text(
-                                text = if (label == "Off") "System lock screen" else "Lock screen style preview",
+                                text = if (label == "Off") tr("System lock screen", "Layar kunci bawaan") else tr("Lock screen style preview", "Pratinjau gaya layar kunci"),
                                 color = Color.White.copy(alpha = 0.52f),
                                 fontFamily = MochyInterFontFamily,
                                 fontSize = 12.sp,

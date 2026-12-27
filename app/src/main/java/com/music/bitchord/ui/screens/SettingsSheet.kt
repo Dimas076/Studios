@@ -105,6 +105,7 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -578,7 +579,7 @@ fun SettingsScreen(
                 },
             )
             .fillMaxSize()
-            .background(Color.Black),
+            .background(BerylPage),
     ) {
     Column(
         modifier = Modifier
@@ -594,9 +595,21 @@ fun SettingsScreen(
             val setupCardName = remember(account?.name, auvalysAccount?.name) {
                 auvalysAccount?.name?.takeIf { it.isNotBlank() }
                     ?: com.music.bitchord.data.listentogether.ListenTogether.nickname()
-                        .ifBlank { account?.name.orEmpty().ifBlank { "Listener" } }
+                        .ifBlank { account?.name.orEmpty().ifBlank { tr("Listener", "Pendengar") } }
             }
-            Spacer(Modifier.statusBarsPadding().height(64.dp))
+            // Judul sejajar dengan tombol kembali yang melayang.
+            Box(
+                modifier = Modifier.statusBarsPadding().fillMaxWidth().height(64.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Text(
+                    text = tr("Settings", "Pengaturan"),
+                    color = Color.White,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = 82.dp),
+                )
+            }
             if (!searching) {
                 BerylProfileRow(
                     name = setupCardName,
@@ -792,6 +805,8 @@ fun SettingsScreen(
                     onOpen = onOpenSection,
                     onAccountScrobbling = onAccountScrobbling,
                     onListenTogether = onListenTogether,
+                    watchAvailable = watchAvailable,
+                    onWearOs = onWearOs,
                     audioQualityExpanded = audioQualityExpanded,
                     onToggleAudioQuality = { audioQualityExpanded = !audioQualityExpanded },
                     audioQualityContent = {
@@ -807,7 +822,7 @@ fun SettingsScreen(
                                     .fillMaxWidth()
                                     .padding(top = 6.dp)
                                     .clip(RoundedCornerShape(22.dp))
-                                    .background(Color(0xFF242429)),
+                                    .background(Color(0xFF22272C)),
                             ) {
                                 SettingsRow(
                                     icon = SfIcons.Wifi,
@@ -845,19 +860,6 @@ fun SettingsScreen(
                         }
                     },
                 )
-                if (watchAvailable) {
-                    SettingsGroup(topSpacing = 12.dp) {
-                        WearOsSettingsRow(onClick = onWearOs)
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                    MochyCategoryBubble(
-                        title = tr("About", "Tentang"),
-                        icon = Icons.Rounded.Info,
-                        onClick = { SpotifyModOverlays.openAbout() },
-                    )
-                }
                 Spacer(Modifier.height(28.dp))
             }
         }
@@ -3869,6 +3871,8 @@ private fun SettingsCategoryList(
     onOpen: (SettingsCategory) -> Unit,
     onAccountScrobbling: () -> Unit,
     onListenTogether: () -> Unit,
+    watchAvailable: Boolean,
+    onWearOs: () -> Unit,
     audioQualityExpanded: Boolean,
     onToggleAudioQuality: () -> Unit,
     audioQualityContent: @Composable () -> Unit,
@@ -3887,102 +3891,152 @@ private fun SettingsCategoryList(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            MochyBentoGridCard(
-                title = stringResource(SettingsCategory.PLAYBACK.title),
-                icon = SettingsCategory.PLAYBACK.icon,
-                selected = false,
-                onClick = { openCategory(SettingsCategory.PLAYBACK) },
-                modifier = Modifier.weight(1f),
-                artwork = { MochyCardArtworkBars(Color(0xFF2F6B5A)) },
+            listOf(SettingsCategory.PLAYBACK, SettingsCategory.DOWNLOADS).forEach { category ->
+                BerylBigCard(
+                    icon = category.icon,
+                    title = stringResource(category.title),
+                    onClick = { openCategory(category) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+
+        BerylSettingsGroup(tr("Sound and display", "Suara dan tampilan")) {
+            BerylSettingsRow(SfIcons.GraphicEq, stringResource(R.string.audio_quality), onToggleAudioQuality)
+            audioQualityContent()
+            listOf(
+                SettingsCategory.APPEARANCE,
+                SettingsCategory.LANGUAGE,
+                SettingsCategory.PERFORMANCE,
+                SettingsCategory.CONTENT_PREFERENCES,
+            ).forEach { category ->
+                BerylSettingsRow(
+                    category.icon,
+                    stringResource(category.title),
+                    { openCategory(category) },
+                    divided = category != SettingsCategory.CONTENT_PREFERENCES,
+                )
+            }
+        }
+
+        BerylSettingsGroup(tr("Music and data", "Musik dan data")) {
+            BerylSettingsRow(SfIcons.Groups, stringResource(R.string.listen_together), onListenTogether)
+            listOf(
+                SettingsCategory.LOCAL_MUSIC,
+                SettingsCategory.STORAGE,
+                SettingsCategory.YOUR_DATA,
+                SettingsCategory.MISCELLANEOUS,
+            ).forEach { category ->
+                BerylSettingsRow(
+                    category.icon,
+                    stringResource(category.title),
+                    { openCategory(category) },
+                    divided = category != SettingsCategory.MISCELLANEOUS,
+                )
+            }
+        }
+
+        BerylSettingsGroup(tr("Recap", "Kilas balik")) {
+            BerylSettingsRow(
+                SfIcons.AutoAwesome,
+                "Wrap 2026",
+                { com.music.bitchord.ui.SpotifyModState.showRecapModal.value = true },
             )
-            MochyBentoGridCard(
-                title = stringResource(SettingsCategory.DOWNLOADS.title),
-                icon = SettingsCategory.DOWNLOADS.icon,
-                selected = false,
-                onClick = { openCategory(SettingsCategory.DOWNLOADS) },
-                modifier = Modifier.weight(1f),
-                artwork = { MochyCardArtworkRings(Color(0xFF2F6B5A)) },
+            BerylSettingsRow(
+                Icons.Rounded.Refresh,
+                "Rewrap",
+                { com.music.bitchord.ui.SpotifyModState.showRewrapModal.value = true },
+                divided = false,
             )
         }
-        Spacer(Modifier.height(18.dp))
 
-        BerylSettingsRow(SfIcons.GraphicEq, stringResource(R.string.audio_quality), onToggleAudioQuality)
-        audioQualityContent()
-        listOf(
-            SettingsCategory.APPEARANCE,
-            SettingsCategory.LANGUAGE,
-            SettingsCategory.PERFORMANCE,
-            SettingsCategory.CONTENT_PREFERENCES,
-        ).forEach { category ->
-            BerylSettingsRow(category.icon, stringResource(category.title), { openCategory(category) })
+        BerylSettingsGroup(tr("App", "Aplikasi")) {
+            if (watchAvailable) {
+                BerylSettingsRow(SfIcons.Watch, tr("Watch (Wear OS)", "Jam tangan (Wear OS)"), onWearOs)
+            }
+            BerylSettingsRow(
+                Icons.Rounded.Info,
+                tr("About", "Tentang"),
+                { SpotifyModOverlays.openAbout() },
+                divided = false,
+            )
         }
-        Spacer(Modifier.height(18.dp))
-
-        BerylSettingsRow(SfIcons.Groups, stringResource(R.string.listen_together), onListenTogether)
-        listOf(
-            SettingsCategory.LOCAL_MUSIC,
-            SettingsCategory.STORAGE,
-            SettingsCategory.YOUR_DATA,
-            SettingsCategory.MISCELLANEOUS,
-        ).forEach { category ->
-            BerylSettingsRow(category.icon, stringResource(category.title), { openCategory(category) })
-        }
-        Spacer(Modifier.height(18.dp))
-
-        BerylSettingsRow(
-            SfIcons.AutoAwesome,
-            "Wrap 2026",
-            { com.music.bitchord.ui.SpotifyModState.showRecapModal.value = true },
-        )
-        BerylSettingsRow(
-            SfIcons.AutoAwesome,
-            "Rewrap",
-            { com.music.bitchord.ui.SpotifyModState.showRewrapModal.value = true },
-        )
     }
 }
 
-private val BerylAccent = Color(0xFF8FD9B6)
-private val BerylAccentSoft = Color(0x248FD9B6)
-private val BerylSubtle = Color(0xFFB6BAC0)
+private val BerylPage = Color(0xFF0E1114)
+private val BerylCard = Color(0xFF1A1D21)
+private val BerylAccent = Color(0xFF7FE3C4)
+private val BerylAccentSoft = Color(0x247FE3C4)
+private val BerylSubtle = Color(0xFF969BA2)
 
-/** Baris Pengaturan: ikon aksen tanpa kotak, judul, dan panah. */
 @Composable
-private fun BerylSettingsRow(icon: ImageVector, title: String, onClick: () -> Unit) {
+private fun BerylBigCard(icon: ImageVector, title: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(BerylCard)
+            .clickable(onClick = onClick)
+            .padding(16.dp),
+    ) {
+        Icon(imageVector = icon, contentDescription = null, tint = BerylAccent, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.height(14.dp))
+        Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun BerylSettingsGroup(title: String, content: @Composable () -> Unit) {
+    Text(
+        text = title,
+        color = BerylSubtle,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(start = 6.dp, top = 18.dp, bottom = 8.dp),
+    )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(BerylCard),
+    ) {
+        content()
+    }
+}
+
+/** Baris Pengaturan di dalam kartu kelompok: ikon aksen, judul, dan panah. */
+@Composable
+private fun BerylSettingsRow(icon: ImageVector, title: String, onClick: () -> Unit, divided: Boolean = true) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
                 .clickable(onClick = onClick)
-                .padding(horizontal = 4.dp, vertical = 11.dp),
+                .padding(horizontal = 16.dp, vertical = 15.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier.size(36.dp).clip(CircleShape).background(BerylAccentSoft),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(imageVector = icon, contentDescription = null, tint = BerylAccent, modifier = Modifier.size(19.dp))
-            }
+            Icon(imageVector = icon, contentDescription = null, tint = BerylAccent, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(14.dp))
             Text(
                 text = title,
                 color = Color.White,
-                fontSize = 16.sp,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            Text(text = "\u203A", color = Color(0xFF6E6E74), fontSize = 20.sp)
+            Text(text = "\u203A", color = Color(0xFF6B7178), fontSize = 20.sp)
         }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 54.dp)
-                .height(0.8.dp)
-                .background(Color.White.copy(alpha = 0.08f)),
-        )
+        if (divided) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 50.dp, end = 16.dp)
+                    .height(0.8.dp)
+                    .background(Color.White.copy(alpha = 0.08f)),
+            )
+        }
     }
 }
 
@@ -3993,7 +4047,7 @@ private fun BerylProfileRow(name: String, subtitle: String, imageUrl: String?, o
             .fillMaxWidth()
             .padding(horizontal = 24.dp)
             .clip(RoundedCornerShape(20.dp))
-            .background(Color(0xFF171718))
+            .background(BerylCard)
             .clickable(onClick = onClick)
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -4589,7 +4643,7 @@ private fun SettingsInlineSearchBar(
 
     // Authentic Mochy SearchField (SearchDesign.kt): 48dp full-pill, #141416 -> #1E1E21 focus animation
     val pillBackground by androidx.compose.animation.animateColorAsState(
-        targetValue = if (focused) Color(0xFF1E1E21) else Color(0xFF141416),
+        targetValue = if (focused) Color(0xFF22272C) else Color(0xFF1A1D21),
         animationSpec = tween(220),
         label = "studiosSettingsSearchBg",
     )

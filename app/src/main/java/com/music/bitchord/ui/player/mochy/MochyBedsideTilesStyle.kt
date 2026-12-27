@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.player.mochy
 
+import com.music.bitchord.ui.tr
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -551,7 +552,7 @@ private fun BedsideCardTilePage(
                 .padding(18.dp)
                 .width(cover + 16.dp + 44.dp),
         ) {
-            BasicText("Now playing", style = bedsideLabelStyle(11.dp, FontWeight.SemiBold), color = { ink.copy(alpha = 0.65f) })
+            BasicText(tr("Now playing", "Sedang diputar"), style = bedsideLabelStyle(11.dp, FontWeight.SemiBold), color = { ink.copy(alpha = 0.65f) })
             BasicText(session.song.title, style = bedsideLabelStyle(18.dp, FontWeight.Bold), color = { ink }, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -807,22 +808,26 @@ private fun BedsideLyricsTilePage(
                         positionMsProvider = { position.positionMs() + offsetMs },
                         brightColor = ink,
                         dimColor = ink.copy(alpha = 0.42f),
-                        style = TextStyle(
+                        style = berylLyricStyle(TextStyle(
                             fontFamily = MochyInterFontFamily,
                             fontSize = TextUnit(19f, TextUnitType.Sp),
                             lineHeight = TextUnit(24f, TextUnitType.Sp),
                             fontWeight = FontWeight.Bold,
-                        ),
+                        )),
                         featherDp = 26.dp,
                     )
                 } else {
                     Text(
                         text = line.text,
                         color = ink,
-                        fontFamily = MochyInterFontFamily,
-                        fontSize = TextUnit(17.5f, TextUnitType.Sp),
-                        lineHeight = TextUnit(23f, TextUnitType.Sp),
-                        fontWeight = FontWeight.SemiBold,
+                        style = berylLyricStyle(
+                            TextStyle(
+                                fontFamily = MochyInterFontFamily,
+                                fontSize = TextUnit(17.5f, TextUnitType.Sp),
+                                lineHeight = TextUnit(23f, TextUnitType.Sp),
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                        ),
                     )
                 }
             }

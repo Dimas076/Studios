@@ -1,5 +1,8 @@
 package com.music.bitchord.ui.player.mochy
 
+import com.music.bitchord.ui.tr
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
@@ -636,11 +639,11 @@ fun MochyBottomCardStack(
                                     positionMsProvider = { position.positionMs() + offsetMs },
                                     brightColor = Color.White,
                                     dimColor = Color.White.copy(alpha = 0.40f),
-                                    style = TextStyle(
+                                    style = berylLyricStyle(TextStyle(
                                         fontFamily = MochyInterFontFamily,
                                         fontSize = 14.5.sp,
                                         fontWeight = FontWeight.Bold,
-                                    ),
+                                    )),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     featherDp = 22.dp,
@@ -656,7 +659,7 @@ fun MochyBottomCardStack(
                             }
                             else -> {
                                 Text(
-                                    text = "Lyrics · Tap to open",
+                                    text = tr("Lyrics · Tap to open", "Lirik · Ketuk untuk membuka"),
                                     color = Color.White.copy(alpha = 0.56f),
                                     fontFamily = MochyInterFontFamily,
                                     fontSize = 13.5.sp,
@@ -680,7 +683,7 @@ fun MochyBottomCardStack(
                                     .background(Color.White.copy(alpha = 0.08f)),
                             )
                             Text(
-                                text = if (nextTrack != null) "Next: ${nextTrack.title}" else "Up Next · ${session.queue.size} songs",
+                                text = if (nextTrack != null) tr("Next: ${nextTrack.title}", "Berikutnya: ${nextTrack.title}") else tr("Up Next · ${session.queue.size} songs", "Berikutnya · ${session.queue.size} lagu"),
                                 color = Color.White.copy(alpha = 0.88f),
                                 fontFamily = MochyInterFontFamily,
                                 fontSize = 13.5.sp,
@@ -694,4 +697,16 @@ fun MochyBottomCardStack(
             }
         }
     }
+}
+
+/** Beryl: terapkan "Font Size" dan "Bold Text" lirik; nilai bawaan tidak mengubah tampilan. */
+@Composable
+internal fun berylLyricStyle(base: TextStyle): TextStyle {
+    val scale by com.music.bitchord.ui.SpotifyModState.lyricsFontSizeScale.collectAsStateWithLifecycle()
+    val bold by com.music.bitchord.ui.SpotifyModState.lyricsBoldWeight.collectAsStateWithLifecycle()
+    return base.copy(
+        fontSize = if (base.fontSize.isSpecified) base.fontSize * scale else base.fontSize,
+        lineHeight = if (base.lineHeight.isSpecified) base.lineHeight * scale else base.lineHeight,
+        fontWeight = if (bold) base.fontWeight else FontWeight.Medium,
+    )
 }

@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.player.mochy
 
+import com.music.bitchord.ui.tr
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -1212,7 +1213,7 @@ private fun IpodCoverFlowPane(
             },
     ) {
         if (albums.isEmpty()) {
-            Text("No albums", color = look.quietInk, fontFamily = MochyInterFontFamily, fontSize = scale.sp(18f), fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.Center))
+            Text(tr("No albums", "Belum ada album"), color = look.quietInk, fontFamily = MochyInterFontFamily, fontSize = scale.sp(18f), fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.Center))
             return@Box
         }
         val center = position.value.roundToInt()

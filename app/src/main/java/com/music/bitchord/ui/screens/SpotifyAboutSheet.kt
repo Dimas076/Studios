@@ -44,7 +44,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
@@ -144,51 +143,63 @@ fun SpotifyAboutOverlay(
 
             var tapCount by remember { mutableIntStateOf(0) }
             var lastTapMs by remember { mutableLongStateOf(0L) }
-            Box(
+            // Kartu profil: foto di atas, teks di latar terpisah.
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(0.733f)
                     .clip(RoundedCornerShape(28.dp))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) {
-                        val now = android.os.SystemClock.elapsedRealtime()
-                        tapCount = if (now - lastTapMs > 900L) 1 else tapCount + 1
-                        lastTapMs = now
-                        if (tapCount >= 4) {
-                            tapCount = 0
-                            com.music.bitchord.ui.SpotifyModState.showInternalPreview.value = true
-                        }
-                    },
+                    .background(BerylCard)
+                    .padding(10.dp),
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.about_beryl_banner),
                     contentDescription = "Zyferon",
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                Box(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                0.45f to Color.Transparent,
-                                1f to Color(0xEB080A0C),
-                            ),
-                        ),
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .clip(RoundedCornerShape(20.dp))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) {
+                            val now = android.os.SystemClock.elapsedRealtime()
+                            tapCount = if (now - lastTapMs > 900L) 1 else tapCount + 1
+                            lastTapMs = now
+                            if (tapCount >= 4) {
+                                tapCount = 0
+                                com.music.bitchord.ui.SpotifyModState.showInternalPreview.value = true
+                            }
+                        },
                 )
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(start = 22.dp, bottom = 20.dp),
-                ) {
-                    Text("Zyferon", fontSize = 44.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                Column(modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 14.dp, bottom = 6.dp)) {
+                    Text("Zyferon", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     Text(
-                        tr("Beryl developer", "Pengembang Beryl") + " · v${BuildConfig.VERSION_NAME}",
-                        fontSize = 14.sp,
-                        color = BerylAccent,
+                        tr(
+                            "Beryl developer. A music app to enjoy together.",
+                            "Pengembang Beryl. Aplikasi musik untuk dinikmati bersama.",
+                        ),
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                        color = BerylMuted,
+                        modifier = Modifier.padding(top = 4.dp),
                     )
+                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
+                        BerylStat(BuildConfig.VERSION_NAME, tr("Version", "Versi"), Modifier.weight(1f))
+                        BerylStat("5", tr("Player styles", "Gaya pemutar"), Modifier.weight(1f))
+                        BerylStat(tr("Free", "Gratis"), tr("Price", "Harga"), Modifier.weight(1f))
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp)
+                            .clip(CircleShape)
+                            .background(Color.White)
+                            .clickable { open("https://t.me/Disabari") },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(tr("Get in touch", "Hubungi saya"), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = BerylPage)
+                    }
                 }
             }
 
@@ -287,6 +298,14 @@ fun SpotifyAboutOverlay(
             )
             Spacer(Modifier.height(32.dp))
         }
+    }
+}
+
+@Composable
+private fun BerylStat(value: String, label: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        Text(label, fontSize = 11.sp, color = BerylMuted)
     }
 }
 
