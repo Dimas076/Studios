@@ -22,14 +22,18 @@ mod mp4_sidx;
 mod sha256_hash;
 mod transition_filter;
 mod webm_tagger;
+mod live_spectrum;
+mod karaoke_dsp;
 
 use beat_tracker::track_beats;
+use karaoke_dsp::{KaraokeCut, sep_prepare_input, sep_shares_from_output, vocal_mask_to_stems};
 use chord_dsp::{FeatureExtractor, FloatFft};
 use colour_stage::ColourStage;
 use eight_d::process_eight_d;
 use chord_viterbi::viterbi_decode;
 use dsd_crc::dst_frame_crc;
-use jni::objects::{JByteArray, JClass, JDoubleArray, JFloatArray, JIntArray, JObject, JShortArray, JString};
+use jni::objects::{JByteArray, JByteBuffer, JClass, JDoubleArray, JFloatArray, JIntArray, JObject, JShortArray, JString};
+use live_spectrum::LiveSpectrumAnalyzer;
 use jni::sys::{
     jboolean, jbyteArray, jdouble, jdoubleArray, jfloat, jfloatArray, jint, jintArray, jlong, jobjectArray, jstring, JNI_FALSE,
     JNI_TRUE,
@@ -1713,6 +1717,454 @@ pub extern "system" fn Java_com_music_bitchord_rust_StudiosRustBridge_sha256Hex(
         return std::ptr::null_mut();
     };
     jstr.into_raw()
+}
+
+// ============================================================================
+// Unit 25: Zero-cache 1024-pt Real-Time Audio Spectrum Analyzer
+// ============================================================================
+
+#[no_mangle]
+pub extern "system" fn Java_com_music_bitchord_rust_StudiosRustBridge_liveSpectrumCreate(
+    _env: JNIEnv,
+    _class: JClass,
+) -> jlong {
+    Box::into_raw(Box::new(LiveSpectrumAnalyzer::new())) as jlong
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_music_bitchord_rust_StudiosRustBridge_liveSpectrumDestroy(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+) {
+    if handle != 0 {
+        unsafe {
+            let _ = Box::from_raw(handle as *mut LiveSpectrumAnalyzer);
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_music_bitchord_rust_StudiosRustBridge_liveSpectrumReset(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+) {
+    if handle != 0 {
+        let analyzer = unsafe { &*(handle as *const LiveSpectrumAnalyzer) };
+        analyzer.request_reset();
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_music_bitchord_rust_StudiosRustBridge_liveSpectrumFeedDirect(
+    env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+    buffer: JByteBuffer,
+    offset: jint,
+    length: jint,
+    sample_rate: jint,
+    channels: jint,
+) {
+    if handle == 0 || offset < 0 || length <= 0 || channels <= 0 {
+        return;
+    }
+    let Ok(ptr) = env.get_direct_buffer_address(&buffer) else {
+        return;
+    };
+    let Ok(cap) = env.get_direct_buffer_capacity(&buffer) else {
+        return;
+    };
+    let off = offset as usize;
+    let len = length as usize;
+    if off.saturating_add(len) > cap {
+        return;
+    }
+    let bytes = unsafe { std::slice::from_raw_parts(ptr.add(off), len) };
+    let analyzer = unsafe { &*(handle as *const LiveSpectrumAnalyzer) };
+    analyzer.feed_pcm16_bytes(bytes, sample_rate, channels);
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_music_bitchord_rust_StudiosRustBridge_liveSpectrumFeedBytes(
+    env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+    bytes: JByteArray,
+    length: jint,
+    sample_rate: jint,
+    channels: jint,
+) {
+    if handle == 0 || length <= 0 || channels <= 0 {
+        return;
+    }
+    let Ok(arr_len) = env.get_array_length(&bytes) else {
+        return;
+    };
+    let len = (length.min(arr_len)) as usize;
+    if len < (channels as usize) * 2 {
+        return;
+    }
+    // Copy into stack scratch for typical audio chunks; fall back to Vec only for huge buffers
+    let mut stack = [0i8; 8192];
+    if len <= stack.len() {
+        if env.get_byte_array_region(&bytes, 0, &mut stack[..len]).is_err() {
+            return;
+        }
+        let slice = unsafe { std::slice::from_raw_parts(stack.as_ptr() as *const u8, len) };
+        let analyzer = unsafe { &*(handle as *const LiveSpectrumAnalyzer) };
+        analyzer.feed_pcm16_bytes(slice, sample_rate, channels);
+    } else {
+        let mut heap = vec![0i8; len];
+        if env.get_byte_array_region(&bytes, 0, &mut heap).is_err() {
+            return;
+        }
+        let slice = unsafe { std::slice::from_raw_parts(heap.as_ptr() as *const u8, len) };
+        let analyzer = unsafe { &*(handle as *const LiveSpectrumAnalyzer) };
+        analyzer.feed_pcm16_bytes(slice, sample_rate, channels);
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_music_bitchord_rust_StudiosRustBridge_liveSpectrumFeedFloat(
+    env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+    samples: JFloatArray,
+    frames: jint,
+    sample_rate: jint,
+    channels: jint,
+) {
+    if handle == 0 || frames <= 0 || channels <= 0 {
+        return;
+    }
+    let Ok(arr_len) = env.get_array_length(&samples) else {
+        return;
+    };
+    let ch = channels as usize;
+    let total_floats = ((frames as usize).saturating_mul(ch)).min(arr_len as usize);
+    let total_frames = total_floats / ch;
+    if total_frames == 0 {
+        return;
+    }
+    let analyzer = unsafe { &*(handle as *const LiveSpectrumAnalyzer) };
+    // Chunk through a stack buffer aligned to whole frames so audio thread never allocates on heap
+    const MAX_CHUNK: usize = 2048;
+    let frames_per_chunk = (MAX_CHUNK / ch).max(1);
+    let mut stack = [0.0_f32; MAX_CHUNK];
+    let mut frame_off = 0usize;
+    while frame_off < total_frames {
+        let take_frames = (total_frames - frame_off).min(frames_per_chunk);
+        let take_floats = take_frames * ch;
+        let start = (frame_off * ch) as i32;
+        if env.get_float_array_region(&samples, start, &mut stack[..take_floats]).is_err() {
+            return;
+        }
+        analyzer.feed_f32(&stack[..take_floats], take_frames, sample_rate, channels);
+        frame_off += take_frames;
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_music_bitchord_rust_StudiosRustBridge_liveSpectrumTick(
+    env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+    out_bands: JFloatArray,
+    dt_sec: jfloat,
+    playing: jboolean,
+) -> jboolean {
+    if handle == 0 {
+        return JNI_FALSE;
+    }
+    let Ok(len) = env.get_array_length(&out_bands) else {
+        return JNI_FALSE;
+    };
+    let n = (len as usize).min(live_spectrum::BAND_COUNT);
+    if n == 0 {
+        return JNI_FALSE;
+    }
+    let mut buf = [0.0_f32; live_spectrum::BAND_COUNT];
+    if env.get_float_array_region(&out_bands, 0, &mut buf[..n]).is_err() {
+        return JNI_FALSE;
+    }
+    let analyzer = unsafe { &*(handle as *const LiveSpectrumAnalyzer) };
+    let active = analyzer.tick_smoothed(&mut buf[..n], dt_sec, playing == JNI_TRUE);
+    let _ = env.set_float_array_region(&out_bands, 0, &buf[..n]);
+    if active { JNI_TRUE } else { JNI_FALSE }
+}
+
+// ============================================================================
+// Unit 26: Karaoke Rust DSP Engine (4096-pt FFT, StemCut, SCNet STFT/Shares, Vocal Mask)
+// ============================================================================
+
+#[no_mangle]
+pub extern "system" fn Java_com_music_bitchord_rust_StudiosRustBridge_karaokeCutCreate(
+    _env: JNIEnv,
+    _class: JClass,
+    channels: jint,
+) -> jlong {
+    Box::into_raw(Box::new(KaraokeCut::new(channels.max(1) as usize))) as jlong
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_music_bitchord_rust_StudiosRustBridge_karaokeCutDestroy(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+) {
+    if handle != 0 {
+        unsafe {
+            drop(Box::from_raw(handle as *mut KaraokeCut));
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_music_bitchord_rust_StudiosRustBridge_karaokeCutReset(
+    env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+    start_sample: jlong,
+    levels: JFloatArray,
+) {
+    if handle == 0 {
+        return;
+    }
+    let mut lv = [1.0f32; karaoke_dsp::STEMS];
+    if !levels.is_null() {
+        let len = env.get_array_length(&levels).unwrap_or(0).max(0) as usize;
+        let copy = len.min(karaoke_dsp::STEMS);
+        let _ = env.get_float_array_region(&levels, 0, &mut lv[..copy]);
+    }
+    let cut = unsafe { &mut *(handle as *mut KaraokeCut) };
+    cut.reset(start_sample, &lv);
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_music_bitchord_rust_StudiosRustBridge_karaokeCutPushUntilHop(
+    env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+    input: JFloatArray,
+    output: JFloatArray,
+    in_frame_offset: jint,
+    max_frames: jint,
+) -> jlong {
+    if handle == 0 || input.is_null() || output.is_null() || in_frame_offset < 0 || max_frames <= 0 {
+        return 0;
+    }
+    let in_len = env.get_array_length(&input).unwrap_or(0).max(0) as usize;
+    let out_len = env.get_array_length(&output).unwrap_or(0).max(0) as usize;
+    if in_len == 0 || out_len == 0 {
+        return 0;
+    }
+    let start_sample = (in_frame_offset as usize).saturating_mul(karaoke_dsp::CHANNELS);
+    if start_sample >= in_len || start_sample >= out_len {
+        return 0;
+    }
+    let copy_elems = (max_frames as usize)
+        .saturating_mul(karaoke_dsp::CHANNELS)
+        .min(in_len - start_sample)
+        .min(out_len - start_sample);
+    if copy_elems == 0 {
+        return 0;
+    }
+    let mut in_buf = vec![0.0f32; copy_elems];
+    let mut out_buf = vec![0.0f32; copy_elems];
+    if env.get_float_array_region(&input, start_sample as i32, &mut in_buf).is_err() {
+        return 0;
+    }
+    let cut = unsafe { &mut *(handle as *mut KaraokeCut) };
+    let frames = copy_elems / karaoke_dsp::CHANNELS;
+    let packed = cut.push_until_hop(&in_buf, &mut out_buf, 0, frames);
+    let consumed = (packed >> 1) as usize;
+    let written = consumed.saturating_mul(karaoke_dsp::CHANNELS).min(copy_elems);
+    if written > 0 {
+        let _ = env.set_float_array_region(&output, start_sample as i32, &out_buf[..written]);
+    }
+    packed
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_music_bitchord_rust_StudiosRustBridge_karaokeCutCentreSample(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+) -> jlong {
+    if handle == 0 {
+        return 0;
+    }
+    let cut = unsafe { &*(handle as *const KaraokeCut) };
+    cut.current_centre_sample()
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_music_bitchord_rust_StudiosRustBridge_karaokeCutProcessHop(
+    env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+    levels: JFloatArray,
+    left_shares: JFloatArray,
+    right_shares: JFloatArray,
+) {
+    if handle == 0 {
+        return;
+    }
+    let mut lv = [1.0f32; karaoke_dsp::STEMS];
+    if !levels.is_null() {
+        let len = env.get_array_length(&levels).unwrap_or(0).max(0) as usize;
+        let _ = env.get_float_array_region(&levels, 0, &mut lv[..len.min(karaoke_dsp::STEMS)]);
+    }
+    let needed = karaoke_dsp::STEMS * karaoke_dsp::BINS;
+    let l_vec = if !left_shares.is_null() && env.get_array_length(&left_shares).unwrap_or(0) as usize >= needed {
+        let mut buf = vec![0.0f32; needed];
+        if env.get_float_array_region(&left_shares, 0, &mut buf).is_ok() {
+            Some(buf)
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+    let r_vec = if !right_shares.is_null() && env.get_array_length(&right_shares).unwrap_or(0) as usize >= needed {
+        let mut buf = vec![0.0f32; needed];
+        if env.get_float_array_region(&right_shares, 0, &mut buf).is_ok() {
+            Some(buf)
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+    let cut = unsafe { &mut *(handle as *mut KaraokeCut) };
+    cut.process_hop(&lv, l_vec.as_deref(), r_vec.as_deref());
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_music_bitchord_rust_StudiosRustBridge_karaokeSepPrepareInput(
+    mut env: JNIEnv,
+    _class: JClass,
+    left: JFloatArray,
+    right: JFloatArray,
+    out_spectrum_buffer: JByteBuffer,
+) -> jfloatArray {
+    if left.is_null() || right.is_null() || out_spectrum_buffer.is_null() {
+        return std::ptr::null_mut();
+    }
+    let l_len = env.get_array_length(&left).unwrap_or(0).max(0) as usize;
+    let r_len = env.get_array_length(&right).unwrap_or(0).max(0) as usize;
+    if l_len == 0 || l_len != r_len || l_len > karaoke_dsp::SEGMENT_SAMPLES {
+        return std::ptr::null_mut();
+    }
+    let ptr = match env.get_direct_buffer_address(&out_spectrum_buffer) {
+        Ok(p) if !p.is_null() && (p as usize) % std::mem::align_of::<f32>() == 0 => p,
+        _ => return std::ptr::null_mut(),
+    };
+    let cap = match env.get_direct_buffer_capacity(&out_spectrum_buffer) {
+        Ok(c) => c,
+        Err(_) => return std::ptr::null_mut(),
+    };
+    let count = 4 * karaoke_dsp::BINS * karaoke_dsp::FRAMES;
+    if cap < count * std::mem::size_of::<f32>() {
+        return std::ptr::null_mut();
+    }
+    let mut l_buf = vec![0.0f32; l_len];
+    let mut r_buf = vec![0.0f32; r_len];
+    if env.get_float_array_region(&left, 0, &mut l_buf).is_err()
+        || env.get_float_array_region(&right, 0, &mut r_buf).is_err()
+    {
+        return std::ptr::null_mut();
+    }
+    let out_slice = unsafe { std::slice::from_raw_parts_mut(ptr as *mut f32, count) };
+    let (mean, std) = sep_prepare_input(&l_buf, &r_buf, out_slice);
+    match env.new_float_array(2) {
+        Ok(arr) => {
+            let _ = env.set_float_array_region(&arr, 0, &[mean, std]);
+            arr.into_raw()
+        }
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_music_bitchord_rust_StudiosRustBridge_karaokeSepSharesFromOutput(
+    env: JNIEnv,
+    _class: JClass,
+    out_spectrum_buffer: JByteBuffer,
+    mean: jfloat,
+    std: jfloat,
+    frames: jint,
+    out_bytes: JByteArray,
+) -> jboolean {
+    if out_spectrum_buffer.is_null() || out_bytes.is_null() || frames <= 0 {
+        return JNI_FALSE;
+    }
+    let f = frames as usize;
+    let ptr = match env.get_direct_buffer_address(&out_spectrum_buffer) {
+        Ok(p) if !p.is_null() && (p as usize) % std::mem::align_of::<f32>() == 0 => p,
+        _ => return JNI_FALSE,
+    };
+    let cap = match env.get_direct_buffer_capacity(&out_spectrum_buffer) {
+        Ok(c) => c,
+        Err(_) => return JNI_FALSE,
+    };
+    let needed_in = karaoke_dsp::STEMS * 4 * karaoke_dsp::BINS * karaoke_dsp::FRAMES;
+    let needed_out = karaoke_dsp::STEMS * karaoke_dsp::CHANNELS * karaoke_dsp::BINS * f;
+    let byte_len = env.get_array_length(&out_bytes).unwrap_or(0).max(0) as usize;
+    if cap < needed_in * std::mem::size_of::<f32>() || byte_len < needed_out {
+        return JNI_FALSE;
+    }
+    let spec_slice = unsafe { std::slice::from_raw_parts(ptr as *const f32, needed_in) };
+    let mut tmp = vec![0u8; needed_out];
+    if !sep_shares_from_output(spec_slice, mean, std, f, &mut tmp) {
+        return JNI_FALSE;
+    }
+    let i8_slice = unsafe { std::slice::from_raw_parts(tmp.as_ptr() as *const i8, tmp.len()) };
+    if env.set_byte_array_region(&out_bytes, 0, i8_slice).is_ok() {
+        JNI_TRUE
+    } else {
+        JNI_FALSE
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_music_bitchord_rust_StudiosRustBridge_karaokeVocalMaskToStems(
+    env: JNIEnv,
+    _class: JClass,
+    mask: JByteArray,
+    mask_frames: jint,
+    frames: jint,
+    out_bytes: JByteArray,
+) -> jboolean {
+    if mask.is_null() || out_bytes.is_null() || mask_frames <= 0 || frames <= 0 {
+        return JNI_FALSE;
+    }
+    let mf = mask_frames as usize;
+    let f = frames as usize;
+    let needed_in = karaoke_dsp::CHANNELS * karaoke_dsp::BINS * mf;
+    let needed_out = karaoke_dsp::STEMS * karaoke_dsp::CHANNELS * karaoke_dsp::BINS * f;
+    let m_len = env.get_array_length(&mask).unwrap_or(0).max(0) as usize;
+    let o_len = env.get_array_length(&out_bytes).unwrap_or(0).max(0) as usize;
+    if m_len < needed_in || o_len < needed_out {
+        return JNI_FALSE;
+    }
+    let mut m_buf = vec![0i8; needed_in];
+    if env.get_byte_array_region(&mask, 0, &mut m_buf).is_err() {
+        return JNI_FALSE;
+    }
+    let m_u8 = unsafe { std::slice::from_raw_parts(m_buf.as_ptr() as *const u8, needed_in) };
+    let mut o_buf = vec![0u8; needed_out];
+    if !vocal_mask_to_stems(m_u8, mf, f, &mut o_buf) {
+        return JNI_FALSE;
+    }
+    let o_i8 = unsafe { std::slice::from_raw_parts(o_buf.as_ptr() as *const i8, needed_out) };
+    if env.set_byte_array_region(&out_bytes, 0, o_i8).is_ok() {
+        JNI_TRUE
+    } else {
+        JNI_FALSE
+    }
 }
 
 #[cfg(test)]

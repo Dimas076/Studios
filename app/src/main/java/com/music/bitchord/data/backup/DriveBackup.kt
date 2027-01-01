@@ -172,18 +172,20 @@ object DriveBackup {
                     firstLook = false
                 }
         }
-        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onStart(owner: LifecycleOwner) {
-                val s = _settings.value
-                if (s.account == null || s.needsDevice || s.needsSignIn) return
-                if (System.currentTimeMillis() - prefs.getLong(KEY_LAST_PULL, 0L) < CATCH_UP_MILLIS) return
-                val request = OneTimeWorkRequestBuilder<DriveBackupWorker>()
-                    .setConstraints(constraints(s.overCellular))
-                    .setInputData(workDataOf(KEY_PUSH to false))
-                    .build()
-                WorkManager.getInstance(app).enqueueUniqueWork(CATCH_UP_WORK, ExistingWorkPolicy.KEEP, request)
-            }
-        })
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+                override fun onStart(owner: LifecycleOwner) {
+                    val s = _settings.value
+                    if (s.account == null || s.needsDevice || s.needsSignIn) return
+                    if (System.currentTimeMillis() - prefs.getLong(KEY_LAST_PULL, 0L) < CATCH_UP_MILLIS) return
+                    val request = OneTimeWorkRequestBuilder<DriveBackupWorker>()
+                        .setConstraints(constraints(s.overCellular))
+                        .setInputData(workDataOf(KEY_PUSH to false))
+                        .build()
+                    WorkManager.getInstance(app).enqueueUniqueWork(CATCH_UP_WORK, ExistingWorkPolicy.KEEP, request)
+                }
+            })
+        }
     }
 
     // ---- Settings -----------------------------------------------------------

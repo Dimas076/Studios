@@ -41,6 +41,7 @@ object CanvasRepository {
 
     private const val TAG = "CanvasRepository"
     private const val CACHE_SIZE = 64
+    private const val NEGATIVE_CACHE_TTL_MS = 60_000L
 
     /**
      * A settled answer for one track or release.
@@ -49,9 +50,13 @@ object CanvasRepository {
      * worked out. It is the one thing that can turn a miss into a hit later:
      * the album is what makes the catalogue searches land, and on the player
      * it resolves a beat after the track starts. A miss reached without it is
-     * therefore provisional; everything else is final.
+     * therefore provisional; everything else is final for [NEGATIVE_CACHE_TTL_MS].
      */
-    private class Entry(val artwork: CanvasArtwork?, val withAlbum: Boolean)
+    private class Entry(
+        val artwork: CanvasArtwork?,
+        val withAlbum: Boolean,
+        val cachedAtMs: Long = System.currentTimeMillis(),
+    )
 
     private val cache = object : LinkedHashMap<String, Entry>(CACHE_SIZE, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Entry>) =
@@ -229,8 +234,11 @@ object CanvasRepository {
      * too, unless it was reached blind and there is now an album name to try,
      * which is the one case worth spending a second round of requests on.
      */
-    private fun Entry.reusable(withAlbum: Boolean): Boolean =
-        artwork != null || this.withAlbum || !withAlbum
+    private fun Entry.reusable(withAlbum: Boolean): Boolean {
+        if (artwork != null) return true
+        val fresh = System.currentTimeMillis() - cachedAtMs < NEGATIVE_CACHE_TTL_MS
+        return fresh && (this.withAlbum || !withAlbum)
+    }
 
     /**
      * The first source that answers with something that survives [accept].

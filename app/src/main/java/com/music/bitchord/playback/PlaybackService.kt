@@ -77,6 +77,9 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.guava.future
 import com.music.bitchord.playback.audio.DspChain
+import com.music.bitchord.playback.karaoke.KaraokeMasks
+import com.music.bitchord.playback.karaoke.TrackMasks
+import com.music.bitchord.ui.player.KaraokeStatus
 import com.music.bitchord.playback.cast.CastController
 import com.music.bitchord.playback.cast.CastPlayback
 import com.music.bitchord.playback.cast.CastSink
@@ -685,6 +688,12 @@ class PlaybackService : MediaLibraryService() {
     private val loudnessA = LoudnessProcessor().apply { gainFor = ::loudnessGainFor }
     private val loudnessB = LoudnessProcessor().apply { gainFor = ::loudnessGainFor }
     private var loudnessRetryJob: Job? = null
+    private val karaokeA = KaraokeProcessor()
+    private val karaokeB = KaraokeProcessor()
+    private val karaokeMasks by lazy { KaraokeMasks(this) }
+    private var karaokeTrack: TrackMasks? = null
+    private var karaokeSongId: String? = null
+    private var karaokeSilentTicks: Int = 0
 
     /** The platform audio session currently advertised to system audio tools. */
     private var advertisedAudioEffectSessionId: Int = C.AUDIO_SESSION_ID_UNSET
@@ -700,6 +709,67 @@ class PlaybackService : MediaLibraryService() {
     private var activeFilter: TransitionFilterProcessor = transitionFilterA
     private var spareFilter: TransitionFilterProcessor = transitionFilterB
 
+    private fun activeKaraoke(): KaraokeProcessor =
+        if (activeFilter === transitionFilterA) karaokeA else karaokeB
+
+    private fun syncKaraoke() {
+        val exoPlayer = player ?: return
+        val on = AppSettings.karaokeEnabled.value
+        val active = activeKaraoke()
+        val spare = if (active === karaokeA) karaokeB else karaokeA
+        spare.enabled = false
+        spare.setSources(null, null)
+        active.enabled = on
+        if (!on) {
+            active.setSources(null, null)
+            karaokeTrack = null
+            karaokeSongId = null
+            karaokeMasks.stop()
+            return
+        }
+        val item = exoPlayer.currentMediaItem
+        if (karaokeSongId == null) karaokeSongId = item?.mediaId
+        active.levels = AppSettings.karaokeMix.value.stemLevels()
+        val (current, upcoming) = karaokeMasks.follow(item?.karaokeItem(exoPlayer.duration), null)
+        karaokeTrack = current
+        active.setSources(current, upcoming)
+    }
+
+    private fun com.music.bitchord.ui.player.KaraokeMix.stemLevels(): FloatArray {
+        val vocalsOnly = com.music.bitchord.playback.karaoke.KaraokeDevice.engine.value ==
+            com.music.bitchord.playback.karaoke.KaraokeDevice.Engine.Vocals
+        return FloatArray(com.music.bitchord.playback.karaoke.StemSeparator.STEMS) { 1f }.also {
+            if (!vocalsOnly) {
+                it[com.music.bitchord.playback.karaoke.StemSeparator.DRUMS] = drums
+                it[com.music.bitchord.playback.karaoke.StemSeparator.BASS] = bass
+                it[com.music.bitchord.playback.karaoke.StemSeparator.OTHER] = other
+            }
+            it[com.music.bitchord.playback.karaoke.StemSeparator.VOCALS] = vocals
+        }
+    }
+
+    private fun MediaItem.karaokeItem(durationMs: Long): KaraokeMasks.Item? {
+        val uri = localConfiguration?.uri ?: return null
+        val seconds = durationMs.takeIf { it != C.TIME_UNSET && it > 0 }?.div(1000.0) ?: 0.0
+        return KaraokeMasks.Item(mediaId, uri, seconds)
+    }
+
+    private fun publishKaraoke() {
+        val exoPlayer = player ?: return
+        val track = karaokeTrack
+        track?.playheadAt(exoPlayer.currentPosition / 1000.0)
+        karaokeSilentTicks = if (exoPlayer.isPlaying && !activeKaraoke().running) karaokeSilentTicks + 1 else 0
+        AppSettings.karaokeStatus.value = when {
+            track?.failed == true -> KaraokeStatus.Failed
+            karaokeMasks.awaitingModel &&
+                com.music.bitchord.playback.smart.AutomixModels.state.value ==
+                com.music.bitchord.playback.smart.AutomixModels.State.Failed -> KaraokeStatus.Failed
+            karaokeSilentTicks > 2 -> KaraokeStatus.NotOnThisOutput
+            track?.ready == true && !karaokeMasks.awaitingModel -> KaraokeStatus.Singing
+            else -> KaraokeStatus.Preparing
+        }
+    }
+
     /**
      * The loudness stage on the session player. Read off [activeFilter]'s role,
      * which every handoff, version swap and rebuild already keeps right, so the
@@ -711,8 +781,11 @@ class PlaybackService : MediaLibraryService() {
     private fun spareLoudness(): LoudnessProcessor =
         if (activeFilter === transitionFilterA) loudnessB else loudnessA
 
-    /** Automix's DSP analyzer — see [com.music.bitchord.playback.smart.TrackAnalyzer]. */
-    private val trackAnalyzer = com.music.bitchord.playback.smart.TrackAnalyzer(this, AudioCache)
+    /** Automix's DSP analyzer — lazily built after Service attach so `applicationContext` is valid. */
+    private val trackAnalyzerDelegate = lazy {
+        com.music.bitchord.playback.smart.TrackAnalyzer(applicationContext, AudioCache)
+    }
+    private val trackAnalyzer by trackAnalyzerDelegate
 
     /** Shared with the crossfade's tail player, so both read the same disk cache. */
     private var mediaSourceFactory: DefaultMediaSourceFactory? = null
@@ -1013,6 +1086,31 @@ class PlaybackService : MediaLibraryService() {
     private var serviceLyrics: List<LyricLine>? = null
     private var lastPublishedSubtitle: String? = null
     private var lyricsTickerJob: Job? = null
+    private var screenReceiverRegistered = false
+    private val screenStateReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val playing = player?.let {
+                it.mediaItemCount > 0 && (it.playWhenReady || AppSettings.lockScreenWhenPaused.value)
+            } == true
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> {
+                    com.music.bitchord.ui.lockscreen.LockScreenController.onScreenOff(
+                        this@PlaybackService,
+                        playing,
+                    )
+                }
+                Intent.ACTION_SCREEN_ON -> {
+                    com.music.bitchord.ui.lockscreen.LockScreenController.onScreenOn(
+                        this@PlaybackService,
+                        playing,
+                    )
+                }
+                Intent.ACTION_USER_PRESENT -> {
+                    com.music.bitchord.ui.lockscreen.LockScreenController.onUserPresent()
+                }
+            }
+        }
+    }
 
     /**
      * Everything the service books against the player it is currently on.
@@ -1490,6 +1588,68 @@ class PlaybackService : MediaLibraryService() {
         )
     }
 
+    internal fun readLockScreenSnapshotInternal(): com.music.bitchord.playback.LockScreenPlaybackSnapshot? {
+        val p = player ?: return null
+        val item = p.currentMediaItem ?: return null
+        val song = item.toSong()
+        val meta = item.mediaMetadata
+        return com.music.bitchord.playback.LockScreenPlaybackSnapshot(
+            mediaId = item.mediaId.orEmpty(),
+            title = meta.title?.toString().orEmpty().ifBlank { song?.title.orEmpty() },
+            artist = meta.artist?.toString().orEmpty().ifBlank { song?.artist.orEmpty() },
+            artworkUrl = song?.thumbnailUrl ?: meta.artworkUri?.toString(),
+            liked = isLiked(item),
+            durationMs = p.duration.coerceAtLeast(0L),
+            positionMs = (crossfade?.loopPositionMs() ?: p.currentPosition).coerceAtLeast(0L),
+            isPlaying = p.isPlaying,
+            playbackState = p.playbackState,
+            canSkipPrevious = p.hasPreviousMediaItem() || p.currentPosition > 3_000L,
+            canSkipNext = p.hasNextMediaItem(),
+            lyrics = serviceLyrics.orEmpty(),
+        )
+    }
+
+    internal fun togglePlayPauseForLockScreen() {
+        scope.launch(Dispatchers.Main) {
+            val p = player ?: return@launch
+            if (p.playbackState == Player.STATE_ENDED) {
+                p.seekTo(0L)
+                p.playWhenReady = true
+            } else {
+                p.playWhenReady = !p.isPlaying
+            }
+        }
+    }
+
+    internal fun seekToForLockScreen(positionMs: Long) {
+        scope.launch(Dispatchers.Main) {
+            val p = player ?: return@launch
+            val dur = p.duration.coerceAtLeast(0L)
+            p.seekTo(if (dur > 0L) positionMs.coerceIn(0L, dur) else positionMs.coerceAtLeast(0L))
+        }
+    }
+
+    internal fun seekPreviousForLockScreen() {
+        scope.launch(Dispatchers.Main) {
+            val p = player ?: return@launch
+            if (p.hasPreviousMediaItem()) p.seekToPreviousMediaItem() else p.seekToPrevious()
+        }
+    }
+
+    internal fun seekNextForLockScreen() {
+        scope.launch(Dispatchers.Main) {
+            val p = player ?: return@launch
+            if (p.hasNextMediaItem()) p.seekToNextMediaItem() else p.seekToNext()
+        }
+    }
+
+    internal fun toggleLikeForLockScreen() {
+        scope.launch(Dispatchers.Main) {
+            val id = player?.currentMediaItem?.mediaId ?: return@launch
+            if (id.isNotBlank()) toggleFavoriteFromNotification(id)
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         com.music.bitchord.playback.mochy.AudioFxService.init(this)
@@ -1548,6 +1708,26 @@ class PlaybackService : MediaLibraryService() {
                 )
             }
         }
+        // Karaoke lifecycle (zero work when disabled).
+        scope.launch {
+            kotlinx.coroutines.flow.combine(
+                AppSettings.karaokeEnabled,
+                AppSettings.karaokeMix,
+                com.music.bitchord.playback.karaoke.KaraokeDevice.engine,
+            ) { _, _, _ -> }.collectLatest {
+                syncKaraoke()
+                while (AppSettings.karaokeEnabled.value) {
+                    publishKaraoke()
+                    delay(KARAOKE_TICK_MS)
+                }
+                AppSettings.karaokeStatus.value = KaraokeStatus.Off
+            }
+        }
+        scope.launch {
+            com.music.bitchord.playback.karaoke.KaraokeDevice.unsupported.collect { unsupported ->
+                if (unsupported) AppSettings.karaokeEnabled.value = false
+            }
+        }
         // Signing in or out adds or removes Like everywhere at once.
         scope.launch {
             SignedIn.state(this@PlaybackService)
@@ -1578,6 +1758,20 @@ class PlaybackService : MediaLibraryService() {
         }
 
         bluetoothTracker.start()
+        if (!screenReceiverRegistered) {
+            val screenFilter = android.content.IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_USER_PRESENT)
+            }
+            androidx.core.content.ContextCompat.registerReceiver(
+                this,
+                screenStateReceiver,
+                screenFilter,
+                androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+            screenReceiverRegistered = true
+        }
         scope.launch {
             // A codec change (LDAC 24-bit ↔ SBC) can flip float output on or off,
             // which needs a sink rebuild, not just a route refresh. Any other real
@@ -1975,6 +2169,7 @@ class PlaybackService : MediaLibraryService() {
             equalizerProcessorA,
             transitionFilterA,
             loudnessA,
+            karaokeA,
             ownsSession = true,
         )
         val sparePlayer = buildPlayer(
@@ -1982,6 +2177,7 @@ class PlaybackService : MediaLibraryService() {
             equalizerProcessorB,
             transitionFilterB,
             loudnessB,
+            karaokeB,
             ownsSession = false,
         )
         player = exoPlayer
@@ -4246,9 +4442,10 @@ class PlaybackService : MediaLibraryService() {
         equalizer: EqualizerProcessor,
         filter: TransitionFilterProcessor,
         loudness: LoudnessProcessor,
+        karaoke: KaraokeProcessor,
         ownsSession: Boolean,
     ): ExoPlayer = ExoPlayer.Builder(this)
-        .setRenderersFactory(silenceSkippingRenderers(spatial, equalizer, filter, loudness))
+        .setRenderersFactory(silenceSkippingRenderers(spatial, equalizer, filter, loudness, karaoke))
         .setMediaSourceFactory(requireNotNull(mediaSourceFactory))
         .setLoadControl(farBufferingLoadControl())
         .setAudioAttributes(AUDIO_ATTRIBUTES, /* handleAudioFocus = */ ownsSession)
@@ -4430,6 +4627,10 @@ class PlaybackService : MediaLibraryService() {
         alreadyAudible: Boolean = false,
     ) {
         val exoPlayer = player ?: return
+        if (AppSettings.karaokeEnabled.value && karaokeSongId != null && mediaItem?.mediaId != karaokeSongId) {
+            karaokeSongId = mediaItem?.mediaId
+        }
+        syncKaraoke()
         syncBoundedContextCursor(exoPlayer, mediaItem)
         if (boundedContextWindow != null && !ListenTogether.state.value.inParty) {
             saveBoundedContextSnapshot(exoPlayer)
@@ -5422,9 +5623,20 @@ class PlaybackService : MediaLibraryService() {
             ) {
                 return@launch
             }
-            val better = withContext(Dispatchers.IO) {
-                QualityUpgrade.lookAgain(mediaId, playingSeconds)
-            } ?: return@launch
+            val better = try {
+                withTimeoutOrNull(UPGRADE_SEARCH_TIMEOUT_MS) {
+                    withContext(Dispatchers.IO) {
+                        QualityUpgrade.lookAgain(mediaId, playingSeconds)
+                    }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                NerdStats.onLosslessRaceEnd(mediaId)
+                throw e
+            }
+            if (better == null) {
+                NerdStats.onLosslessRaceEnd(mediaId)
+                return@launch
+            }
             try {
                 swapIn(mediaId, better)
             } finally {
@@ -7234,7 +7446,7 @@ class PlaybackService : MediaLibraryService() {
             )
         }
 
-        warm(upcomingSongs)
+        com.music.bitchord.playback.mochy.MochyPreloader.refresh(this, player)
     }
 
     /** Audio-version lookups running for the music-only setting, by video id. */
@@ -7640,6 +7852,7 @@ class PlaybackService : MediaLibraryService() {
         equalizer: EqualizerProcessor,
         transition: TransitionFilterProcessor,
         loudness: LoudnessProcessor,
+        karaoke: KaraokeProcessor,
     ) = object : FfmpegFallbackRenderersFactory(this) {
         init {
             // Do not force PCM_FLOAT onto an OEM speaker mixer merely because
@@ -7726,7 +7939,7 @@ class PlaybackService : MediaLibraryService() {
             // them for the same reason: it belongs to the listener and
             // the whole session, while the transition filter belongs to
             // one handoff and has to have the last word on it.
-            val dspChain = DspChain(spatial, equalizer, transition, loudness)
+            val dspChain = DspChain(spatial, equalizer, transition, loudness, karaoke)
             val precision = PrecisionAudioSink(
                 delegate = defaultSink,
                 dspChain = dspChain,
@@ -7984,6 +8197,7 @@ class PlaybackService : MediaLibraryService() {
             equalizerProcessorA,
             transitionFilterA,
             loudnessA,
+            karaokeA,
             ownsSession = true,
         )
         val newSpare = buildPlayer(
@@ -7991,6 +8205,7 @@ class PlaybackService : MediaLibraryService() {
             equalizerProcessorB,
             transitionFilterB,
             loudnessB,
+            karaokeB,
             ownsSession = false,
         )
         player = newActive
@@ -8496,6 +8711,8 @@ class PlaybackService : MediaLibraryService() {
                     discordRpc = null
 
                     if (token == null) return@collectLatest
+                    // Asking WebView for the default user agent can block briefly on first use.
+                    withContext(Dispatchers.IO) { com.music.bitchord.data.discord.SuperProperties.userAgent }
                     discordRpc = DiscordRPC(this@PlaybackService, token)
                     // A presence that only appeared at the next track change
                     // would make turning the switch on look like it had done
@@ -8718,6 +8935,10 @@ class PlaybackService : MediaLibraryService() {
         castPlayback.release()
         closeAudioEffectSession()
         bluetoothTracker.stop()
+        if (screenReceiverRegistered) {
+            runCatching { unregisterReceiver(screenStateReceiver) }
+            screenReceiverRegistered = false
+        }
         audioManager?.unregisterAudioDeviceCallback(outputDeviceCallback)
         partySync?.stop()
         partySync = null
@@ -8735,7 +8956,7 @@ class PlaybackService : MediaLibraryService() {
         serviceLyricsJob = null
         serviceLyrics = null
         cancelPrefetch()
-        trackAnalyzer.release()
+        if (trackAnalyzerDelegate.isInitialized()) trackAnalyzer.release()
         loudnessRetryJob?.cancel()
         // The YouTube Music history entry for whatever was playing, closed out
         // on the same terms as the ListenBrainz submit below: a swipe-away never
@@ -10607,6 +10828,7 @@ class PlaybackService : MediaLibraryService() {
             .build()
 
     private companion object {
+        const val KARAOKE_TICK_MS = 250L
         const val MEDIA_ROOT_ID = "root"
         const val MEDIA_RECENTS_ID = "recents"
         const val MEDIA_QUICK_PICKS_ID = "quick_picks"
@@ -10733,7 +10955,7 @@ class PlaybackService : MediaLibraryService() {
          * follows restarts the same slow walk from zero, so the listener
          * waits *longer* under a tighter cap than a looser one.
          */
-        const val RESOLVE_TIMEOUT_MS = 120_000L
+        const val RESOLVE_TIMEOUT_MS = 35_000L
 
         /**
          * Cap on offering a YouTube track to a higher-ranked source.
@@ -10741,11 +10963,13 @@ class PlaybackService : MediaLibraryService() {
          * Nothing like [RESOLVE_TIMEOUT_MS], because the two are not the same
          * kind of wait: that one bounds the only way to hear the track, this
          * one bounds an optional upgrade over a stream YouTube will serve
-         * anyway. Generous enough for a cold module — index fetch, JS
-         * download, engine init, search, then the stream URL — and short
-         * enough that a dead server costs a pause rather than a stall.
+         * anyway. Short enough that a dead/slow server falls back immediately
+         * instead of leaving playback stuck loading.
          */
-        const val SUBSTITUTE_TIMEOUT_MS = 20_000L
+        const val SUBSTITUTE_TIMEOUT_MS = 8_000L
+
+        /** Outer cap on background QualityUpgrade.lookAgain() searches. */
+        const val UPGRADE_SEARCH_TIMEOUT_MS = 18_000L
 
         /**
          * How much of a track has to be left for a mid-track quality swap to
@@ -10761,13 +10985,9 @@ class PlaybackService : MediaLibraryService() {
 
         /**
          * Longest an upgrade waits on a crossfade before giving up and
-         * checking once more, authoritatively, right at the swap point. Well
-         * past the longest transition either mode plans — 12s for a manual
-         * crossfade, or a Automix's own beat-bounded overlap, plus its arm
-         * lead — so this is a guard against something stuck, not a limit
-         * expected to bind in the ordinary case.
+         * checking once more, authoritatively, right at the swap point.
          */
-        const val UPGRADE_CROSSFADE_WAIT_TIMEOUT_MS = 20_000L
+        const val UPGRADE_CROSSFADE_WAIT_TIMEOUT_MS = 6_000L
 
         /**
          * How long a transition has to have been over before an upgrade may cut
@@ -10856,6 +11076,9 @@ class PlaybackService : MediaLibraryService() {
 
         /** Loaded media bytes an audition needs before its buffered position is believed. */
         const val MIN_PROVEN_LOAD_BYTES = UPGRADE_HEADER_BYTES
+        /** The floor for a fully buffered short track: 32 kbps, below any real stream. */
+        const val MIN_SHORT_TRACK_BYTES_PER_SECOND = 4_000L
+        const val MIN_SHORT_TRACK_BYTES = 16L * 1024
 
         /**
          * Opening fetched after an upgrade so the track stays analysable. Four
@@ -11053,5 +11276,30 @@ internal object PlaybackHyperIslandBridge {
     fun readSnapshot(): com.music.bitchord.ui.BackgroundTrackSnapshot? {
         val svc = activeService ?: return null
         return svc.readDirectPlayerSnapshot()
+    }
+
+    fun readLockScreenSnapshot(): com.music.bitchord.playback.LockScreenPlaybackSnapshot? {
+        val svc = activeService ?: return null
+        return svc.readLockScreenSnapshotInternal()
+    }
+
+    fun togglePlayPause() {
+        activeService?.togglePlayPauseForLockScreen()
+    }
+
+    fun seekTo(positionMs: Long) {
+        activeService?.seekToForLockScreen(positionMs)
+    }
+
+    fun seekPrevious() {
+        activeService?.seekPreviousForLockScreen()
+    }
+
+    fun seekNext() {
+        activeService?.seekNextForLockScreen()
+    }
+
+    fun toggleCurrentLike() {
+        activeService?.toggleLikeForLockScreen()
     }
 }

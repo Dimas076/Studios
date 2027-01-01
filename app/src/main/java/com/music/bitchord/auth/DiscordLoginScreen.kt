@@ -3,8 +3,10 @@ package com.music.bitchord.auth
 import android.annotation.SuppressLint
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.CookieManager
 import android.webkit.JsResult
 import android.webkit.WebChromeClient
+import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
@@ -18,6 +20,38 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.web.QuietWebChromeClient
+
+private val DISCORD_SESSION_ORIGINS = listOf(
+    "https://discord.com",
+    "https://discordapp.com",
+)
+
+/**
+ * Clears Discord's WebView cookies and WebStorage without touching Google's
+ * or Spotify's sessions in the same process-wide jar (BitChord v1.12 a5aa2f05).
+ */
+fun clearDiscordWebSession() {
+    val cookies = runCatching { CookieManager.getInstance() }.getOrNull()
+    if (cookies != null) {
+        DISCORD_SESSION_ORIGINS.forEach { origin ->
+            val names = cookies.getCookie(origin)?.split(";")
+                ?.map { it.substringBefore("=").trim() }
+                ?.filter { it.isNotEmpty() }
+                .orEmpty()
+            for (name in names) {
+                val expired = "$name=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/"
+                cookies.setCookie(origin, expired)
+                cookies.setCookie(origin, "$expired; Domain=.discord.com")
+                cookies.setCookie(origin, "$expired; Domain=.discordapp.com")
+            }
+        }
+        runCatching { cookies.flush() }
+    }
+    runCatching {
+        val storage = WebStorage.getInstance()
+        DISCORD_SESSION_ORIGINS.forEach { storage.deleteOrigin(it) }
+    }
+}
 
 /**
  * Reads the token out of a completed login by dropping an iframe into the page
@@ -217,6 +251,8 @@ fun DiscordLoginScreen(
                         // client we're sitting on doesn't flash up as the
                         // overlay tears down.
                         view.visibility = View.GONE
+                        view.stopLoading()
+                        view.loadUrl("about:blank")
                         onTokenCaptured(token)
                         return true
                     }
@@ -226,6 +262,7 @@ fun DiscordLoginScreen(
                 loadUrl("https://discord.com/login")
             }
         },
+        onRelease = { it.destroy() },
     )
 
     BackHandler(enabled = canGoBack) {

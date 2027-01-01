@@ -15,6 +15,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -44,6 +45,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -71,7 +73,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -90,6 +94,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TileMode
@@ -99,11 +104,16 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -772,35 +782,34 @@ private fun vinylGrooveBands(center: Offset, radius: Float, from: Float, to: Flo
     return Brush.radialGradient(*stops.toTypedArray(), center = center, radius = radius.coerceAtLeast(1f))
 }
 
-private fun DrawScope.drawMochyVinyl(center: Offset, radius: Float, labelFrac: Float) {
+fun DrawScope.drawMochyVinyl(center: Offset, radius: Float, labelFrac: Float) {
+    if (!radius.isFinite() || radius <= 2f) return
     val runOut = (labelFrac + 0.055f).coerceAtMost(0.93f)
     val rimIn = 0.972f
     drawCircle(VinylBlack, radius, center)
     val bandR = (runOut + rimIn) / 2f * radius
-    val band = Stroke(width = (rimIn - runOut) * radius)
+    val bandW = ((rimIn - runOut) * radius).coerceAtLeast(1f)
+    val band = Stroke(width = bandW)
     drawCircle(vinylSheen(center, 0.20f, 5.0, 0.012f), bandR, center, style = band)
     drawCircle(vinylGrooveBands(center, radius, runOut, rimIn, 2.4.dp.toPx()), bandR, center, style = band)
-    drawCircle(
-        Brush.radialGradient(
-            0f to Color.Transparent,
-            0.5f to Color.Black.copy(alpha = 0.14f),
-            1f to Color.Transparent,
-            center = center,
-            radius = max(3f, 1.3.dp.toPx()),
-            tileMode = TileMode.Repeated,
-        ),
-        bandR,
-        center,
-        style = band,
-    )
+    val fineStep = max(3f, 2.6.dp.toPx())
+    val fineStart = runOut * radius
+    val fineEnd = rimIn * radius
+    var r = fineStart
+    val fineStroke = Stroke(width = max(1f, 0.75.dp.toPx()))
+    val fineColor = Color.Black.copy(alpha = 0.14f)
+    while (r < fineEnd) {
+        drawCircle(fineColor, r, center, style = fineStroke)
+        r += fineStep
+    }
     val gap = max(1.5f, radius * 0.0045f)
     for (g in VinylTrackGaps) {
         if (g < runOut + 0.02f || g > rimIn - 0.01f) continue
         drawCircle(Color.Black.copy(alpha = 0.42f), g * radius, center, style = Stroke(gap))
         drawCircle(vinylSheen(center, 0.16f, 140.0), g * radius, center, style = Stroke(gap * 0.55f))
     }
-    drawCircle(vinylSheen(center, 0.06f, 90.0), (labelFrac + runOut) / 2f * radius, center, style = Stroke((runOut - labelFrac) * radius))
-    drawCircle(vinylSheen(center, 0.07f, 5.0), (rimIn + 1f) / 2f * radius, center, style = Stroke((1f - rimIn) * radius))
+    drawCircle(vinylSheen(center, 0.06f, 90.0), (labelFrac + runOut) / 2f * radius, center, style = Stroke(((runOut - labelFrac) * radius).coerceAtLeast(0.5f)))
+    drawCircle(vinylSheen(center, 0.07f, 5.0), (rimIn + 1f) / 2f * radius, center, style = Stroke(((1f - rimIn) * radius).coerceAtLeast(0.5f)))
     drawCircle(vinylSheen(center, 0.32f, 12.0, 0.04f), radius * 0.991f, center, style = Stroke(max(1f, radius * 0.0035f)))
 }
 
@@ -923,7 +932,7 @@ private fun DrawScope.drawMochyTonearmExact(pivot: Offset, degrees: Float, u: Fl
 }
 
 private const val TurntableArcRadius = 1.03f
-private const val TurntableLabelGapDegrees = 3.5f
+private const val TurntableLabelGapDegrees = 5.5f
 
 private fun unitVec(degrees: Float): Offset {
     val r = rad(degrees)
@@ -938,12 +947,14 @@ private fun DrawScope.drawMochyTimeArc(
     grow: Float,
     positionMs: Long,
     durationMs: Long,
+    scrubbing: Boolean,
     measurer: androidx.compose.ui.text.TextMeasurer,
     labelStyle: TextStyle,
 ) {
-    if (alpha <= 0.002f) return
+    if (alpha <= 0.002f || !w.isFinite() || w <= 2f) return
     val radius = w * TurntableArcRadius
-    val stroke = 5.dp.toPx()
+    if (!radius.isFinite() || radius <= 2f || size.width <= 1f || size.height <= 1f) return
+    val stroke = (if (scrubbing) 6.dp else 5.dp).toPx()
     val topLeft = pivot - Offset(radius, radius)
     val arcSize = Size(radius * 2f, radius * 2f)
     val start = StartDegrees + StylusDegrees
@@ -973,7 +984,7 @@ private fun DrawScope.drawMochyTimeArc(
         size = arcSize,
         style = Stroke(stroke, cap = StrokeCap.Round),
     )
-    if (durationMs <= 0L) return
+    if (durationMs <= 1000L) return
     drawMochyArcTimeLabel(formatMochyTime(positionMs), pivot, start - TurntableLabelGapDegrees, radius, alpha, measurer, labelStyle)
     val endAlpha = alpha * ((grow - 0.7f) / 0.3f).coerceIn(0f, 1f)
     if (endAlpha > 0.001f) {
@@ -990,10 +1001,128 @@ private fun DrawScope.drawMochyArcTimeLabel(
     measurer: androidx.compose.ui.text.TextMeasurer,
     style: TextStyle,
 ) {
-    val layout = measurer.measure(text, style.copy(color = style.color.copy(alpha = alpha)))
-    val at = pivot + unitVec(degrees) * radius
-    rotate(degrees - 90f, at) {
-        drawText(layout, topLeft = Offset(at.x - layout.size.width / 2f, at.y - layout.size.height / 2f))
+    if (!radius.isFinite() || radius <= 2f || size.width <= 1f || size.height <= 1f) return
+    runCatching {
+        val layout = measurer.measure(text, style.copy(color = style.color.copy(alpha = alpha)))
+        val at = pivot + unitVec(degrees) * radius
+        rotate(degrees - 90f, at) {
+            drawText(layout, topLeft = Offset(at.x - layout.size.width / 2f, at.y - layout.size.height / 2f))
+        }
+    }
+}
+
+@Composable
+private fun TurntableVinylDisc(
+    parentWidthPx: Float,
+    parentHeightPx: Float,
+    center: Offset,
+    radius: Float,
+    labelFrac: Float,
+    labelSizeDp: Dp,
+    artUrl: String?,
+    spinAngle: () -> Float,
+    slideOffsetPx: () -> Float,
+    density: androidx.compose.ui.unit.Density,
+) {
+    if (!radius.isFinite() || radius <= 2f || labelSizeDp <= 0.dp) return
+    val boxSizePx = radius * 2f * 1.18f
+    val boxSizeDp = with(density) { boxSizePx.toDp() }
+    if (boxSizeDp <= 1.dp) return
+    val labelFracSafe = labelFrac
+    Box(
+        modifier = Modifier
+            .requiredSize(boxSizeDp)
+            .graphicsLayer {
+                translationX = (center.x - parentWidthPx / 2f) + slideOffsetPx()
+                translationY = center.y - parentHeightPx / 2f
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Spacer(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawWithCache {
+                    val c = Offset(size.width / 2f, size.height / 2f)
+                    val shadowCenter = Offset(c.x, c.y + radius * 0.035f)
+                    val shadowR = (radius * 1.09f).coerceAtLeast(1f)
+                    val shadowBrush = Brush.radialGradient(
+                        0.86f to Color.Black.copy(alpha = 0.55f),
+                        1.00f to Color.Transparent,
+                        center = shadowCenter,
+                        radius = shadowR,
+                    )
+                    val runOut = (labelFracSafe + 0.055f).coerceAtMost(0.93f)
+                    val rimIn = 0.972f
+                    val bandR = (runOut + rimIn) / 2f * radius
+                    val bandW = ((rimIn - runOut) * radius).coerceAtLeast(1f)
+                    val band = Stroke(width = bandW)
+                    val sheenMain = vinylSheen(c, 0.20f, 5.0, 0.012f)
+                    val grooves = vinylGrooveBands(c, radius, runOut, rimIn, 2.4.dp.toPx())
+                    val sheenGap = vinylSheen(c, 0.16f, 140.0)
+                    val sheenInner = vinylSheen(c, 0.06f, 90.0)
+                    val sheenOuter = vinylSheen(c, 0.07f, 5.0)
+                    val sheenRim = vinylSheen(c, 0.32f, 12.0, 0.04f)
+                    val fineStep = max(3f, 2.6.dp.toPx())
+                    val fineStart = runOut * radius
+                    val fineEnd = rimIn * radius
+                    val fineStroke = Stroke(width = max(1f, 0.75.dp.toPx()))
+                    val fineColor = Color.Black.copy(alpha = 0.14f)
+                    val gap = max(1.5f, radius * 0.0045f)
+                    val innerR = (labelFracSafe + runOut) / 2f * radius
+                    val innerStroke = Stroke(((runOut - labelFracSafe) * radius).coerceAtLeast(0.5f))
+                    val outerR = (rimIn + 1f) / 2f * radius
+                    val outerStroke = Stroke(((1f - rimIn) * radius).coerceAtLeast(0.5f))
+                    val rimStroke = Stroke(max(1f, radius * 0.0035f))
+                    onDrawBehind {
+                        if (size.width <= 1f || size.height <= 1f || !radius.isFinite() || radius <= 2f) return@onDrawBehind
+                        drawCircle(brush = shadowBrush, radius = shadowR, center = shadowCenter)
+                        drawCircle(VinylBlack, radius, c)
+                        drawCircle(sheenMain, bandR, c, style = band)
+                        drawCircle(grooves, bandR, c, style = band)
+                        var r = fineStart
+                        while (r < fineEnd) {
+                            drawCircle(fineColor, r, c, style = fineStroke)
+                            r += fineStep
+                        }
+                        for (g in VinylTrackGaps) {
+                            if (g < runOut + 0.02f || g > rimIn - 0.01f) continue
+                            drawCircle(Color.Black.copy(alpha = 0.42f), g * radius, c, style = Stroke(gap))
+                            drawCircle(sheenGap, g * radius, c, style = Stroke(gap * 0.55f))
+                        }
+                        drawCircle(sheenInner, innerR, c, style = innerStroke)
+                        drawCircle(sheenOuter, outerR, c, style = outerStroke)
+                        drawCircle(sheenRim, radius * 0.991f, c, style = rimStroke)
+                    }
+                },
+        )
+        Box(
+            modifier = Modifier
+                .size(labelSizeDp)
+                .graphicsLayer {
+                    rotationZ = spinAngle()
+                    clip = true
+                    shape = CircleShape
+                }
+                .background(Color(0xFF202024))
+                .border(1.2.dp, Color.Black.copy(alpha = 0.65f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (!artUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = artUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            Box(
+                Modifier
+                    .size((labelSizeDp * 0.088f).coerceAtLeast(1.dp))
+                    .clip(CircleShape)
+                    .background(Color(0xFF0A0A0C))
+                    .border(0.8.dp, Color.White.copy(alpha = 0.20f), CircleShape),
+            )
+        }
     }
 }
 
@@ -1024,6 +1153,30 @@ fun MochyTurntableStyle(
     val peekAlpha = remember { Animatable(0f) }
     val peekGrow = remember { Animatable(0f) }
     val armAngle = remember { Animatable(StartDegrees) }
+
+    // Full-vinyl horizontal carousel state (moves entire black CD + shadow + label together!)
+    val carouselOffsetPx = remember { Animatable(0f) }
+    var dragOffsetPx by remember { mutableFloatStateOf(0f) }
+    var lastSongId by remember { mutableStateOf(session.song.videoId) }
+    var lastArtUrl by remember { mutableStateOf(session.song.thumbnailUrl) }
+    var lastQueueIndex by remember { mutableIntStateOf(session.queueIndex) }
+    var outgoingArtUrl by remember { mutableStateOf<String?>(null) }
+    var slideDir by remember { mutableFloatStateOf(-1f) } // -1 = next (exits left, enters right), +1 = prev
+    var suppressNextAutoSlide by remember { mutableStateOf(false) }
+    var pendingArtUrl by remember { mutableStateOf<String?>(null) }
+    var pendingSongId by remember { mutableStateOf<String?>(null) }
+
+    val prevSong = if (session.queueIndex > 0) session.queue.getOrNull(session.queueIndex - 1) else null
+    val nextSong = if (session.queueIndex in 0 until session.queue.lastIndex) session.queue.getOrNull(session.queueIndex + 1) else null
+
+    // Safety reset if a swipe-committed track change never lands
+    LaunchedEffect(pendingSongId) {
+        if (pendingSongId != null) {
+            delay(700L)
+            pendingSongId = null
+            pendingArtUrl = null
+        }
+    }
 
     // Auto-peek the curved time arc on song change / playback start (exact Mochy TurntableArm)
     LaunchedEffect(session.song.videoId, session.isPlaying, session.isPreview) {
@@ -1059,21 +1212,36 @@ fun MochyTurntableStyle(
     }
 
     val density = LocalDensity.current
-    val shadowBlur = remember(density) {
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-            with(density) { BlurEffect(5.dp.toPx(), 5.dp.toPx(), TileMode.Clamp) }
-        } else null
+    val shadowBlur = if (session.isPreview) {
+        null
+    } else {
+        remember(density) {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                with(density) { BlurEffect(5.dp.toPx(), 5.dp.toPx(), TileMode.Clamp) }
+            } else null
+        }
     }
 
     val dur = session.safeDurationMs
+    var pendingSeekFrac by remember { mutableStateOf(-1f) }
+    LaunchedEffect(pendingSeekFrac) {
+        if (pendingSeekFrac >= 0f) {
+            delay(420L)
+            pendingSeekFrac = -1f
+        }
+    }
     val curPosMs by remember(position) { derivedStateOf { position.positionMs() } }
     val playedSec by remember(position) { derivedStateOf { position.positionMs() / 1000L } }
-    val shownTimeMs = if (scrubbing) (scrubFraction * dur).toLong() else playedSec * 1000L
+    val shownTimeMs = when {
+        scrubbing -> (scrubFraction * dur).toLong()
+        pendingSeekFrac >= 0f -> (pendingSeekFrac * dur).toLong()
+        else -> playedSec * 1000L
+    }
     val codecBadge = remember(session.outputFormatSummary) { extractMochyCodecBadge(session.outputFormatSummary) }
 
     // Smoothly follow track position; spring on large jumps (song change/seek), snap on small ticks
-    LaunchedEffect(curPosMs, dur, scrubbing) {
-        if (scrubbing) return@LaunchedEffect
+    LaunchedEffect(curPosMs, dur, scrubbing, pendingSeekFrac) {
+        if (scrubbing || pendingSeekFrac >= 0f) return@LaunchedEffect
         val target = StartDegrees + (EndDegrees - StartDegrees) * (curPosMs.toFloat() / dur).coerceIn(0f, 1f)
         if (abs(target - armAngle.value) > 1.5f) {
             armAngle.animateTo(target, spring(dampingRatio = 0.9f, stiffness = 120f))
@@ -1089,23 +1257,15 @@ fun MochyTurntableStyle(
         val jointY = pivot.y + uy * (u * ArmLength)
         val headX = jointX + cos(rad(degrees + ArmHeadBend)) * (u * ArmHeadLength * 0.5f)
         val headY = jointY + sin(rad(degrees + ArmHeadBend)) * (u * ArmHeadLength * 0.5f)
-        if (hypot(p.x - headX, p.y - headY) < u * ArmHeadLength * 0.5f + slop * 0.5f) return true
+        if (hypot(p.x - headX, p.y - headY) < u * ArmHeadLength * 0.5f + slop * 0.85f) return true
         val rx = p.x - pivot.x
         val ry = p.y - pivot.y
         val along = rx * ux + ry * uy
-        if (along < u * 0.12f || along > u * ArmLength) return false
+        if (along < u * 0.08f || along > u * (ArmLength + 0.06f)) return false
         return abs(ry * ux - rx * uy) < slop
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .mochySongSwipe(
-                enabled = !session.isPreview && !menuOpen && !scrubbing,
-                onNext = actions.onNext,
-                onPrevious = actions.onPrevious,
-            ),
-    ) {
+    Box(modifier = modifier.fillMaxSize()) {
         MochyBackdrop(
             artworkUrl = session.song.thumbnailUrl,
             tones = tones,
@@ -1123,8 +1283,37 @@ fun MochyTurntableStyle(
             val vinylCenter = if (isWide) Offset(u * 0.24f, hPx * 0.50f) else Offset(u * RecordX, u * RecordY)
             val pivot = if (isWide) Offset(u * 0.92f, hPx * 0.14f) else Offset(u * PivotX, u * PivotY)
             val labelFrac = RecordArt
-            val labelSizeDp = with(density) { (vinylRadius * 2f * labelFrac * 0.72f).toDp() }
-            val hostView = androidx.compose.ui.platform.LocalView.current
+            val labelSizeDp = with(density) { (vinylRadius * 2f * labelFrac).toDp() }
+            // Exact Mochy DiscCoverStack spacing so full vinyl clears viewport completely
+            val discSpacingPx = max(wPx - vinylCenter.x + vinylRadius, vinylCenter.x + vinylRadius) + wPx * 0.08f
+
+            // Programmatic track changes (Next/Prev buttons or auto-advance) also slide the entire black vinyl CD
+            LaunchedEffect(session.song.videoId, discSpacingPx) {
+                if (session.song.videoId == lastSongId) return@LaunchedEffect
+                if (suppressNextAutoSlide) {
+                    suppressNextAutoSlide = false
+                    pendingArtUrl = null
+                    pendingSongId = null
+                    lastSongId = session.song.videoId
+                    lastArtUrl = session.song.thumbnailUrl
+                    lastQueueIndex = session.queueIndex
+                    return@LaunchedEffect
+                }
+                val dir = when {
+                    lastQueueIndex >= 0 && session.queueIndex >= 0 && session.queueIndex < lastQueueIndex -> 1f
+                    else -> -1f
+                }
+                outgoingArtUrl = lastArtUrl
+                slideDir = dir
+                lastSongId = session.song.videoId
+                lastArtUrl = session.song.thumbnailUrl
+                lastQueueIndex = session.queueIndex
+                carouselOffsetPx.snapTo(-dir * discSpacingPx)
+                carouselOffsetPx.animateTo(0f, spring(dampingRatio = 0.86f, stiffness = 210f))
+                outgoingArtUrl = null
+            }
+
+            val hostView = LocalView.current
             val edgeWPx = with(density) { 48.dp.toPx().toInt() }
             val maxExclH = with(density) { 196.dp.toPx().toInt() }
             val exclMid = ((vinylCenter.y + vinylRadius * 0.20f).toInt()).coerceAtLeast(0)
@@ -1134,163 +1323,302 @@ fun MochyTurntableStyle(
             val exclRight = (wPx.toInt() - edgeWPx).coerceAtLeast(0)
             androidx.compose.runtime.DisposableEffect(session.isPreview, isWide, hostView, exclTop, exclBot, exclRight) {
                 if (!session.isPreview && !isWide && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-                    hostView.systemGestureExclusionRects = listOf(
-                        android.graphics.Rect(0, exclTop, edgeWPx, exclBot),
-                        android.graphics.Rect(exclRight, exclTop, wPx.toInt(), exclBot),
-                    )
+                    val safeW = wPx.toInt().coerceAtLeast(0)
+                    val safeEdge = minOf(edgeWPx, safeW).coerceAtLeast(0)
+                    val safeRight = exclRight.coerceIn(0, safeW)
+                    runCatching {
+                        hostView.systemGestureExclusionRects = listOf(
+                            android.graphics.Rect(0, exclTop, safeEdge, exclBot),
+                            android.graphics.Rect(safeRight, exclTop, safeW, exclBot),
+                        )
+                    }
                 }
                 onDispose {
-                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-                        hostView.systemGestureExclusionRects = emptyList()
+                    if (!session.isPreview && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                        runCatching { hostView.systemGestureExclusionRects = emptyList() }
                     }
                 }
             }
 
             val gestureGuard = LocalMochyGestureGuard.current
+            val latestSession by androidx.compose.runtime.rememberUpdatedState(session)
+            val latestActions by androidx.compose.runtime.rememberUpdatedState(actions)
+            val latestPrevSong by androidx.compose.runtime.rememberUpdatedState(prevSong)
+            val latestNextSong by androidx.compose.runtime.rememberUpdatedState(nextSong)
+            val latestDur by androidx.compose.runtime.rememberUpdatedState(dur)
+            val latestMenuOpen by androidx.compose.runtime.rememberUpdatedState(menuOpen)
+
+            val totalCarouselOffset by remember { derivedStateOf { dragOffsetPx + carouselOffsetPx.value } }
+            val showDragNext by remember { derivedStateOf { outgoingArtUrl == null && totalCarouselOffset < -0.5f } }
+            val showDragPrev by remember { derivedStateOf { outgoingArtUrl == null && totalCarouselOffset > 0.5f } }
+
+            var pillsRect by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+            var menuBtnRect by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+            var boxOrigin by remember { mutableStateOf(Offset.Zero) }
+            val latestPillsRect by androidx.compose.runtime.rememberUpdatedState(pillsRect)
+            val latestMenuBtnRect by androidx.compose.runtime.rememberUpdatedState(menuBtnRect)
+
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .pointerInput(dur, session.isPreview, u, pivot, gestureGuard) {
-                        if (session.isPreview) return@pointerInput
-                        val grabPx = 36.dp.toPx()
-                        val arcBandPx = 64.dp.toPx()
-                        val slop = viewConfiguration.touchSlop
-                        awaitEachGesture {
-                            // Claim on Initial pass before ModalBottomSheet, song swipe, or long-press can intercept
-                            val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
-                            val d = hypot(down.position.x - vinylCenter.x, down.position.y - vinylCenter.y)
-                            val dPivot = hypot(down.position.x - pivot.x, down.position.y - pivot.y)
-                            val onArm = isOnTurntableArm(down.position, pivot, armAngle.value, u, grabPx)
-                            val onArc = !isWide && abs(dPivot - u * TurntableArcRadius) < arcBandPx && down.position.y < vinylCenter.y + vinylRadius * 0.95f
-                            val onVinyl = d in (vinylRadius * 0.20f)..(vinylRadius * 1.18f)
-                            if (!onArm && !onArc && !onVinyl) return@awaitEachGesture
+                    .onGloballyPositioned { coords ->
+                        if (coords.isAttached) {
+                            boxOrigin = coords.boundsInRoot().topLeft
+                        }
+                    }
+                    .then(
+                        if (session.isPreview) {
+                            Modifier
+                        } else {
+                            Modifier.pointerInput(isWide, u, pivot, vinylCenter, vinylRadius, discSpacingPx, wPx, hPx, gestureGuard) {
+                                val grabPx = 46.dp.toPx()
+                                val arcBandPx = 54.dp.toPx() // 108.dp wide generous curved hitbox
+                                val bottomControlZonePx = 112.dp.toPx()
+                                val controlPad = 16.dp.toPx()
+                                val slop = viewConfiguration.touchSlop
+                                val arcStart = StartDegrees + StylusDegrees
+                                val arcEnd = EndDegrees + StylusDegrees
+                                val arcMin = minOf(arcStart, arcEnd) - 18f
+                                val arcMax = maxOf(arcStart, arcEnd) + 18f
 
-                            val directGrab = onArm || onArc
-                            val startDeg = armAngle.value
-                            if (!directGrab) {
-                                // On the record face: keep taps/vertical drags free, claim horizontal drag on Initial to scrub smoothly
+                        awaitEachGesture {
+                            if (latestSession.isPreview || latestMenuOpen) return@awaitEachGesture
+                            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+
+                            // Never steal touches from Love / Prev / Play / Next pills or menu chevron!
+                            val pRect = latestPillsRect
+                            if (pRect != null && pRect.inflate(controlPad).contains(down.position)) {
+                                return@awaitEachGesture
+                            }
+                            val mRect = latestMenuBtnRect
+                            if (mRect != null && mRect.inflate(controlPad).contains(down.position)) {
+                                return@awaitEachGesture
+                            }
+
+                            val dPivot = hypot(down.position.x - pivot.x, down.position.y - pivot.y)
+                            val touchDeg = deg(atan2(down.position.y - pivot.y, down.position.x - pivot.x))
+                            val onArm = isOnTurntableArm(down.position, pivot, armAngle.value, u, grabPx)
+                            val onArc = abs(dPivot - u * TurntableArcRadius) < arcBandPx &&
+                                touchDeg in arcMin..arcMax
+
+                            if (onArm || onArc) {
+                                // Dedicated timeline scrubber: immediately consume so nothing else can steal the gesture
+                                down.consume()
+                                gestureGuard?.begin()
+                                try {
+                                    scrubbing = true
+                                    pendingSeekFrac = -1f
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    scope.launch { armAngle.stop() }
+                                    scope.launch { lifted.animateTo(1f, tween(180)) }
+                                    scope.launch {
+                                        peekGrow.snapTo(1f)
+                                        peekAlpha.animateTo(1f, tween(180))
+                                    }
+                                    var lastTick = -1L
+                                    val grabbedOffset = if (onArm) armAngle.value - touchDeg else 0f
+                                    val span = (EndDegrees - StartDegrees).takeIf { abs(it) > 0.01f } ?: 1f
+
+                                    fun applyDegrees(raw: Float) {
+                                        val next = raw.coerceIn(minOf(StartDegrees, EndDegrees), maxOf(StartDegrees, EndDegrees))
+                                        val f = ((next - StartDegrees) / span).coerceIn(0f, 1f)
+                                        scrubFraction = f
+                                        scope.launch { armAngle.snapTo(next) }
+                                        val tick = ((f * latestDur) / 10_000L).toLong()
+                                        if (tick != lastTick) {
+                                            if (lastTick >= 0L) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            lastTick = tick
+                                        }
+                                    }
+
+                                    if (onArc) {
+                                        applyDegrees(touchDeg - StylusDegrees)
+                                    } else {
+                                        scrubFraction = ((armAngle.value - StartDegrees) / span).coerceIn(0f, 1f)
+                                    }
+
+                                    while (true) {
+                                        val ev = awaitPointerEvent(PointerEventPass.Initial)
+                                        val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                                        ch.consume()
+                                        if (!ch.pressed) break
+                                        val curDeg = deg(atan2(ch.position.y - pivot.y, ch.position.x - pivot.x))
+                                        val raw = if (onArm) curDeg + grabbedOffset else curDeg - StylusDegrees
+                                        applyDegrees(raw)
+                                    }
+                                    pendingSeekFrac = scrubFraction
+                                    latestActions.onSeekTo((scrubFraction * latestDur).toLong())
+                                } finally {
+                                    scrubbing = false
+                                    gestureGuard?.end()
+                                    scope.launch {
+                                        delay(450L)
+                                        lifted.animateTo(0f, tween(320))
+                                        delay(1_350L)
+                                        if (!scrubbing) peekAlpha.animateTo(0f, tween(420))
+                                    }
+                                }
+                            } else {
+                                // Full-vinyl horizontal carousel swipe anywhere outside timeline arc/arm, pills, and bottom card deck
+                                if (down.position.y > hPx - bottomControlZonePx) return@awaitEachGesture
+                                val tracker = VelocityTracker()
+                                tracker.addPosition(down.uptimeMillis, down.position)
+                                var dragging = false
                                 while (true) {
-                                    val ev = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                                    val ev = awaitPointerEvent(PointerEventPass.Initial)
                                     val ch = ev.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
                                     if (!ch.pressed) return@awaitEachGesture
                                     val delta = ch.position - down.position
-                                    if (delta.getDistance() < slop * 0.6f) continue
-                                    if (abs(delta.x) <= abs(delta.y)) return@awaitEachGesture
+                                    if (delta.getDistance() < slop) continue
+                                    if (abs(delta.x) <= abs(delta.y) * 1.15f) return@awaitEachGesture
                                     ch.consume()
+                                    tracker.addPosition(ch.uptimeMillis, ch.position)
+                                    dragging = true
                                     break
                                 }
-                            } else {
-                                down.consume()
-                            }
+                                if (!dragging) return@awaitEachGesture
 
-                            gestureGuard?.begin()
-                            try {
-                                scrubbing = true
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                scope.launch { armAngle.stop() }
-                                scope.launch { lifted.animateTo(1f, tween(180)) }
-                                scope.launch {
-                                    peekGrow.snapTo(1f)
-                                    peekAlpha.animateTo(1f, tween(180))
-                                }
-                                var lastTick = -1L
-                                val grabbedOffset = if (onArm) armAngle.value - deg(atan2(down.position.y - pivot.y, down.position.x - pivot.x)) else 0f
-                                val span = (EndDegrees - StartDegrees).takeIf { abs(it) > 0.01f } ?: 1f
-
-                                fun applyDegrees(raw: Float) {
-                                    val next = raw.coerceIn(minOf(StartDegrees, EndDegrees), maxOf(StartDegrees, EndDegrees))
-                                    val f = ((next - StartDegrees) / span).coerceIn(0f, 1f)
-                                    scrubFraction = f
-                                    scope.launch { armAngle.snapTo(next) }
-                                    val tick = ((f * dur) / 10_000L).toLong()
-                                    if (tick != lastTick) {
-                                        if (lastTick >= 0L) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        lastTick = tick
+                                gestureGuard?.begin()
+                                try {
+                                    val s = latestSession
+                                    scope.launch { carouselOffsetPx.stop() }
+                                    dragOffsetPx = 0f
+                                    var prevX = down.position.x
+                                    while (true) {
+                                        val ev = awaitPointerEvent(PointerEventPass.Initial)
+                                        val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                                        ch.consume()
+                                        if (!ch.pressed) break
+                                        tracker.addPosition(ch.uptimeMillis, ch.position)
+                                        val dx = ch.position.x - prevX
+                                        prevX = ch.position.x
+                                        val next = dragOffsetPx + dx
+                                        dragOffsetPx = when {
+                                            next < 0f && !s.hasNext -> next * 0.22f
+                                            next > 0f && !s.hasPrevious -> next * 0.22f
+                                            else -> next
+                                        }
                                     }
-                                }
-
-                                if (onArc) {
-                                    applyDegrees(deg(atan2(down.position.y - pivot.y, down.position.x - pivot.x)))
-                                } else {
-                                    scrubFraction = ((armAngle.value - StartDegrees) / span).coerceIn(0f, 1f)
-                                }
-
-                                while (true) {
-                                    val ev = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
-                                    val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
-                                    ch.consume()
-                                    if (!ch.pressed) break
-                                    val raw = when {
-                                        onArm -> deg(atan2(ch.position.y - pivot.y, ch.position.x - pivot.x)) + grabbedOffset
-                                        onArc -> deg(atan2(ch.position.y - pivot.y, ch.position.x - pivot.x))
-                                        else -> startDeg + (ch.position.x - down.position.x) / u * (EndDegrees - StartDegrees)
+                                    val vx = tracker.calculateVelocity().x
+                                    val rawOff = dragOffsetPx
+                                    val threshold = wPx * 0.20f
+                                    val goNext = (rawOff < -threshold || vx < -520f) && s.hasNext
+                                    val goPrev = (rawOff > threshold || vx > 520f) && s.hasPrevious
+                                    if (goNext || goPrev) {
+                                        val targetDir = if (goNext) -1f else 1f
+                                        val targetSong = if (goNext) latestNextSong else latestPrevSong
+                                        outgoingArtUrl = lastArtUrl
+                                        pendingArtUrl = targetSong?.thumbnailUrl
+                                        pendingSongId = targetSong?.videoId
+                                        slideDir = targetDir
+                                        suppressNextAutoSlide = true
+                                        dragOffsetPx = 0f
+                                        scope.launch {
+                                            carouselOffsetPx.snapTo(rawOff)
+                                            carouselOffsetPx.animateTo(
+                                                targetDir * discSpacingPx,
+                                                spring(dampingRatio = 0.86f, stiffness = 215f),
+                                            )
+                                            if (goNext) latestActions.onNext() else latestActions.onPrevious()
+                                            outgoingArtUrl = null
+                                            carouselOffsetPx.snapTo(0f)
+                                        }
+                                    } else {
+                                        dragOffsetPx = 0f
+                                        scope.launch {
+                                            carouselOffsetPx.snapTo(rawOff)
+                                            carouselOffsetPx.animateTo(0f, spring(dampingRatio = 0.80f, stiffness = 360f))
+                                        }
                                     }
-                                    applyDegrees(raw)
-                                }
-                                actions.onSeekTo((scrubFraction * dur).toLong())
-                            } finally {
-                                scrubbing = false
-                                gestureGuard?.end()
-                                scope.launch {
-                                    delay(450L)
-                                    lifted.animateTo(0f, tween(320))
-                                    delay(1_350L)
-                                    if (!scrubbing) peekAlpha.animateTo(0f, tween(420))
+                                } finally {
+                                    gestureGuard?.end()
                                 }
                             }
                         }
-                    },
+                    }
+                        }
+                    ),
             ) {
-                // Static grooves & specular sheen
-                Canvas(Modifier.fillMaxSize()) {
-                    drawMochyVinyl(vinylCenter, vinylRadius, labelFrac * 0.72f)
-                }
-
-                // Rotating center album label with horizontal song slide transition (vid4 00:18!)
-                AnimatedContent(
-                    targetState = session.song.thumbnailUrl to session.song.videoId,
-                    transitionSpec = {
-                        (slideInHorizontally(tween(340)) { it / 2 } + fadeIn(tween(260))) togetherWith
-                            (slideOutHorizontally(tween(300)) { -it / 2 } + fadeOut(tween(220)))
-                    },
-                    label = "turntableLabel",
-                ) { (artUrl, _) ->
-                    Box(
-                        modifier = Modifier
-                            .size(labelSizeDp)
-                            .graphicsLayer {
-                                translationX = vinylCenter.x - (labelSizeDp.toPx() / 2f)
-                                translationY = vinylCenter.y - (labelSizeDp.toPx() / 2f)
-                                rotationZ = spinAngle.floatValue
-                                clip = true
-                                shape = CircleShape
-                            }
-                            .background(Color(0xFF202024)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        AsyncImage(
-                            model = artUrl,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                        Box(
-                            Modifier
-                                .size(labelSizeDp * 0.085f)
-                                .clip(CircleShape)
-                                .background(Color(0xFF0A0A0C)),
+                val deckOffset = if (isWide) 0f else with(density) { 42.dp.toPx() }
+                // Full-vinyl horizontal carousel layers (centered so translationX/Y places disc center exactly at vinylCenter!)
+                Box(
+                    modifier = Modifier.fillMaxSize().graphicsLayer { translationY = -deckOffset * 0f },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    // Outgoing disc sliding out
+                    val outUrl = outgoingArtUrl
+                    if (outUrl != null) {
+                        TurntableVinylDisc(
+                            parentWidthPx = wPx,
+                            parentHeightPx = hPx,
+                            center = vinylCenter,
+                            radius = vinylRadius,
+                            labelFrac = labelFrac,
+                            labelSizeDp = labelSizeDp,
+                            artUrl = outUrl,
+                            spinAngle = { spinAngle.floatValue },
+                            slideOffsetPx = { totalCarouselOffset + slideDir * discSpacingPx },
+                            density = density,
                         )
                     }
+
+                    // Next disc waiting off-right during active drag
+                    if (showDragNext && nextSong != null) {
+                        TurntableVinylDisc(
+                            parentWidthPx = wPx,
+                            parentHeightPx = hPx,
+                            center = vinylCenter,
+                            radius = vinylRadius,
+                            labelFrac = labelFrac,
+                            labelSizeDp = labelSizeDp,
+                            artUrl = nextSong.thumbnailUrl,
+                            spinAngle = { spinAngle.floatValue },
+                            slideOffsetPx = { totalCarouselOffset + discSpacingPx },
+                            density = density,
+                        )
+                    }
+
+                    // Prev disc waiting off-left during active drag
+                    if (showDragPrev && prevSong != null) {
+                        TurntableVinylDisc(
+                            parentWidthPx = wPx,
+                            parentHeightPx = hPx,
+                            center = vinylCenter,
+                            radius = vinylRadius,
+                            labelFrac = labelFrac,
+                            labelSizeDp = labelSizeDp,
+                            artUrl = prevSong.thumbnailUrl,
+                            spinAngle = { spinAngle.floatValue },
+                            slideOffsetPx = { totalCarouselOffset - discSpacingPx },
+                            density = density,
+                        )
+                    }
+
+                    // Current active disc
+                    TurntableVinylDisc(
+                        parentWidthPx = wPx,
+                        parentHeightPx = hPx,
+                        center = vinylCenter,
+                        radius = vinylRadius,
+                        labelFrac = labelFrac,
+                        labelSizeDp = labelSizeDp,
+                        artUrl = pendingArtUrl ?: session.song.thumbnailUrl,
+                        spinAngle = { spinAngle.floatValue },
+                        slideOffsetPx = { totalCarouselOffset },
+                        density = density,
+                    )
                 }
 
                 // Slab arm base
                 Canvas(Modifier.fillMaxSize()) {
-                    if (!isWide) drawArmBaseSlab(u)
+                    if (!isWide && u.isFinite() && u > 2f && size.width > 1f && size.height > 1f) {
+                        drawArmBaseSlab(u)
+                    }
                 }
 
-                // Exact Mochy curved time arc & tangent timestamps right outside stylus path (vid4 00:00–00:09)
-                if (!isWide) {
-                    Canvas(Modifier.fillMaxSize()) {
+                // Curved time arc (auto-peeks on song start/change and lights up while dragging/scrubbing)
+                Canvas(Modifier.fillMaxSize()) {
+                    if (u.isFinite() && u > 2f && size.width > 1f && size.height > 1f) {
                         val arcA = maxOf(lifted.value, peekAlpha.value)
                         drawMochyTimeArc(
                             pivot = pivot,
@@ -1300,27 +1628,40 @@ fun MochyTurntableStyle(
                             grow = if (scrubbing || lifted.value >= peekAlpha.value) 1f else peekGrow.value,
                             positionMs = shownTimeMs,
                             durationMs = dur,
+                            scrubbing = scrubbing,
                             measurer = textMeasurer,
                             labelStyle = arcLabelStyle,
                         )
                     }
                 }
 
-                // Lifted soft blurred shadow under the tonearm
+                // Lifted soft blurred shadow under the tonearm (lifts gently while vinyl slides beneath!)
                 Spacer(
                     Modifier
                         .fillMaxSize()
                         .graphicsLayer {
-                            val lift = lifted.value
-                            val shift = u * (0.012f + 0.024f * lift)
-                            transformOrigin = TransformOrigin(pivot.x / size.width.coerceAtLeast(1f), pivot.y / size.height.coerceAtLeast(1f))
+                            if (size.width <= 1f || size.height <= 1f || !u.isFinite() || u <= 2f) {
+                                alpha = 0f
+                                renderEffect = null
+                                return@graphicsLayer
+                            }
+                            val away = (abs(totalCarouselOffset) / discSpacingPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                            val effLift = maxOf(lifted.value, (away * 2.5f).coerceAtMost(0.65f))
+                            val shift = u * (0.012f + 0.024f * effLift)
+                            val ox = (pivot.x / size.width).takeIf { it.isFinite() }?.coerceIn(-2f, 3f) ?: 0.5f
+                            val oy = (pivot.y / size.height).takeIf { it.isFinite() }?.coerceIn(-2f, 3f) ?: 0.5f
+                            transformOrigin = TransformOrigin(ox, oy)
                             rotationZ = armAngle.value - StartDegrees
                             translationX = shift * 0.55f
                             translationY = shift * 1.1f
-                            alpha = (if (shadowBlur != null) 0.8f else 0.42f) - 0.2f * lift
+                            alpha = (if (shadowBlur != null) 0.8f else 0.42f) - 0.2f * effLift
                             renderEffect = shadowBlur
                         }
-                        .drawBehind { drawMochyTonearmExact(pivot, StartDegrees, u, silhouette = true) },
+                        .drawBehind {
+                            if (size.width > 1f && size.height > 1f && u.isFinite() && u > 2f) {
+                                drawMochyTonearmExact(pivot, StartDegrees, u, silhouette = true)
+                            }
+                        },
                 )
 
                 // Exact metallic tonearm rotating smoothly about pivot via GPU layer
@@ -1328,17 +1669,30 @@ fun MochyTurntableStyle(
                     Modifier
                         .fillMaxSize()
                         .graphicsLayer {
-                            val s = 1f + 0.012f * lifted.value
+                            if (size.width <= 1f || size.height <= 1f || !u.isFinite() || u <= 2f) {
+                                alpha = 0f
+                                return@graphicsLayer
+                            }
+                            val away = (abs(totalCarouselOffset) / discSpacingPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                            val effLift = maxOf(lifted.value, (away * 2.5f).coerceAtMost(0.65f))
+                            val s = 1f + 0.012f * effLift
                             scaleX = s
                             scaleY = s
-                            transformOrigin = TransformOrigin(pivot.x / size.width.coerceAtLeast(1f), pivot.y / size.height.coerceAtLeast(1f))
+                            val ox = (pivot.x / size.width).takeIf { it.isFinite() }?.coerceIn(-2f, 3f) ?: 0.5f
+                            val oy = (pivot.y / size.height).takeIf { it.isFinite() }?.coerceIn(-2f, 3f) ?: 0.5f
+                            transformOrigin = TransformOrigin(ox, oy)
                             rotationZ = armAngle.value - StartDegrees
+                            alpha = 1f
                         }
-                        .drawBehind { drawMochyTonearmExact(pivot, StartDegrees, u, silhouette = false) },
+                        .drawBehind {
+                            if (size.width > 1f && size.height > 1f && u.isFinite() && u > 2f) {
+                                drawMochyTonearmExact(pivot, StartDegrees, u, silhouette = false)
+                            }
+                        },
                 )
             }
 
-            // Exact Mochy top-center handle pill (vid4!)
+            // Exact Mochy top-center handle pill (Photo 2!)
             if (!session.isPreview) {
                 Box(
                     modifier = Modifier
@@ -1361,19 +1715,40 @@ fun MochyTurntableStyle(
                         .padding(end = 26.dp, bottom = 24.dp, start = 16.dp),
                     verticalAlignment = Alignment.Bottom,
                 ) {
-                    MochyDrawableCircle(
-                        iconRes = R.drawable.expand_less,
-                        onClick = { menuOpen = !menuOpen },
-                        size = 43.dp,
-                        iconSize = 20.dp,
-                        fill = Color.White.copy(alpha = 0.08f),
-                        tint = Color.White.copy(alpha = 0.90f),
-                    )
+                    Box(
+                        Modifier.onGloballyPositioned { coords ->
+                            menuBtnRect = coords.boundsInRoot().translate(-boxOrigin)
+                        },
+                    ) {
+                        MochyDrawableCircle(
+                            iconRes = R.drawable.expand_less,
+                            onClick = { menuOpen = !menuOpen },
+                            size = 43.dp,
+                            iconSize = 20.dp,
+                            fill = Color.White.copy(alpha = 0.08f),
+                            tint = Color.White.copy(alpha = 0.90f),
+                        )
+                    }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        MochyTurntableTitleBlock(session.song.title, session.song.artist, codecBadge)
+                        MochyTurntableTitleBlock(
+                            title = session.song.title,
+                            artist = session.song.artist,
+                            codecBadge = codecBadge,
+                            onArtistClick = if (!session.isPreview && actions.onOpenArtist != null && session.song.artist.isNotBlank()) {
+                                { actions.onOpenArtist.invoke(session.song.artistId, session.song.artist) }
+                            } else null,
+                        )
                         Spacer(Modifier.height(14.dp))
-                        MochyTurntablePills(session, actions, tones, horizontal = true)
+                        MochyTurntablePills(
+                            session,
+                            actions,
+                            tones,
+                            horizontal = true,
+                            modifier = Modifier.onGloballyPositioned { coords ->
+                                pillsRect = coords.boundsInRoot().translate(-boxOrigin)
+                            },
+                        )
                     }
                 }
             } else {
@@ -1388,28 +1763,67 @@ fun MochyTurntableStyle(
                             .fillMaxWidth()
                             .padding(horizontal = 30.dp),
                     ) {
-                        MochyTurntablePills(session, actions, tones, horizontal = false, modifier = Modifier.align(Alignment.End))
+                        MochyTurntablePills(
+                            session,
+                            actions,
+                            tones,
+                            horizontal = false,
+                            modifier = Modifier
+                                .align(Alignment.End)
+                                .onGloballyPositioned { coords ->
+                                    pillsRect = coords.boundsInRoot().translate(-boxOrigin)
+                                },
+                        )
                         Spacer(Modifier.height(15.dp))
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            MochyDrawableCircle(
-                                iconRes = R.drawable.expand_less,
-                                onClick = { menuOpen = !menuOpen },
-                                size = 43.dp,
-                                iconSize = 20.dp,
-                                fill = Color.White.copy(alpha = 0.08f),
-                                tint = Color.White.copy(alpha = 0.90f),
-                            )
-                            Spacer(Modifier.width(14.dp))
-                            AnimatedContent(
-                                targetState = Triple(session.song.videoId, session.song.title, session.song.artist),
-                                transitionSpec = {
-                                    (slideInHorizontally(tween(300)) { it / 3 } + fadeIn(tween(240))) togetherWith
-                                        (slideOutHorizontally(tween(240)) { -it / 3 } + fadeOut(tween(180)))
+                            Box(
+                                Modifier.onGloballyPositioned { coords ->
+                                    menuBtnRect = coords.boundsInRoot().translate(-boxOrigin)
                                 },
-                                modifier = Modifier.weight(1f),
-                                label = "turntableTitle",
-                            ) { (_, title, artist) ->
-                                MochyTurntableTitleBlock(title, artist, codecBadge)
+                            ) {
+                                MochyDrawableCircle(
+                                    iconRes = R.drawable.expand_less,
+                                    onClick = { menuOpen = !menuOpen },
+                                    size = 43.dp,
+                                    iconSize = 20.dp,
+                                    fill = Color.White.copy(alpha = 0.08f),
+                                    tint = Color.White.copy(alpha = 0.90f),
+                                )
+                            }
+                            Spacer(Modifier.width(14.dp))
+                            if (session.isPreview) {
+                                Box(modifier = Modifier.weight(1f)) {
+                                    MochyTurntableTitleBlock(
+                                        title = session.song.title,
+                                        artist = session.song.artist,
+                                        codecBadge = codecBadge,
+                                        onArtistClick = null,
+                                    )
+                                }
+                            } else {
+                                AnimatedContent(
+                                    targetState = Triple(session.song.videoId, session.song.title, session.song.artist),
+                                    transitionSpec = {
+                                        (slideInHorizontally(tween(300)) { it / 3 } + fadeIn(tween(240))) togetherWith
+                                            (slideOutHorizontally(tween(240)) { -it / 3 } + fadeOut(tween(180)))
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .graphicsLayer {
+                                            translationX = dragOffsetPx * 0.25f
+                                            alpha = 1f - (abs(dragOffsetPx) / discSpacingPx.coerceAtLeast(1f)).coerceIn(0f, 0.85f)
+                                        },
+                                    label = "turntableTitle",
+                                ) { (_, title, artist) ->
+                                    MochyTurntableTitleBlock(
+                                        title = title,
+                                        artist = artist,
+                                        codecBadge = codecBadge,
+                                        onArtistClick = if (actions.onOpenArtist != null && artist.isNotBlank()) {
+                                            { actions.onOpenArtist.invoke(session.song.artistId, artist) }
+                                        } else null,
+                                    )
+                                }
                             }
                         }
                     }
@@ -1450,6 +1864,7 @@ private fun MochyTurntableTitleBlock(
     title: String,
     artist: String,
     codecBadge: String?,
+    onArtistClick: (() -> Unit)? = null,
 ) {
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1462,16 +1877,9 @@ private fun MochyTurntableTitleBlock(
                 fontWeight = FontWeight.Bold,
                 letterSpacing = (-0.035).em,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .weight(1f, fill = false)
-                    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
-                    .drawWithContent {
-                        drawContent()
-                        drawRect(
-                            brush = Brush.horizontalGradient(0.86f to Color.Black, 1f to Color.Transparent),
-                            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
-                        )
-                    }
                     .basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2500, repeatDelayMillis = 2500, velocity = 26.dp),
             )
             if (codecBadge != null) {
@@ -1490,6 +1898,7 @@ private fun MochyTurntableTitleBlock(
                 letterSpacing = (-0.02).em,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = if (onArtistClick != null) Modifier.clickable(onClick = onArtistClick) else Modifier,
             )
         }
     }

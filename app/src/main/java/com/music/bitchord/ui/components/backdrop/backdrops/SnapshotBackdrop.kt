@@ -148,8 +148,10 @@ fun Modifier.snapshotBackdropSource(backdrop: SnapshotBackdrop, floor: Color = C
                     // Only if nothing asked again, or let go, in the meantime.
                     val still = layer.toImageBitmap()
                     if (backdrop.handled == request && backdrop.generation == generation) backdrop.image = still
+                } catch (_: Throwable) {
+                    // Surface or graphics context may already be torn down on Android 14–16.
                 } finally {
-                    graphicsContext.releaseGraphicsLayer(layer)
+                    runCatching { graphicsContext.releaseGraphicsLayer(layer) }
                 }
             }
         }

@@ -5,12 +5,14 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Bitmap
 import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -47,6 +49,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Text
@@ -80,11 +83,15 @@ import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -93,28 +100,42 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import coil3.imageLoader
 import coil3.request.ImageRequest
+import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.request.transformations
+import coil3.toBitmap
 import coil3.size.Size as CoilSize
 import com.music.bitchord.R
+import com.music.bitchord.data.canvas.CanvasArtwork
+import com.music.bitchord.data.canvas.CanvasRepository
+import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.PlayerStyle
 import com.music.bitchord.ui.SpotifyModState
+import com.music.bitchord.ui.player.AndroidCanvasArtworkPlayer
+import com.music.bitchord.ui.player.CanvasContentMode
 import com.music.bitchord.ui.rewarp.BackdropBlurTransformation
+import com.music.bitchord.ui.rewarp.boxBlurPixels
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Calendar
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 // Exact Mochy-Music BedsideTilesStyle matching vid2_021511.mp4
@@ -250,8 +271,9 @@ fun MochyBedsideStyle(
     modifier: Modifier = Modifier,
 ) {
     val saver by SpotifyModState.mochyBedsideScreenSaver.collectAsStateWithLifecycle()
+    val animatedCanvasEnabled by AppSettings.animatedCanvas.collectAsStateWithLifecycle()
     val ink = rememberBedsideTileTint(tones)
-    val clock = rememberBedsideClockData(live = true)
+    val clock = rememberBedsideClockData(live = !session.isPreview)
     val rest = rememberBedsideTileRest(live = !session.isPreview, saver = saver)
     val greyFilter = remember(rest.sleep.value) {
         val sat = 1f - rest.sleep.value * 0.85f
@@ -261,13 +283,101 @@ fun MochyBedsideStyle(
     var isScrubbing by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
+    var leftLuminance by remember(session.song.thumbnailUrl) { mutableStateOf(0.22f) }
+    LaunchedEffect(session.song.thumbnailUrl, context) {
+        val url = session.song.thumbnailUrl?.takeIf { it.isNotBlank() } ?: run {
+            leftLuminance = 0.22f
+            return@LaunchedEffect
+        }
+        val lum = withContext(Dispatchers.IO) {
+            runCatching {
+                val req = ImageRequest.Builder(context)
+                    .data(url)
+                    .size(CoilSize(8, 8))
+                    .allowHardware(false)
+                    .build()
+                val res = context.imageLoader.execute(req)
+                val bmp = (res as? SuccessResult)?.image?.toBitmap(8, 8) ?: return@runCatching 0.22f
+                var sum = 0f
+                var count = 0
+                val startY = bmp.height / 2
+                for (y in startY until bmp.height) {
+                    for (x in 0 until bmp.width) {
+                        val px = bmp.getPixel(x, y)
+                        val r = ((px shr 16) and 0xFF) / 255f
+                        val g = ((px shr 8) and 0xFF) / 255f
+                        val b = (px and 0xFF) / 255f
+                        sum += 0.299f * r + 0.587f * g + 0.114f * b
+                        count++
+                    }
+                }
+                if (count > 0) sum / count else 0.22f
+            }.getOrDefault(0.22f)
+        }
+        leftLuminance = lum
+    }
+    val leftIsLight = leftLuminance > 0.62f
+    val leftInk = if (leftIsLight) Color(0xFF141416) else Color.White
+
+    // Fetch song Canvas (Spotify / Apple Music source from Studios' CanvasRepository) when enabled
+    var canvasArtwork by remember(session.song.videoId, animatedCanvasEnabled, session.isPreview) {
+        mutableStateOf(
+            if (animatedCanvasEnabled && !session.isPreview) CanvasRepository.cached(session.song) else null,
+        )
+    }
+    var canvasRendered by remember(session.song.videoId) { mutableStateOf(false) }
+    var blurredCanvasBitmap by remember(session.song.videoId) { mutableStateOf<ImageBitmap?>(null) }
+    var latestCanvasFrame by remember(session.song.videoId) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(session.song.videoId, session.song.albumName, animatedCanvasEnabled, session.isPreview) {
+        if (!animatedCanvasEnabled || session.isPreview) {
+            canvasArtwork = null
+            canvasRendered = false
+            blurredCanvasBitmap = null
+            return@LaunchedEffect
+        }
+        if (canvasArtwork == null && session.song.albumName == null) {
+            delay(650L)
+        }
+        val fetched = runCatching { CanvasRepository.canvasFor(session.song) }.getOrNull()
+        if (fetched != null) {
+            canvasArtwork = fetched
+        }
+    }
+    // Blur tiny 96px Canvas frames off the main thread using Studios' Rust box blur (zero second decoder!)
+    LaunchedEffect(latestCanvasFrame) {
+        val frame = latestCanvasFrame ?: return@LaunchedEffect
+        val blurred = withContext(Dispatchers.Default) {
+            runCatching {
+                val raw = frame.asAndroidBitmap()
+                if (raw.isRecycled) return@runCatching null
+                val src = if (raw.config == Bitmap.Config.HARDWARE) {
+                    raw.copy(Bitmap.Config.ARGB_8888, false) ?: return@runCatching null
+                } else {
+                    raw
+                }
+                val w = src.width
+                val h = src.height
+                if (w <= 1 || h <= 1) return@runCatching null
+                val pixels = IntArray(w * h)
+                src.getPixels(pixels, 0, w, 0, 0, w, h)
+                if (src !== raw) src.recycle()
+                boxBlurPixels(pixels, w, h, radius = 3)
+                val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                out.setPixels(pixels, 0, w, 0, 0, w, h)
+                out.asImageBitmap()
+            }.getOrNull()
+        }
+        if (blurred != null) blurredCanvasBitmap = blurred
+    }
+
+    // Original-style creamy atmospheric blur while keeping soft silhouettes faintly visible behind lyrics
     val blurredBgReq = remember(session.song.thumbnailUrl, context) {
         session.song.thumbnailUrl?.takeIf { it.isNotBlank() }?.let { url ->
             ImageRequest.Builder(context)
                 .data(url)
-                .size(CoilSize(64, 64))
+                .size(CoilSize(148, 148))
                 .allowHardware(false)
-                .transformations(BackdropBlurTransformation(radiusPx = 6))
+                .transformations(BackdropBlurTransformation(radiusPx = 4))
                 .build()
         }
     }
@@ -296,6 +406,17 @@ fun MochyBedsideStyle(
             if (!userTouchedInfo) infoPager.scrollToPage(if (wide) 0 else 1)
         }
 
+        // Collapse right lyrics layout smoothly to the right and expand left panel full-screen when song has no lyrics
+        val noLyrics = session.lyricsUnavailable && session.syncedLyrics.isEmpty()
+        val collapseRight = wide && !session.isPreview && noLyrics && infoPager.currentPage == 0 && infoPager.targetPage == 0
+        val rightVisibility by animateFloatAsState(
+            targetValue = if (collapseRight) 0f else 1f,
+            animationSpec = tween(680, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
+            label = "bedsideRightCollapse",
+        )
+        val liveSplitFrac = MusicShare + (1f - MusicShare) * (1f - rightVisibility)
+        val pagerScope = rememberCoroutineScope()
+
         val driftMod = Modifier.graphicsLayer {
             val d = rest.drift.value
             translationX = d.x
@@ -304,37 +425,101 @@ fun MochyBedsideStyle(
         }
 
         val musicTile: @Composable (Modifier) -> Unit = { mod ->
-            VerticalPager(
-                state = musicPager,
-                userScrollEnabled = !session.isPreview && !menuOpen && !isScrubbing,
-                modifier = mod,
-            ) { page ->
-                if (page == 0) {
-                    BedsideCoverTilePage(session, position, ink, greyFilter, wide, actions, onScrubbingChange = { isScrubbing = it })
-                } else {
-                    BedsideCardTilePage(session, position, ink, greyFilter, actions, onScrubbingChange = { isScrubbing = it })
+            if (session.isPreview) {
+                Box(mod) {
+                    BedsideCoverTilePage(
+                        session = session,
+                        position = position,
+                        ink = leftInk,
+                        isLightCover = leftIsLight,
+                        coverLuminance = leftLuminance,
+                        coverFilter = greyFilter,
+                        landscape = wide,
+                        menuOpen = false,
+                        isScrubbing = false,
+                        actions = actions,
+                        onScrubbingChange = {},
+                    )
+                }
+            } else {
+                VerticalPager(
+                    state = musicPager,
+                    userScrollEnabled = !menuOpen && !isScrubbing,
+                    modifier = mod,
+                ) { page ->
+                    if (page == 0) {
+                        BedsideCoverTilePage(
+                            session = session,
+                            position = position,
+                            ink = leftInk,
+                            isLightCover = leftIsLight,
+                            coverLuminance = leftLuminance,
+                            coverFilter = greyFilter,
+                            landscape = wide,
+                            menuOpen = menuOpen,
+                            isScrubbing = isScrubbing,
+                            actions = actions,
+                            onScrubbingChange = { isScrubbing = it },
+                        )
+                    } else {
+                        BedsideCardTilePage(session, position, Color.White, greyFilter, actions, onScrubbingChange = { isScrubbing = it })
+                    }
                 }
             }
         }
 
         val infoTile: @Composable (Modifier) -> Unit = { mod ->
-            VerticalPager(
-                state = infoPager,
-                userScrollEnabled = !session.isPreview && !menuOpen && !isScrubbing,
-                modifier = mod,
-            ) { page ->
-                when (page) {
-                    0 -> BedsideLyricsTilePage(session, position, ink)
-                    1 -> BedsideStackedClockTile(clock, ink)
-                    2 -> BedsideAnalogDialTile(clock, ink)
-                    3 -> BedsideDigitalBarsTile(clock, session, ink)
-                    else -> BedsideDialBarsTile(clock, session, ink)
+            if (session.isPreview) {
+                Box(mod) {
+                    if (wide) {
+                        BedsideLyricsTilePage(session, position, ink, false, actions.onSeekTo)
+                    } else {
+                        BedsideStackedClockTile(clock, ink)
+                    }
+                }
+            } else {
+                VerticalPager(
+                    state = infoPager,
+                    beyondViewportPageCount = 0,
+                    userScrollEnabled = !menuOpen && !isScrubbing,
+                    modifier = mod,
+                ) { page ->
+                    val isTileActive = infoPager.currentPage == page
+                    when (page) {
+                        0 -> BedsideLyricsTilePage(session, position, ink, isTileActive, actions.onSeekTo)
+                        1 -> BedsideStackedClockTile(clock, ink)
+                        2 -> BedsideAnalogDialTile(clock, ink)
+                        3 -> BedsideDigitalBarsTile(clock, session, ink, isTileActive)
+                        else -> BedsideDialBarsTile(clock, session, ink, isTileActive)
+                    }
                 }
             }
         }
 
-        // Full-screen artwork background pulled from the cover across the entire screen,
-        // with a lightweight low-res blurred copy feathered seamlessly across the middle seam.
+        // Right-edge vertical dot-indicator pill auto-hide state (5s idle, wakes on touch or page change)
+        var lastDotWakeMs by remember { mutableLongStateOf(android.os.SystemClock.uptimeMillis()) }
+        var dotPillShown by remember { mutableStateOf(true) }
+        var dotScrubbing by remember { mutableStateOf(false) }
+        LaunchedEffect(infoPager.currentPage, infoPager.isScrollInProgress, lastDotWakeMs, dotScrubbing, session.isPreview) {
+            if (session.isPreview) {
+                dotPillShown = false
+                return@LaunchedEffect
+            }
+            dotPillShown = true
+            if (dotScrubbing || infoPager.isScrollInProgress) return@LaunchedEffect
+            delay(5_000L)
+            dotPillShown = false
+        }
+        val dotPillAlpha by animateFloatAsState(
+            targetValue = if (dotPillShown || dotScrubbing) 1f else 0f,
+            animationSpec = tween(if (dotPillShown || dotScrubbing) 200 else 520),
+            label = "bedsideDotPillAlpha",
+        )
+
+        val canvasToPlay = canvasArtwork
+        val hasRightOverlay = rightVisibility > 0.01f
+
+        // Full-screen artwork / Canvas video background with Original-style 21-stop smootherStep blend seam
         Box(Modifier.fillMaxSize().then(driftMod)) {
             AsyncImage(
                 model = session.song.thumbnailUrl,
@@ -343,74 +528,248 @@ fun MochyBedsideStyle(
                 colorFilter = greyFilter,
                 modifier = Modifier.fillMaxSize(),
             )
-            if (blurredBgReq != null) {
+            if (canvasToPlay != null && !session.isPreview && animatedCanvasEnabled) {
+                androidx.compose.runtime.key(canvasToPlay.url) {
+                    AndroidCanvasArtworkPlayer(
+                        canvas = canvasToPlay,
+                        isPlaying = session.isPlaying && !menuOpen,
+                        contentMode = CanvasContentMode.CROP,
+                        nowPlaying = true,
+                        frameCapturePx = if (hasRightOverlay) 96 else 0,
+                        refreshFrameEveryMs = if (hasRightOverlay && session.isPlaying) 180L else null,
+                        onRenderedChanged = { canvasRendered = it },
+                        onFrameCaptured = { latestCanvasFrame = it },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+            if (hasRightOverlay && (blurredBgReq != null || blurredCanvasBitmap != null)) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer {
                             compositingStrategy = CompositingStrategy.Offscreen
+                            alpha = rightVisibility
                         }
                         .drawWithContent {
                             drawContent()
+                            // Exact Original-style smootherStep curve over FADE_CURVE_STOPS across the divider
+                            val from = (MusicShare - 0.055f).coerceIn(0f, 1f)
+                            val to = (MusicShare + 0.032f).coerceIn(from + 0.01f, 1f)
+                            val stops = Array(23) { i ->
+                                when (i) {
+                                    0 -> 0f to Color.Transparent
+                                    22 -> 1f to Color.Black
+                                    else -> {
+                                        val u = (i - 1) / 20f
+                                        val eased = u * u * u * (u * (u * 6f - 15f) + 10f)
+                                        (from + (to - from) * u) to Color.Black.copy(alpha = eased)
+                                    }
+                                }
+                            }
                             val mask = if (wide) {
-                                Brush.horizontalGradient(
-                                    0.00f to Color.Transparent,
-                                    0.36f to Color.Transparent,
-                                    0.56f to Color.Black,
-                                    1.00f to Color.Black,
-                                )
+                                Brush.horizontalGradient(colorStops = stops)
                             } else {
-                                Brush.verticalGradient(
-                                    0.00f to Color.Transparent,
-                                    0.36f to Color.Transparent,
-                                    0.56f to Color.Black,
-                                    1.00f to Color.Black,
-                                )
+                                Brush.verticalGradient(colorStops = stops)
                             }
                             drawRect(brush = mask, blendMode = BlendMode.DstIn)
                         },
                 ) {
-                    AsyncImage(
-                        model = blurredBgReq,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        colorFilter = greyFilter,
-                        modifier = Modifier.fillMaxSize(),
-                    )
+                    val liveBlur = blurredCanvasBitmap
+                    if (canvasRendered && liveBlur != null) {
+                        Image(
+                            bitmap = liveBlur,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            colorFilter = greyFilter,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else if (blurredBgReq != null) {
+                        AsyncImage(
+                            model = blurredBgReq,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            colorFilter = greyFilter,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
             }
-            // Feathered readability scrim fading softly from sharp cover into blurred lyrics/clock side
-            Spacer(
-                Modifier
-                    .fillMaxSize()
-                    .drawWithCache {
-                        val scrim = if (wide) {
-                            Brush.horizontalGradient(
-                                0.00f to Color.Transparent,
-                                0.36f to Color.Transparent,
-                                0.56f to Color.Black.copy(alpha = 0.42f),
-                                1.00f to Color.Black.copy(alpha = 0.56f),
-                            )
-                        } else {
-                            Brush.verticalGradient(
-                                0.00f to Color.Transparent,
-                                0.36f to Color.Transparent,
-                                0.56f to Color.Black.copy(alpha = 0.44f),
-                                1.00f to Color.Black.copy(alpha = 0.58f),
-                            )
-                        }
-                        onDrawBehind { drawRect(scrim) }
-                    },
-            )
+            // Matching Original-style smootherStep readability scrim strictly on lyrics side
+            if (hasRightOverlay) {
+                Spacer(
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { alpha = rightVisibility }
+                        .drawWithCache {
+                            val from = (MusicShare - 0.050f).coerceIn(0f, 1f)
+                            val to = (MusicShare + 0.036f).coerceIn(from + 0.01f, 1f)
+                            val maxAlpha = if (wide) 0.36f else 0.38f
+                            val stops = Array(23) { i ->
+                                when (i) {
+                                    0 -> 0f to Color.Transparent
+                                    22 -> 1f to Color.Black.copy(alpha = maxAlpha)
+                                    else -> {
+                                        val u = (i - 1) / 20f
+                                        val eased = u * u * u * (u * (u * 6f - 15f) + 10f)
+                                        (from + (to - from) * u) to Color.Black.copy(alpha = maxAlpha * eased)
+                                    }
+                                }
+                            }
+                            val scrim = if (wide) {
+                                Brush.horizontalGradient(colorStops = stops)
+                            } else {
+                                Brush.verticalGradient(colorStops = stops)
+                            }
+                            onDrawBehind { drawRect(scrim) }
+                        },
+                )
+            }
             if (wide) {
-                Row(Modifier.fillMaxSize()) {
-                    musicTile(Modifier.weight(MusicShare).fillMaxHeight())
-                    infoTile(Modifier.weight(1f - MusicShare).fillMaxHeight())
+                // Place left panel at animated full-expansion width, and slide right panel cleanly off the right edge without squishing text
+                Box(Modifier.fillMaxSize()) {
+                    musicTile(
+                        Modifier
+                            .fillMaxHeight()
+                            .layout { measurable, constraints ->
+                                val maxW = constraints.maxWidth.coerceAtLeast(1)
+                                val maxH = constraints.maxHeight.coerceAtLeast(1)
+                                val w = (maxW * liveSplitFrac).roundToInt().coerceIn(0, maxW)
+                                val p = measurable.measure(Constraints.fixed(w, maxH))
+                                layout(maxW, maxH) { p.place(0, 0) }
+                            },
+                    )
+                    if (rightVisibility > 0.01f) {
+                        infoTile(
+                            Modifier
+                                .fillMaxHeight()
+                                .layout { measurable, constraints ->
+                                    val maxW = constraints.maxWidth.coerceAtLeast(1)
+                                    val maxH = constraints.maxHeight.coerceAtLeast(1)
+                                    val w = (maxW * (1f - MusicShare)).roundToInt().coerceAtLeast(1)
+                                    val x = (maxW * liveSplitFrac).roundToInt()
+                                    val p = measurable.measure(Constraints.fixed(w, maxH))
+                                    layout(maxW, maxH) { p.place(x, 0) }
+                                }
+                                .graphicsLayer { alpha = rightVisibility },
+                        )
+                    } else if (collapseRight) {
+                        Box(
+                            Modifier
+                                .align(Alignment.CenterEnd)
+                                .fillMaxHeight()
+                                .fillMaxWidth(0.38f)
+                                .pointerInput(infoPager, menuOpen, isScrubbing) {
+                                    if (menuOpen || isScrubbing) return@pointerInput
+                                    val slop = viewConfiguration.touchSlop
+                                    awaitEachGesture {
+                                        val down = awaitFirstDown(requireUnconsumed = false)
+                                        lastDotWakeMs = android.os.SystemClock.uptimeMillis()
+                                        while (true) {
+                                            val ev = awaitPointerEvent()
+                                            val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                                            if (!ch.pressed) break
+                                            val dx = ch.position.x - down.position.x
+                                            val dy = ch.position.y - down.position.y
+                                            if (abs(dy) > slop * 1.5f && abs(dy) > abs(dx) * 1.3f) {
+                                                ch.consume()
+                                                userTouchedInfo = true
+                                                val target = if (dy < 0f) 1 else (infoPager.pageCount - 1)
+                                                pagerScope.launch { infoPager.animateScrollToPage(target) }
+                                                break
+                                            }
+                                        }
+                                    }
+                                },
+                        )
+                    }
                 }
             } else {
                 Column(Modifier.fillMaxSize()) {
                     musicTile(Modifier.fillMaxWidth().weight(MusicShare))
                     infoTile(Modifier.fillMaxWidth().weight(1f - MusicShare))
+                }
+            }
+
+            // Backgroundless vertical dot-indicator pill along right edge for reliable Lyrics <-> Clock <-> Wave switching
+            if (!session.isPreview) {
+                val dotGuard = LocalMochyGestureGuard.current
+                val dotInk = if (collapseRight && leftIsLight) Color(0xFF141416) else Color.White
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 4.dp)
+                        .width(44.dp)
+                        .fillMaxHeight(0.60f)
+                        .systemGestureExclusionCompat()
+                        .pointerInput(infoPager, dotGuard, menuOpen) {
+                            if (menuOpen) return@pointerInput
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                down.consume()
+                                dotGuard?.begin()
+                                dotScrubbing = true
+                                userTouchedInfo = true
+                                lastDotWakeMs = android.os.SystemClock.uptimeMillis()
+                                val h = size.height.toFloat().coerceAtLeast(1f)
+                                val topPad = h * 0.16f
+                                val usable = (h - topPad * 2f).coerceAtLeast(1f)
+                                fun pageForY(y: Float): Int {
+                                    val f = ((y - topPad) / usable).coerceIn(0f, 1f)
+                                    return (f * (InfoPages - 1)).roundToInt().coerceIn(0, InfoPages - 1)
+                                }
+                                var lastPage = -1
+                                fun applyPage(p: Int) {
+                                    if (p != lastPage) {
+                                        lastPage = p
+                                        pagerScope.launch { infoPager.animateScrollToPage(p) }
+                                    }
+                                }
+                                try {
+                                    applyPage(pageForY(down.position.y))
+                                    while (true) {
+                                        val ev = awaitPointerEvent(PointerEventPass.Initial)
+                                        val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                                        ch.consume()
+                                        lastDotWakeMs = android.os.SystemClock.uptimeMillis()
+                                        if (!ch.pressed) break
+                                        applyPage(pageForY(ch.position.y))
+                                    }
+                                } finally {
+                                    dotScrubbing = false
+                                    lastDotWakeMs = android.os.SystemClock.uptimeMillis()
+                                    dotGuard?.end()
+                                }
+                            }
+                        },
+                ) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.graphicsLayer { alpha = dotPillAlpha },
+                    ) {
+                        val activePage = infoPager.targetPage
+                        repeat(InfoPages) { idx ->
+                            val selected = idx == activePage
+                            val sizeDp by animateDpAsState(
+                                targetValue = if (selected) (if (dotScrubbing) 11.dp else 9.dp) else 5.dp,
+                                animationSpec = spring(dampingRatio = 0.72f, stiffness = 380f),
+                                label = "bedsideDotSize",
+                            )
+                            val dotAlpha by animateFloatAsState(
+                                targetValue = if (selected) 0.98f else 0.44f,
+                                animationSpec = tween(220),
+                                label = "bedsideDotAlpha",
+                            )
+                            Box(
+                                Modifier
+                                    .size(sizeDp)
+                                    .clip(CircleShape)
+                                    .background(dotInk.copy(alpha = dotAlpha)),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -430,6 +789,7 @@ fun MochyBedsideStyle(
                     buttonSize = 34.dp,
                     pill = true,
                     buttonIconRes = R.drawable.more_horiz,
+                    hideLandscapeItem = true,
                 )
             }
         }
@@ -441,8 +801,12 @@ private fun BedsideCoverTilePage(
     session: MochyPlayerSession,
     position: MochyLivePosition,
     ink: Color,
+    isLightCover: Boolean,
+    coverLuminance: Float,
     coverFilter: ColorFilter,
     landscape: Boolean,
+    menuOpen: Boolean,
+    isScrubbing: Boolean,
     actions: MochyPlayerActions,
     onScrubbingChange: (Boolean) -> Unit = {},
 ) {
@@ -451,35 +815,64 @@ private fun BedsideCoverTilePage(
     val posMs = playedSec * 1000L
     val frac = (position.positionMs().toFloat() / dur).coerceIn(0f, 1f)
 
-    Box(Modifier.fillMaxSize()) {
-        // Artwork is rendered full-screen behind the split panes so the cover blends seamlessly into the blurred lyrics side
-        Spacer(
-            Modifier
-                .fillMaxSize()
-                .drawWithCache {
-                    val under = Brush.verticalGradient(0.38f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.72f))
-                    onDrawBehind {
-                        drawRect(under)
+    // 5-second inactivity auto-hide for left panel controls (page 0 ONLY: love, timeline, timestamps, transport)
+    var lastLeftTouchMs by remember { mutableLongStateOf(android.os.SystemClock.uptimeMillis()) }
+    var controlsIdle by remember { mutableStateOf(false) }
+    LaunchedEffect(session.isPreview, lastLeftTouchMs, isScrubbing, menuOpen) {
+        if (session.isPreview || isScrubbing || menuOpen) {
+            controlsIdle = false
+            return@LaunchedEffect
+        }
+        controlsIdle = false
+        delay(5_000L)
+        controlsIdle = true
+    }
+    val controlsShown by animateFloatAsState(
+        targetValue = if (controlsIdle) 0f else 1f,
+        animationSpec = tween(520, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
+        label = "bedsideLeftControlsHide",
+    )
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .then(
+                if (session.isPreview) Modifier else Modifier.pointerInput(Unit) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        lastLeftTouchMs = android.os.SystemClock.uptimeMillis()
+                        controlsIdle = false
                     }
                 },
-        )
+            ),
+    ) {
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
-                .then(if (landscape) Modifier.navigationBarsPadding() else Modifier.statusBarsPadding())
+                .then(if (landscape) Modifier.navigationBarsPadding() else Modifier)
                 .padding(start = 30.dp, end = 22.dp, bottom = 18.dp, top = 12.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            val idleScale = 1f + 0.17f * (1f - controlsShown)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        scaleX = idleScale
+                        scaleY = idleScale
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.92f)
+                    },
+            ) {
                 AsyncImage(
                     model = session.song.thumbnailUrl,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     colorFilter = coverFilter,
-                    modifier = Modifier.size(44.dp).clip(ThumbShape).background(Color.White.copy(alpha = 0.08f)),
+                    modifier = Modifier.size(44.dp).clip(ThumbShape).background(ink.copy(alpha = 0.10f)),
                 )
                 Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f).padding(end = 24.dp * (1f - controlsShown))) {
                     BasicText(
                         text = session.song.title,
                         style = bedsideLabelStyle(20.dp, FontWeight.Bold),
@@ -493,40 +886,88 @@ private fun BedsideCoverTilePage(
                         color = { ink.copy(alpha = 0.72f) },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = if (!session.isPreview && actions.onOpenArtist != null && session.song.artist.isNotBlank()) {
+                            Modifier.clickable {
+                                lastLeftTouchMs = android.os.SystemClock.uptimeMillis()
+                                actions.onOpenArtist.invoke(session.song.artistId, session.song.artist)
+                            }
+                        } else {
+                            Modifier
+                        },
                     )
                 }
-                Box(
-                    Modifier
-                        .size(40.dp)
-                        .clickable(enabled = !session.isPreview) { actions.onToggleLike() },
-                    contentAlignment = Alignment.Center,
+                if (controlsShown > 0.01f) {
+                    Box(
+                        Modifier
+                            .size(40.dp)
+                            .graphicsLayer {
+                                alpha = controlsShown
+                                translationY = (1f - controlsShown) * 28.dp.toPx()
+                            }
+                            .clickable(enabled = !session.isPreview && !controlsIdle) {
+                                lastLeftTouchMs = android.os.SystemClock.uptimeMillis()
+                                actions.onToggleLike()
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Image(
+                            painter = painterResource(if (session.liked) R.drawable.favorite else R.drawable.favorite_border),
+                            contentDescription = "Like",
+                            colorFilter = ColorFilter.tint(ink),
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
+            }
+            // Collapsible controls block: smoothly slides down & hides leaving only cover, title, and artist!
+            if (controlsShown > 0.01f) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .layout { measurable, constraints ->
+                            val p = measurable.measure(constraints)
+                            val h = (p.height * controlsShown).roundToInt().coerceAtLeast(0)
+                            layout(p.width, h) {
+                                p.placeWithLayer(0, 0) {
+                                    alpha = controlsShown
+                                    translationY = (1f - controlsShown) * 32.dp.toPx()
+                                }
+                            }
+                        },
                 ) {
-                    Image(
-                        painter = painterResource(if (session.liked) R.drawable.favorite else R.drawable.favorite_border),
-                        contentDescription = "Like",
-                        colorFilter = ColorFilter.tint(ink),
-                        modifier = Modifier.size(22.dp),
+                    Spacer(Modifier.height(10.dp))
+                    Row(Modifier.fillMaxWidth()) {
+                        BasicText(formatMochyTime(posMs), style = bedsideLabelStyle(12.dp, FontWeight.SemiBold), color = { ink })
+                        Spacer(Modifier.weight(1f))
+                        BasicText(formatMochyTime(dur), style = bedsideLabelStyle(12.dp, FontWeight.SemiBold), color = { ink })
+                    }
+                    Spacer(Modifier.height(2.dp))
+                    BedsideProgressLine(
+                        fraction = frac,
+                        ink = ink,
+                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                        interactive = !session.isPreview && !controlsIdle,
+                        durationMs = dur,
+                        onSeekTo = {
+                            lastLeftTouchMs = android.os.SystemClock.uptimeMillis()
+                            actions.onSeekTo(it)
+                        },
+                        onScrubbingChange = {
+                            if (it) lastLeftTouchMs = android.os.SystemClock.uptimeMillis()
+                            onScrubbingChange(it)
+                        },
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    BedsideTileTransport(
+                        session = session,
+                        actions = actions,
+                        ink = ink,
+                        vertical = false,
+                        gap = 36.dp,
+                        modifier = Modifier.align(Alignment.CenterHorizontally),
                     )
                 }
             }
-            Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth()) {
-                BasicText(formatMochyTime(posMs), style = bedsideLabelStyle(12.dp, FontWeight.SemiBold), color = { ink })
-                Spacer(Modifier.weight(1f))
-                BasicText(formatMochyTime(dur), style = bedsideLabelStyle(12.dp, FontWeight.SemiBold), color = { ink })
-            }
-            Spacer(Modifier.height(2.dp))
-            BedsideProgressLine(
-                fraction = frac,
-                ink = ink,
-                modifier = Modifier.fillMaxWidth().height(28.dp),
-                interactive = !session.isPreview,
-                durationMs = dur,
-                onSeekTo = actions.onSeekTo,
-                onScrubbingChange = onScrubbingChange,
-            )
-            Spacer(Modifier.height(4.dp))
-            BedsideTileTransport(session, actions, ink, vertical = false, gap = 36.dp, modifier = Modifier.align(Alignment.CenterHorizontally))
         }
     }
 }
@@ -573,7 +1014,7 @@ private fun BedsideCardTilePage(
                 BedsideProgressLine(
                     fraction = frac,
                     ink = ink,
-                    modifier = Modifier.weight(1f).height(28.dp),
+                    modifier = Modifier.weight(1f).height(40.dp),
                     interactive = !session.isPreview,
                     durationMs = dur,
                     onSeekTo = actions.onSeekTo,
@@ -597,60 +1038,96 @@ private fun BedsideProgressLine(
     onScrubbingChange: (Boolean) -> Unit = {},
 ) {
     val guard = LocalMochyGestureGuard.current
+    val scope = rememberCoroutineScope()
+    val currentInteractive by androidx.compose.runtime.rememberUpdatedState(interactive)
+    val currentDurationMs by androidx.compose.runtime.rememberUpdatedState(durationMs)
+    val currentOnSeekTo by androidx.compose.runtime.rememberUpdatedState(onSeekTo)
+    val currentOnScrubbingChange by androidx.compose.runtime.rememberUpdatedState(onScrubbingChange)
     var dragging by remember { mutableStateOf(false) }
     var dragFrac by remember { mutableStateOf(0f) }
-    val shown = (if (dragging) dragFrac else fraction).coerceIn(0f, 1f)
-    val trackHeight = if (dragging) 7.dp else 4.dp
+    var pendingDragFrac by remember { mutableStateOf<Float?>(null) }
+    val shown = (when {
+        dragging -> dragFrac
+        pendingDragFrac != null -> pendingDragFrac!!
+        else -> fraction
+    }).coerceIn(0f, 1f)
+    val trackHeight = if (dragging) 7.5.dp else 4.5.dp
+    val thumbRadius = if (dragging) 6.5.dp else 4.5.dp
     Box(
         contentAlignment = Alignment.CenterStart,
         modifier = modifier
-            .then(
-                if (!interactive) Modifier else Modifier
-                    .systemGestureExclusionCompat()
-                    .pointerInput(durationMs, guard) {
-                        awaitEachGesture {
-                            // Claim on Initial pass so VerticalPager, song swipe, and system sheet never steal the scrub
-                            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                            guard?.begin()
-                            onScrubbingChange(true)
-                            try {
-                                dragging = true
-                                down.consume()
-                                val w = size.width.toFloat().coerceAtLeast(1f)
-                                dragFrac = (down.position.x / w).coerceIn(0f, 1f)
-                                while (true) {
-                                    val ev = awaitPointerEvent(PointerEventPass.Initial)
-                                    val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
-                                    ch.consume()
-                                    if (!ch.pressed) break
-                                    dragFrac = (ch.position.x / w).coerceIn(0f, 1f)
-                                }
-                                onSeekTo((dragFrac * durationMs.coerceAtLeast(1L)).toLong())
-                            } finally {
-                                dragging = false
-                                onScrubbingChange(false)
-                                guard?.end()
+            .then(if (interactive) Modifier.systemGestureExclusionCompat() else Modifier)
+            .pointerInput(guard) {
+                awaitEachGesture {
+                    // Claim on Initial pass so VerticalPager, song swipe, and system sheet never steal the scrub
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    if (!currentInteractive) return@awaitEachGesture
+                    guard?.begin()
+                    currentOnScrubbingChange(true)
+                    var committed = false
+                    try {
+                        dragging = true
+                        pendingDragFrac = null
+                        down.consume()
+                        val pad = 6.dp.toPx()
+                        val usable = (size.width.toFloat() - pad * 2f).coerceAtLeast(1f)
+                        dragFrac = ((down.position.x - pad) / usable).coerceIn(0f, 1f)
+                        while (true) {
+                            val ev = awaitPointerEvent(PointerEventPass.Initial)
+                            val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                            ch.consume()
+                            if (!ch.pressed) {
+                                committed = true
+                                break
+                            }
+                            dragFrac = ((ch.position.x - pad) / usable).coerceIn(0f, 1f)
+                        }
+                        if (committed) {
+                            val target = dragFrac
+                            pendingDragFrac = target
+                            currentOnSeekTo((target * currentDurationMs.coerceAtLeast(1L)).toLong())
+                            scope.launch {
+                                kotlinx.coroutines.delay(400L)
+                                if (pendingDragFrac == target) pendingDragFrac = null
                             }
                         }
-                    },
-            ),
-    ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(trackHeight)
-                .clip(RoundedCornerShape(50))
-                .background(ink.copy(alpha = 0.24f)),
-        ) {
-            Box(
-                Modifier
-                    .fillMaxHeight()
-                    .fillMaxWidth(shown)
-                    .clip(RoundedCornerShape(50))
-                    .background(ink),
-            )
-        }
-    }
+                    } finally {
+                        dragging = false
+                        currentOnScrubbingChange(false)
+                        guard?.end()
+                    }
+                }
+            }
+            .drawBehind {
+                val trackPx = trackHeight.toPx()
+                val cy = size.height / 2f
+                val pad = if (interactive) 6.dp.toPx() else 0f
+                val barW = (size.width - pad * 2f).coerceAtLeast(1f)
+                drawRoundRect(
+                    color = ink.copy(alpha = 0.24f),
+                    topLeft = Offset(pad, cy - trackPx / 2f),
+                    size = Size(barW, trackPx),
+                    cornerRadius = CornerRadius(trackPx / 2f),
+                )
+                val fillW = (barW * shown).coerceAtLeast(if (shown > 0f) trackPx else 0f)
+                if (fillW > 0f) {
+                    drawRoundRect(
+                        color = ink,
+                        topLeft = Offset(pad, cy - trackPx / 2f),
+                        size = Size(fillW, trackPx),
+                        cornerRadius = CornerRadius(trackPx / 2f),
+                    )
+                }
+                if (interactive) {
+                    val thumbX = (pad + barW * shown).coerceIn(pad, pad + barW)
+                    drawCircle(
+                        color = ink,
+                        radius = thumbRadius.toPx(),
+                        center = Offset(thumbX, cy),
+                    )
+                }
+            },
+    ) {}
 }
 
 private fun Modifier.systemGestureExclusionCompat(): Modifier =
@@ -690,149 +1167,36 @@ private fun BedsideLyricsTilePage(
     session: MochyPlayerSession,
     position: MochyLivePosition,
     ink: Color,
+    isActive: Boolean,
+    onSeekTo: (Long) -> Unit,
 ) {
-    val lines = remember(session.lyrics) { session.syncedLyrics }
-    val offsetMs = session.lyricsOffsetMs.toLong()
-    val density = LocalDensity.current.density
-    val activeIdx by remember(lines, position, offsetMs) {
-        derivedStateOf {
-            if (lines.isEmpty()) -1
-            else {
-                val ms = position.positionMs() + offsetMs
-                lines.indexOfLast { it.timeMs <= ms }
+    val playbackPos = remember(session.song.videoId) { com.music.bitchord.playback.PlaybackPosition() }
+    LaunchedEffect(session.song.videoId, session.isPlaying, isActive, position) {
+        if (!isActive) return@LaunchedEffect
+        var lastReported = -1L
+        while (true) {
+            val ms = position.positionMs()
+            if (lastReported >= 0L && abs(ms - lastReported) > 900L) {
+                playbackPos.seeks++
             }
+            playbackPos.report(ms, isPlaying = session.isPlaying)
+            lastReported = ms
+            delay(if (session.isPlaying) 160L else 480L)
         }
     }
-    val waitingForFirst = lines.isNotEmpty() && activeIdx < 0
-    val listState = rememberLazyListState()
-    val scrollEase = remember { CubicBezierEasing(0.42f, 0f, 0.16f, 1f) }
-    LaunchedEffect(activeIdx) {
-        if (activeIdx in lines.indices) {
-            val info = listState.layoutInfo
-            val targetItem = info.visibleItemsInfo.firstOrNull { it.index == activeIdx }
-            val anchorY = (info.viewportEndOffset * 0.36f).toInt()
-            if (targetItem != null) {
-                val delta = (targetItem.offset - anchorY).toFloat()
-                if (abs(delta) > 4f) {
-                    listState.animateScrollBy(delta, tween(650, easing = scrollEase))
-                }
-            } else {
-                listState.animateScrollToItem((activeIdx - 1).coerceAtLeast(0))
-            }
-        }
-    }
-    if (lines.isEmpty() || waitingForFirst) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            MochyInterludeDots(
-                isPlaying = session.isPlaying,
-                color = ink.copy(alpha = 0.80f),
-                dotSize = 9.dp,
-                gap = 8.dp,
-            )
-        }
-        return
-    }
-    LazyColumn(
-        state = listState,
-        userScrollEnabled = false,
-        contentPadding = PaddingValues(start = 20.dp, end = 24.dp, top = 72.dp, bottom = 120.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+    com.music.bitchord.ui.player.SyncedLyricsPanel(
+        lines = session.lyricsWithGaps,
+        trackKey = session.song.videoId,
+        position = playbackPos,
+        looking = !session.lyricsUnavailable && session.syncedLyrics.isEmpty(),
+        isPlaying = session.isPlaying && isActive,
+        onSeekToLine = onSeekTo,
+        centerFocus = true,
+        enhancedBlur = true,
         modifier = Modifier
             .fillMaxSize()
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-            .drawWithContent {
-                drawContent()
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        0.00f to Color.Transparent,
-                        0.14f to Color.Black,
-                        0.82f to Color.Black,
-                        1.00f to Color.Transparent,
-                    ),
-                    blendMode = BlendMode.DstIn,
-                )
-            },
-    ) {
-        itemsIndexed(lines, key = { i, l -> "${l.timeMs}_$i" }) { idx, line ->
-            val safeActive = activeIdx.coerceAtLeast(0)
-            val isActive = idx == safeActive
-            val distance = abs(idx - safeActive)
-            val targetBlurPx = when {
-                isActive -> 0f
-                distance == 1 -> density * 1.8f
-                else -> density * 4.0f
-            }
-            val blurPx by animateFloatAsState(
-                targetValue = targetBlurPx,
-                animationSpec = tween(350),
-                label = "bedsideLyricBlur",
-            )
-            val targetScale = when {
-                isActive -> 1.04f
-                idx > safeActive -> 0.97f
-                else -> 0.93f
-            }
-            val scale by animateFloatAsState(
-                targetValue = targetScale,
-                animationSpec = tween(480, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
-                label = "bedsideLyricScale",
-            )
-            val targetAlpha = when {
-                isActive -> 1f
-                idx > safeActive -> 0.50f
-                else -> 0.26f
-            }
-            val lineAlpha by animateFloatAsState(
-                targetValue = targetAlpha,
-                animationSpec = tween(600),
-                label = "bedsideLyricAlpha",
-            )
-            val nextMs = lines.getOrNull(idx + 1)?.timeMs ?: (line.timeMs + 3500L)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .graphicsLayer {
-                        alpha = lineAlpha
-                        scaleX = scale
-                        scaleY = scale
-                        transformOrigin = TransformOrigin(0f, 0.5f)
-                        if (blurPx > 0.15f) {
-                            renderEffect = mochyLyricBlurEffect(blurPx)
-                        }
-                    },
-            ) {
-                if (isActive) {
-                    MochyProgressiveLyricText(
-                        line = line,
-                        nextLineStartMs = nextMs,
-                        positionMsProvider = { position.positionMs() + offsetMs },
-                        brightColor = ink,
-                        dimColor = ink.copy(alpha = 0.42f),
-                        style = berylLyricStyle(TextStyle(
-                            fontFamily = MochyInterFontFamily,
-                            fontSize = TextUnit(19f, TextUnitType.Sp),
-                            lineHeight = TextUnit(24f, TextUnitType.Sp),
-                            fontWeight = FontWeight.Bold,
-                        )),
-                        featherDp = 26.dp,
-                    )
-                } else {
-                    Text(
-                        text = line.text,
-                        color = ink,
-                        style = berylLyricStyle(
-                            TextStyle(
-                                fontFamily = MochyInterFontFamily,
-                                fontSize = TextUnit(17.5f, TextUnitType.Sp),
-                                lineHeight = TextUnit(23f, TextUnitType.Sp),
-                                fontWeight = FontWeight.SemiBold,
-                            ),
-                        ),
-                    )
-                }
-            }
-        }
-    }
+            .padding(start = 12.dp, end = 26.dp),
+    )
 }
 
 @Composable
@@ -858,14 +1222,16 @@ private fun BedsideAnalogDialTile(clock: BedsideClockData, ink: Color) {
 }
 
 @Composable
-private fun BedsideDigitalBarsTile(clock: BedsideClockData, session: MochyPlayerSession, ink: Color) {
+private fun BedsideDigitalBarsTile(clock: BedsideClockData, session: MochyPlayerSession, ink: Color, isActive: Boolean) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val digits = minOf(maxHeight * 0.17f, maxWidth * 0.15f).coerceAtLeast(18.dp)
         Box(Modifier.align(Alignment.TopEnd).padding(top = 48.dp, end = 28.dp)) {
             BedsideFlipDigits("${clock.hours}:${clock.minutes}", bedsideClockStyle(digits, FontWeight.ExtraBold), ink)
         }
         BedsideAudioBars(
-            isPlaying = session.isPlaying,
+            isPlaying = session.isPlaying && isActive,
+            active = session.isPlaying && !session.isPreview && isActive,
+            positionMsProvider = session.positionProvider,
             ink = ink,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -877,7 +1243,7 @@ private fun BedsideDigitalBarsTile(clock: BedsideClockData, session: MochyPlayer
 }
 
 @Composable
-private fun BedsideDialBarsTile(clock: BedsideClockData, session: MochyPlayerSession, ink: Color) {
+private fun BedsideDialBarsTile(clock: BedsideClockData, session: MochyPlayerSession, ink: Color, isActive: Boolean) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val dialSize = (minOf(maxHeight * 0.17f, maxWidth * 0.15f) * 1.2f).coerceAtLeast(28.dp)
         BedsideRingDial(
@@ -886,7 +1252,9 @@ private fun BedsideDialBarsTile(clock: BedsideClockData, session: MochyPlayerSes
             modifier = Modifier.align(Alignment.TopEnd).padding(top = 44.dp, end = 28.dp).size(dialSize),
         )
         BedsideAudioBars(
-            isPlaying = session.isPlaying,
+            isPlaying = session.isPlaying && isActive,
+            active = session.isPlaying && !session.isPreview && isActive,
+            positionMsProvider = session.positionProvider,
             ink = ink,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -936,34 +1304,31 @@ private fun BedsideRingDial(clock: BedsideClockData, ink: Color, modifier: Modif
 }
 
 @Composable
-private fun BedsideAudioBars(isPlaying: Boolean, ink: Color, modifier: Modifier) {
-    val phase = remember { mutableLongStateOf(0L) }
-    LaunchedEffect(isPlaying) {
-        if (!isPlaying) return@LaunchedEffect
-        var last = 0L
-        while (true) {
-            withFrameNanos { now ->
-                if (now - last >= 33_000_000L) {
-                    last = now
-                    phase.longValue = now
-                }
-            }
-        }
-    }
+private fun BedsideAudioBars(
+    isPlaying: Boolean,
+    ink: Color,
+    modifier: Modifier,
+    positionMsProvider: (() -> Long)? = null,
+    active: Boolean = isPlaying,
+) {
+    val spectrum = com.music.bitchord.playback.mochy.rememberLiveAudioSpectrum(
+        active = active,
+        positionMsProvider = positionMsProvider,
+    )
     Spacer(modifier.drawBehind {
-        val t = (phase.longValue / 1_000_000_000.0).toFloat()
+        spectrum.frame.longValue
+        val useSpectrum = active && (spectrum.hasSignal || !spectrum.isSettled())
         val w = BarWidth.toPx()
         val gap = BarGap.toPx()
         val count = ((size.width + gap) / (w + gap)).toInt().coerceIn(4, 24)
         val start = (size.width - (count * w + (count - 1) * gap)) / 2f
         val rest = BarRest.toPx()
         for (i in 0 until count) {
-            val level = if (isPlaying) {
-                val a = abs(sin(t * 3.1f + i * 0.72f))
-                val b = abs(sin(t * 1.9f - i * 0.44f + 1.2f))
-                (0.18f + 0.78f * (a * 0.6f + b * 0.4f)).coerceIn(0.08f, 1f)
+            // Exact Mochy BedsideInfoTile.kt bar formula
+            val level = if (useSpectrum) {
+                spectrum.sample(count, i).coerceIn(0f, 1f)
             } else {
-                0.35f + 0.25f * abs(sin(i * 0.9f) * sin(i * 0.37f + 1f))
+                0.35f + 0.3f * sin(i * 0.9f) * sin(i * 0.37f + 1f)
             }
             val h = rest + (size.height - rest) * level
             drawRoundRect(

@@ -145,6 +145,7 @@ fun GlassNavBar(
     // Held through a state that is always current instead, which also keeps the
     // handler out of the key.
     val currentOnTabSelected by rememberUpdatedState(onTabSelected)
+    val tapTicks = remember(tabs.size) { androidx.compose.runtime.mutableStateListOf(*Array(tabs.size) { 0 }) }
 
     // Search is the odd one out when collapsed: a circle of its own at the end
     // of the row. It is the last tab in BitChord's order, which is where the
@@ -280,6 +281,7 @@ fun GlassNavBar(
             val isSelected = index == selectedIndex
             val tint = if (isSelected) selectedColor else unselectedColor
             val onClick = {
+                if (index in tapTicks.indices) tapTicks[index] = tapTicks[index] + 1
                 if (isSelected) {
                     onActiveTabTap()
                 } else {
@@ -288,11 +290,14 @@ fun GlassNavBar(
                 currentOnTabSelected(index)
             }
             val icon = @Composable {
-                Icon(
+                AnimatedNavTabIcon(
+                    tabIndex = index,
                     imageVector = tab.icon,
                     contentDescription = tab.label,
                     tint = tint,
-                    modifier = Modifier.size(TAB_ICON_SIZE),
+                    selected = isSelected,
+                    tapTrigger = tapTicks.getOrElse(index) { 0 },
+                    size = TAB_ICON_SIZE,
                 )
             }
             val title = @Composable {

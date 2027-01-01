@@ -57,10 +57,25 @@ object AppleMusicCanvas {
             }
         }
 
-        val url = "$AMP/$storefront/search".toHttpUrl().newBuilder()
+        val storefronts = if (storefront == "us") listOf("us") else listOf(storefront, "us")
+        for (sf in storefronts) {
+            searchInStorefront(sf, term, title, artist, album, bearer)?.let { return it }
+        }
+        return null
+    }
+
+    private fun searchInStorefront(
+        sf: String,
+        term: String,
+        title: String,
+        artist: String,
+        album: String?,
+        bearer: String,
+    ): CanvasArtwork? {
+        val url = "$AMP/$sf/search".toHttpUrl().newBuilder()
             .addQueryParameter("term", term)
             .addQueryParameter("types", "songs")
-            .addQueryParameter("limit", "10")
+            .addQueryParameter("limit", "15")
             .addQueryParameter("extend", "editorialVideo")
             .addQueryParameter("include", "albums")
             .build()
@@ -81,7 +96,7 @@ object AppleMusicCanvas {
 
         for ((score, song) in ranked) {
             if (score < MIN_SCORE) {
-                Log.d(TAG, "no hit scored above $MIN_SCORE for '$title' (best was $score)")
+                Log.d(TAG, "no hit scored above $MIN_SCORE for '$title' in '$sf' (best was $score)")
                 break
             }
             val attributes = song["attributes"]?.jsonObject ?: continue
@@ -93,7 +108,7 @@ object AppleMusicCanvas {
             // saves the album round trip entirely.
             attributes["editorialVideo"]?.jsonObject?.let { video ->
                 motionUrls(video)?.let { (primary, alternate) ->
-                    Log.d(TAG, "inline motion artwork for '$songName'")
+                    Log.d(TAG, "inline motion artwork for '$songName' ($sf)")
                     return CanvasArtwork(
                         primary, alternate, songName, songArtist, albumName,
                         source = CanvasSource.APPLE,
@@ -103,7 +118,13 @@ object AppleMusicCanvas {
             }
 
             val albumId = albumId(song) ?: continue
-            fetchAlbum(albumId, bearer, songName, songArtist)?.let { return it }
+            fetchAlbum(albumId, bearer, songName, songArtist, sf)?.let { return it }
+        }
+        if (!album.isNullOrBlank()) {
+            val albumTerm = if (album.contains(artist, ignoreCase = true)) album else "$artist $album"
+            searchAlbumInStorefront(sf, albumTerm, album, artist, bearer)?.let { albArt ->
+                return albArt.copy(title = title, artist = artist)
+            }
         }
         return null
     }
@@ -117,8 +138,21 @@ object AppleMusicCanvas {
     fun searchAlbum(album: String, artist: String): CanvasArtwork? {
         val bearer = token() ?: return null
         val term = if (album.contains(artist, ignoreCase = true)) album else "$artist $album"
+        val storefronts = if (storefront == "us") listOf("us") else listOf(storefront, "us")
+        for (sf in storefronts) {
+            searchAlbumInStorefront(sf, term, album, artist, bearer)?.let { return it }
+        }
+        return null
+    }
 
-        val url = "$AMP/$storefront/search".toHttpUrl().newBuilder()
+    private fun searchAlbumInStorefront(
+        sf: String,
+        term: String,
+        album: String,
+        artist: String,
+        bearer: String,
+    ): CanvasArtwork? {
+        val url = "$AMP/$sf/search".toHttpUrl().newBuilder()
             .addQueryParameter("term", term)
             .addQueryParameter("types", "albums")
             .addQueryParameter("limit", "10")
@@ -150,7 +184,7 @@ object AppleMusicCanvas {
             val video = attributes["editorialVideo"]?.jsonObject ?: continue
             val (primary, alternate) = motionUrls(video) ?: continue
 
-            Log.d(TAG, "motion artwork for album '$name'")
+            Log.d(TAG, "motion artwork for album '$name' ($sf)")
             return CanvasArtwork(
                 url = primary,
                 fallbackUrl = alternate,
@@ -276,8 +310,9 @@ object AppleMusicCanvas {
         bearer: String,
         songTitle: String?,
         songArtist: String?,
+        sf: String = storefront,
     ): CanvasArtwork? {
-        val url = "$AMP/$storefront/albums/$albumId".toHttpUrl().newBuilder()
+        val url = "$AMP/$sf/albums/$albumId".toHttpUrl().newBuilder()
             .addQueryParameter("extend", "editorialVideo")
             .build()
             .toString()

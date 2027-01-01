@@ -73,6 +73,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
@@ -122,6 +123,7 @@ fun MochyPosterStyle(
 ) {
     val bgKey by SpotifyModState.mochyFlagshipBg.collectAsStateWithLifecycle()
     val showVisualizer by SpotifyModState.mochyPosterVisualizer.collectAsStateWithLifecycle()
+    val animatedCanvasEnabled by com.music.bitchord.data.settings.AppSettings.animatedCanvas.collectAsStateWithLifecycle()
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val measurer = rememberTextMeasurer(cacheSize = 24)
@@ -135,10 +137,42 @@ fun MochyPosterStyle(
     }
     var menuOpen by remember { mutableStateOf(false) }
 
+    // Fetch song Canvas (Spotify / Apple Music source from Studios' CanvasRepository) for Poster cover
+    var canvasArtwork by remember(session.song.videoId, animatedCanvasEnabled, session.isPreview) {
+        mutableStateOf(
+            if (animatedCanvasEnabled && !session.isPreview) com.music.bitchord.data.canvas.CanvasRepository.cached(session.song) else null,
+        )
+    }
+    LaunchedEffect(session.song.videoId, session.song.albumName, animatedCanvasEnabled, session.isPreview) {
+        if (!animatedCanvasEnabled || session.isPreview) {
+            canvasArtwork = null
+            return@LaunchedEffect
+        }
+        if (canvasArtwork == null && session.song.albumName == null) {
+            delay(650L)
+        }
+        val fetched = runCatching { com.music.bitchord.data.canvas.CanvasRepository.canvasFor(session.song) }.getOrNull()
+        if (fetched != null) canvasArtwork = fetched
+    }
+
+    // Real audio-reactive frequency spectrum (zero overhead when visualizer OFF or paused)
+    val spectrum = com.music.bitchord.playback.mochy.rememberLiveAudioSpectrum(
+        active = showVisualizer && session.isPlaying && !session.isPreview && !menuOpen,
+        positionMsProvider = session.positionProvider,
+    )
+
     // CoverRing interactive expand state
     val ringExpand = remember { Animatable(0f) }
     var ringDragging by remember { mutableStateOf(false) }
     var ringScrubFrac by remember { mutableFloatStateOf(0f) }
+    var pendingSeekFrac by remember { mutableFloatStateOf(-1f) }
+
+    LaunchedEffect(pendingSeekFrac) {
+        if (pendingSeekFrac >= 0f) {
+            delay(420L)
+            if (!ringDragging) pendingSeekFrac = -1f
+        }
+    }
 
     LaunchedEffect(session.song.videoId, session.isPlaying, session.isPreview) {
         if (session.isPreview || !session.isPlaying) return@LaunchedEffect
@@ -151,16 +185,10 @@ fun MochyPosterStyle(
     val lines = remember(session.lyrics) { session.syncedLyrics }
     val hasSynced = session.hasSyncedLyrics
     val offsetMs = session.lyricsOffsetMs.toLong()
-    val posMs by remember(position, offsetMs) { derivedStateOf { position.positionMs() + offsetMs } }
-    val activeIdx by remember(lines, posMs) {
-        derivedStateOf {
-            if (!hasSynced) -1
-            else lines.indexOfLast { it.timeMs <= posMs }
-        }
-    }
-    val activeLine = lines.getOrNull(activeIdx)
-    val nextLine = lines.getOrNull(activeIdx + 1)
-    val waitingForFirst = hasSynced && activeIdx < 0
+    val latestDur by androidx.compose.runtime.rememberUpdatedState(dur)
+    val latestActions by androidx.compose.runtime.rememberUpdatedState(actions)
+    val latestShowVis by androidx.compose.runtime.rememberUpdatedState(showVisualizer)
+    val latestMenuOpen by androidx.compose.runtime.rememberUpdatedState(menuOpen)
 
     Box(
         modifier = modifier
@@ -195,6 +223,9 @@ fun MochyPosterStyle(
             val wPx = with(density) { w.toPx() }
             val hPx = with(density) { h.toPx() }
 
+            var pillsRect by remember { mutableStateOf<Rect?>(null) }
+            val latestPillsRect by androidx.compose.runtime.rememberUpdatedState(pillsRect)
+
             fun angleAtX(x: Float, r: Float): Float {
                 val dx = (x - cPx.x).coerceIn(-r * 0.999f, r * 0.999f)
                 return Math.toDegrees(atan2(sqrt((r * r - dx * dx).coerceAtLeast(0f)), dx).toDouble()).toFloat()
@@ -218,9 +249,11 @@ fun MochyPosterStyle(
                 }
             }
 
-            // Great circular cover swung in from top-left (or left edge in landscape)
+            // Great circular cover swung in from top-left (or left edge in landscape), with live Spotify/Apple Canvas video!
             MochyCircleCover(
                 artworkUrl = session.song.thumbnailUrl,
+                canvas = if (animatedCanvasEnabled && !session.isPreview) canvasArtwork else null,
+                isPlaying = session.isPlaying && !menuOpen,
                 center = cPx,
                 radius = rPx,
                 modifier = Modifier
@@ -228,7 +261,12 @@ fun MochyPosterStyle(
                     .fillMaxHeight(if (isLandscape) 1f else 0.62f),
             )
 
-            // Interactive CoverRing seek arc + tangent timestamps + rim visualizer bars
+            fun barsSpanRange(): Pair<Float, Float> = if (!isLandscape) {
+                angleAtX(14f * density.density, rPx) to angleAtX(wPx - 10f * density.density, rPx)
+            } else {
+                angleAtY(10f * density.density, rPx) to angleAtY(hPx - 10f * density.density, rPx)
+            }
+
             val gestureGuard = LocalMochyGestureGuard.current
             val hostView = androidx.compose.ui.platform.LocalView.current
             val edgeWPx = with(density) { 48.dp.toPx().toInt() }
@@ -240,89 +278,89 @@ fun MochyPosterStyle(
             val exclRight = (wPx.toInt() - edgeWPx).coerceAtLeast(0)
             androidx.compose.runtime.DisposableEffect(session.isPreview, hostView, exclTop, exclBot, exclRight) {
                 if (!session.isPreview && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-                    hostView.systemGestureExclusionRects = listOf(
-                        android.graphics.Rect(0, exclTop, edgeWPx, exclBot),
-                        android.graphics.Rect(exclRight, exclTop, wPx.toInt(), exclBot),
-                    )
+                    val safeW = wPx.toInt().coerceAtLeast(0)
+                    val safeEdge = minOf(edgeWPx, safeW).coerceAtLeast(0)
+                    val safeRight = exclRight.coerceIn(0, safeW)
+                    runCatching {
+                        hostView.systemGestureExclusionRects = listOf(
+                            android.graphics.Rect(0, exclTop, safeEdge, exclBot),
+                            android.graphics.Rect(safeRight, exclTop, safeW, exclBot),
+                        )
+                    }
                 }
                 onDispose {
                     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-                        hostView.systemGestureExclusionRects = emptyList()
+                        runCatching { hostView.systemGestureExclusionRects = emptyList() }
                     }
                 }
             }
+
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
-                    .pointerInput(dur, session.isPreview, cPx, rPx, isLandscape, wPx, hPx, gestureGuard) {
+                    .pointerInput(session.isPreview, cPx, rPx, isLandscape, wPx, hPx, gestureGuard) {
                         if (session.isPreview) return@pointerInput
-                        val slop = viewConfiguration.touchSlop
                         awaitEachGesture {
-                            // Claim on Initial pass before ModalBottomSheet, song swipe, or long-press can touch this finger
+                            if (latestMenuOpen) return@awaitEachGesture
                             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+
+                            // Never steal touches from Love / Prev / Play / Next pills or top-right menu button!
+                            val pillHitPad = 14.dp.toPx()
+                            val pRect = latestPillsRect
+                            if (pRect != null && pRect.inflate(pillHitPad).contains(down.position)) {
+                                return@awaitEachGesture
+                            }
+                            if (down.position.x > wPx - 78.dp.toPx() && down.position.y < 92.dp.toPx()) {
+                                return@awaitEachGesture
+                            }
+
                             val d = hypot(down.position.x - cPx.x, down.position.y - cPx.y)
-                            if (d < rPx - 64.dp.toPx() || d > rPx + 76.dp.toPx()) return@awaitEachGesture
-                            val (s0, e0) = barEnds(ringExpand.value.coerceIn(0f, 1f))
+                            val visOn = latestShowVis
+                            // Covers BOTH resting arc (rPx - 15dp) AND full expanded frequency wave (rPx + 97dp)
+                            val innerBand = rPx - 44.dp.toPx()
+                            val outerBand = if (visOn) rPx + 108.dp.toPx() else rPx + 58.dp.toPx()
+                            if (d < innerBand || d > outerBand) return@awaitEachGesture
+
+                            val (s0, e0) = if (visOn) barsSpanRange() else barEnds(1f)
                             val ang0 = Math.toDegrees(atan2((down.position.y - cPx.y).toDouble(), (down.position.x - cPx.x).toDouble())).toFloat()
-                            if (ang0 !in (minOf(s0, e0) - 18f)..(maxOf(s0, e0) + 18f)) return@awaitEachGesture
+                            val angMargin = if (visOn) 14f else 20f
+                            if (ang0 !in (minOf(s0, e0) - angMargin)..(maxOf(s0, e0) + angMargin)) return@awaitEachGesture
 
                             down.consume()
                             gestureGuard?.begin()
-                            var scrubbing = false
+                            ringDragging = true
                             try {
                                 scope.launch { ringExpand.animateTo(1f, PosterExpandSpring) }
-                                var travel = Offset.Zero
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 var lastTick = -1L
 
                                 fun fracAt(pt: Offset): Float {
-                                    val (st, en) = barEnds(1f)
+                                    val (st, en) = if (latestShowVis) barsSpanRange() else barEnds(1f)
                                     val a = Math.toDegrees(atan2((pt.y - cPx.y).toDouble(), (pt.x - cPx.x).toDouble())).toFloat()
                                     val span = (en - st).takeIf { abs(it) > 0.01f } ?: 1f
                                     return ((a - st) / span).coerceIn(0f, 1f)
                                 }
 
-                                // Preview initial touch point right away so bar responds immediately
-                                ringScrubFrac = fracAt(down.position)
+                                val startFrac = fracAt(down.position)
+                                ringScrubFrac = startFrac
+                                lastTick = ((startFrac * latestDur) / 10_000L).toLong()
 
                                 while (true) {
                                     val ev = awaitPointerEvent(PointerEventPass.Initial)
                                     val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
-                                    if (!ch.pressed) break
                                     ch.consume()
-                                    if (!scrubbing) {
-                                        travel += ch.positionChange()
-                                        if (travel.getDistance() < slop * 0.45f) {
-                                            continue
-                                        }
-                                        val rx = ch.position.x - cPx.x
-                                        val ry = ch.position.y - cPx.y
-                                        val rl = hypot(rx, ry).coerceAtLeast(1f)
-                                        val ml = travel.getDistance().coerceAtLeast(1f)
-                                        val across = abs((travel.x * rx + travel.y * ry) / (rl * ml))
-                                        val along = sqrt((1f - across * across).coerceAtLeast(0f))
-                                        if (along < 0.15f) {
-                                            scope.launch {
-                                                delay(250L)
-                                                if (!ringDragging) ringExpand.animateTo(0f, PosterCollapseSpring)
-                                            }
-                                            return@awaitEachGesture
-                                        }
-                                        scrubbing = true
-                                        ringDragging = true
-                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    }
+                                    if (!ch.pressed) break
                                     val f = fracAt(ch.position)
                                     ringScrubFrac = f
-                                    val ms = (f * dur).toLong()
-                                    val tick = ms / 10_000L
+                                    val tick = ((f * latestDur) / 10_000L).toLong()
                                     if (tick != lastTick) {
                                         if (lastTick >= 0L) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         lastTick = tick
                                     }
                                 }
-                                if (scrubbing) {
-                                    actions.onSeekTo((ringScrubFrac * dur).toLong())
-                                }
+                                val finalFrac = ringScrubFrac.coerceIn(0f, 1f)
+                                pendingSeekFrac = finalFrac
+                                latestActions.onSeekTo((finalFrac * latestDur).toLong())
                             } finally {
                                 ringDragging = false
                                 gestureGuard?.end()
@@ -334,16 +372,21 @@ fun MochyPosterStyle(
                         }
                     },
             ) {
+                spectrum.frame.longValue
                 val expand = ringExpand.value
-                val liveMs = if (ringDragging) (ringScrubFrac * dur).toLong() else position.positionMs()
-                val frac = (liveMs.toFloat() / dur).coerceIn(0f, 1f)
+                val activeFrac = when {
+                    ringDragging -> ringScrubFrac
+                    pendingSeekFrac >= 0f -> pendingSeekFrac
+                    else -> (position.positionMs().toFloat() / dur).coerceIn(0f, 1f)
+                }
+                val liveMs = (activeFrac * dur).toLong()
                 val arcR = barRadius(expand)
-                val strokeW = ringLerp(3f, 7f, expand).dp.toPx()
+                val strokeW = ringLerp(3.5f, 7f, expand).dp.toPx()
                 val (startAng, endAng) = barEnds(expand)
                 val sweepTotal = endAng - startAng
                 val topLeft = Offset(cPx.x - arcR, cPx.y - arcR)
                 val arcSize = androidx.compose.ui.geometry.Size(arcR * 2f, arcR * 2f)
-                val inkAlpha = ringLerp(0.30f, 1f, expand)
+                val inkAlpha = ringLerp(0.42f, 1f, expand)
 
                 drawArc(
                     color = Color.White.copy(alpha = 0.38f * inkAlpha),
@@ -354,7 +397,7 @@ fun MochyPosterStyle(
                     size = arcSize,
                     style = Stroke(strokeW, cap = StrokeCap.Round),
                 )
-                val playedSweep = sweepTotal * frac
+                val playedSweep = sweepTotal * activeFrac
                 drawArc(
                     color = Color.White.copy(alpha = 0.96f * inkAlpha),
                     startAngle = startAng,
@@ -363,6 +406,14 @@ fun MochyPosterStyle(
                     topLeft = topLeft,
                     size = arcSize,
                     style = Stroke(strokeW, cap = StrokeCap.Round),
+                )
+                // Crisp thumb indicator dot along the seek arc for clear drag/hold feedback
+                val thumbRad = (startAng + playedSweep) * (PI.toFloat() / 180f)
+                val thumbAt = Offset(cPx.x + cos(thumbRad) * arcR, cPx.y + sin(thumbRad) * arcR)
+                drawCircle(
+                    color = Color.White.copy(alpha = maxOf(0.65f, inkAlpha)),
+                    radius = if (ringDragging) 7.5.dp.toPx() else ringLerp(4f, 5.5f, expand).dp.toPx(),
+                    center = thumbAt,
                 )
 
                 // Tangent timestamps at both arc ends (fade in as ring expands)
@@ -394,36 +445,34 @@ fun MochyPosterStyle(
                     drawRingTime(formatMochyTime(dur), endAng, toward)
                 }
 
-                // Subtle rim visualizer bars (exact Mochy CoverRing.kt: 5dp thickness, 50dp maxLength, 0.55*(1-0.5*e))
+                // Real audio-reactive FFT visualizer bars (exact Mochy CoverRing geometry: 5dp stroke, 50dp maxLen)
                 if (showVisualizer) {
-                    val barsSpan = if (!isLandscape) {
-                        angleAtX(14.dp.toPx(), rPx) to angleAtX(wPx - 10.dp.toPx(), rPx)
-                    } else {
-                        angleAtY(10.dp.toPx(), rPx) to angleAtY(hPx - 10.dp.toPx(), rPx)
-                    }
+                    val barsSpan = barsSpanRange()
                     val spanRad = Math.toRadians(abs(barsSpan.first - barsSpan.second).toDouble()).toFloat()
                     val count = ((rPx * spanRad) / 21.dp.toPx()).toInt().coerceIn(12, 40)
                     val gap = (13f + 34f * expand).dp.toPx()
-                    val minLen = 4.dp.toPx()
-                    val maxLen = 50.dp.toPx()
-                    val t = position.positionMs() / 180f
-                    val barAlpha = 0.55f * (1f - 0.5f * expand)
+                    val minLen = 5.dp.toPx()
+                    val maxLen = 56.dp.toPx()
+                    val barAlpha = 0.72f * (1f - 0.25f * expand)
+                    val useRealFft = !session.isPreview && (spectrum.hasSignal || !spectrum.isSettled())
                     for (i in 0 until count) {
                         val bf = if (count == 1) 0f else i.toFloat() / (count - 1)
                         val deg = barsSpan.first + (barsSpan.second - barsSpan.first) * bf
                         val rad = deg * (PI.toFloat() / 180f)
-                        val energy = when {
-                            session.isPlaying -> 0.25f + 0.75f * abs(sin(t + i * 0.65f) * cos(t * 0.7f + i * 0.35f))
-                            else -> 0.35f + 0.30f * sin(i * 0.9f) * sin(i * 0.37f + 1f)
+                        val energy = if (useRealFft) {
+                            spectrum.sample(count, i).coerceIn(0f, 1f)
+                        } else {
+                            // Exact Mochy CoverRing.kt resting preview shape
+                            0.35f + 0.3f * sin(i * 0.9f) * sin(i * 0.37f + 1f)
                         }
-                        val taper = if (!isLandscape) 0.65f + 0.35f * bf.coerceAtMost(0.3f) / 0.3f else 1f
-                        val len = minLen + (maxLen - minLen) * energy.coerceIn(0f, 1f) * taper
+                        val taper = if (!isLandscape) 0.72f + 0.28f * bf.coerceAtMost(0.25f) / 0.25f else 1f
+                        val len = minLen + (maxLen - minLen) * energy * taper
                         val sx = cPx.x + (rPx + gap) * cos(rad)
                         val sy = cPx.y + (rPx + gap) * sin(rad)
                         val ex = cPx.x + (rPx + gap + len) * cos(rad)
                         val ey = cPx.y + (rPx + gap + len) * sin(rad)
                         drawLine(
-                            color = Color.White.copy(alpha = if (bf <= frac) (barAlpha + 0.20f).coerceAtMost(0.88f) else barAlpha * 0.65f),
+                            color = Color.White.copy(alpha = if (bf <= activeFrac) (barAlpha + 0.28f).coerceAtMost(0.96f) else barAlpha * 0.62f),
                             start = Offset(sx, sy),
                             end = Offset(ex, ey),
                             strokeWidth = 5.dp.toPx(),
@@ -433,7 +482,7 @@ fun MochyPosterStyle(
                 }
             }
 
-            // Expressive lyrics / poster title area + credit lines with RingPush + animated title slide
+            // Expressive lyrics / poster title area + credit lines powered by exact Mochy ExpressiveLyrics
             if (!isLandscape) {
                 Column(
                     modifier = Modifier
@@ -447,21 +496,21 @@ fun MochyPosterStyle(
                         ),
                 ) {
                     MochyPosterTextBlock(
-                        hasSynced = hasSynced,
-                        waitingForFirst = waitingForFirst,
-                        activeLine = activeLine,
-                        nextLine = nextLine,
+                        lines = if (hasSynced) lines else emptyList(),
                         position = position,
                         offsetMs = offsetMs,
                         isPlaying = session.isPlaying,
                         title = session.song.title,
                         artist = session.song.artist,
                         tones = tones,
-                        baseSize = 36.sp,
+                        baseSize = 42.sp,
                         smallTitleSize = 19.sp,
                         gap = 10.dp,
                         isPreview = session.isPreview,
                         onOpenLyrics = actions.onOpenLyrics,
+                        onOpenArtist = if (!session.isPreview && actions.onOpenArtist != null && session.song.artist.isNotBlank()) {
+                            { actions.onOpenArtist.invoke(session.song.artistId, session.song.artist) }
+                        } else null,
                         push = { Offset(0f, ringExpand.value * pushPx) },
                     )
                 }
@@ -470,7 +519,10 @@ fun MochyPosterStyle(
                     Modifier
                         .align(Alignment.BottomEnd)
                         .navigationBarsPadding()
-                        .padding(end = 22.dp, bottom = 32.dp),
+                        .padding(end = 22.dp, bottom = 32.dp)
+                        .onPlaced { coords ->
+                            pillsRect = coords.boundsInParent()
+                        },
                 ) {
                     MochyTurntablePills(session, actions, tones, horizontal = false)
                 }
@@ -488,21 +540,21 @@ fun MochyPosterStyle(
                         ),
                 ) {
                     MochyPosterTextBlock(
-                        hasSynced = hasSynced,
-                        waitingForFirst = waitingForFirst,
-                        activeLine = activeLine,
-                        nextLine = nextLine,
+                        lines = if (hasSynced) lines else emptyList(),
                         position = position,
                         offsetMs = offsetMs,
                         isPlaying = session.isPlaying,
                         title = session.song.title,
                         artist = session.song.artist,
                         tones = tones,
-                        baseSize = 32.sp,
+                        baseSize = 36.sp,
                         smallTitleSize = 18.sp,
                         gap = 8.dp,
                         isPreview = session.isPreview,
                         onOpenLyrics = actions.onOpenLyrics,
+                        onOpenArtist = if (!session.isPreview && actions.onOpenArtist != null && session.song.artist.isNotBlank()) {
+                            { actions.onOpenArtist.invoke(session.song.artistId, session.song.artist) }
+                        } else null,
                         push = { Offset(ringExpand.value * pushPx, 0f) },
                     )
                 }
@@ -511,13 +563,16 @@ fun MochyPosterStyle(
                     Modifier
                         .align(Alignment.TopEnd)
                         .statusBarsPadding()
-                        .padding(top = 16.dp, end = 74.dp),
+                        .padding(top = 16.dp, end = 74.dp)
+                        .onPlaced { coords ->
+                            pillsRect = coords.boundsInParent()
+                        },
                 ) {
                     MochyTurntablePills(session, actions, tones, horizontal = true)
                 }
             }
 
-            // Exact Mochy top-center handle pill (vid3!)
+            // Exact Mochy top-center handle pill
             if (!session.isPreview) {
                 Box(
                     modifier = Modifier
@@ -552,17 +607,12 @@ fun MochyPosterStyle(
 }
 
 /**
- * Matches Mochy `PosterText` & `vid3_021623.mp4`:
- * - Waiting for lyrics: 3 pulsing interlude dots
- * - Active synced lyric: continuous progressive sweep + dimmed upcoming line
- * - No synced lyrics: expressive giant title that smoothly slides down into small credit when lyrics arrive.
+ * Matches Mochy `PosterText`: full `MochyExpressiveLyrics` word-by-word animated performance,
+ * and expressive giant title that smoothly slides down and shrinks into its small credit slot when lyrics are present.
  */
 @Composable
 private fun androidx.compose.foundation.layout.ColumnScope.MochyPosterTextBlock(
-    hasSynced: Boolean,
-    waitingForFirst: Boolean,
-    activeLine: com.music.bitchord.data.lyrics.LyricLine?,
-    nextLine: com.music.bitchord.data.lyrics.LyricLine?,
+    lines: List<LyricLine>,
     position: MochyLivePosition,
     offsetMs: Long,
     isPlaying: Boolean,
@@ -574,13 +624,14 @@ private fun androidx.compose.foundation.layout.ColumnScope.MochyPosterTextBlock(
     gap: Dp,
     isPreview: Boolean,
     onOpenLyrics: () -> Unit,
+    onOpenArtist: (() -> Unit)? = null,
     push: () -> Offset,
 ) {
-    val showLyrics = hasSynced && activeLine != null && activeLine.text.isNotBlank()
-    val found = remember { Animatable(if (showLyrics || waitingForFirst) 1f else 0f) }
-    LaunchedEffect(showLyrics, waitingForFirst) {
+    val hasLyrics = lines.isNotEmpty()
+    val found = remember { Animatable(if (hasLyrics) 1f else 0f) }
+    LaunchedEffect(hasLyrics) {
         found.animateTo(
-            if (showLyrics || waitingForFirst) 1f else 0f,
+            if (hasLyrics) 1f else 0f,
             tween(820, easing = CubicBezierEasing(0.3f, 0f, 0.1f, 1f)),
         )
     }
@@ -598,80 +649,25 @@ private fun androidx.compose.foundation.layout.ColumnScope.MochyPosterTextBlock(
             }
             .onPlaced { places[0] = it },
     ) {
-        if (waitingForFirst) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 18.dp)
-                    .clickable(enabled = !isPreview) { onOpenLyrics() },
-            ) {
-                MochyInterludeDots(
-                    isPlaying = isPlaying,
-                    color = tones.ink,
-                    dotSize = 11.dp,
-                    gap = 9.dp,
-                )
-            }
-        } else if (showLyrics && activeLine != null) {
+        if (hasLyrics) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
                         val f = found.value
                         if (f < 0.999f) alpha = ((f - 0.25f) / 0.75f).coerceIn(0f, 1f)
-                    },
+                    }
+                    .clickable(enabled = !isPreview) { onOpenLyrics() },
             ) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.clickable(enabled = !isPreview) { onOpenLyrics() },
-                ) {
-                    val nextMs = nextLine?.timeMs ?: (activeLine.timeMs + 3500L)
-                    val posterBlurMaxPx = with(androidx.compose.ui.platform.LocalDensity.current) { 10.dp.toPx() }
-                    AnimatedContent(
-                        targetState = activeLine,
-                        transitionSpec = {
-                            (fadeIn(tween(280)) +
-                                slideInVertically(tween(340, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f))) { it / 3 } +
-                                scaleIn(tween(320, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)), initialScale = 0.94f)) togetherWith
-                                (fadeOut(tween(220)) +
-                                    slideOutVertically(tween(260)) { -it / 3 } +
-                                    scaleOut(tween(240), targetScale = 0.94f))
-                        },
-                        label = "posterLyricLine",
-                    ) { line ->
-                        val blurPx by transition.animateFloat(
-                            transitionSpec = { tween(320) },
-                            label = "posterLyricBlur",
-                        ) { target ->
-                            if (target == androidx.compose.animation.EnterExitState.Visible) 0f else posterBlurMaxPx
-                        }
-                        MochyProgressiveLyricText(
-                            line = line,
-                            nextLineStartMs = nextMs,
-                            positionMsProvider = { position.positionMs() + offsetMs },
-                            brightColor = tones.ink,
-                            dimColor = tones.ink.copy(alpha = 0.36f),
-                            style = berylLyricStyle(mochyPosterType(baseSize * 0.90f, FontWeight.ExtraBold)),
-                            maxLines = 4,
-                            overflow = TextOverflow.Ellipsis,
-                            featherDp = 34.dp,
-                            modifier = Modifier.graphicsLayer {
-                                if (blurPx > 0.15f) {
-                                    renderEffect = mochyLyricBlurEffect(blurPx)
-                                }
-                            },
-                        )
-                    }
-                    nextLine?.text?.takeIf { it.isNotBlank() }?.let { upcoming ->
-                        Text(
-                            text = upcoming,
-                            color = tones.ink.copy(alpha = 0.26f),
-                            style = berylLyricStyle(mochyPosterType(baseSize * 0.66f, FontWeight.Bold)),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
+                MochyExpressiveLyrics(
+                    lines = lines,
+                    position = position,
+                    offsetMs = offsetMs,
+                    isPlaying = isPlaying,
+                    color = tones.ink,
+                    baseSize = baseSize,
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
         }
         if (titleShown) {
@@ -698,7 +694,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.MochyPosterTextBlock(
                         alpha = 1f - ((f - 0.6f) / 0.35f).coerceIn(0f, 1f)
                     },
             ) {
-                ExpressivePosterTitle(
+                MochyExpressiveTitle(
                     text = title,
                     baseSize = baseSize,
                     color = tones.ink,
@@ -713,15 +709,9 @@ private fun androidx.compose.foundation.layout.ColumnScope.MochyPosterTextBlock(
             color = tones.inkSoft,
             style = mochyPosterType(13.5.sp, FontWeight.SemiBold),
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                .drawWithContent {
-                    drawContent()
-                    drawRect(
-                        brush = Brush.horizontalGradient(0.84f to Color.Black, 1f to Color.Transparent),
-                        blendMode = BlendMode.DstIn,
-                    )
-                }
+                .then(if (onOpenArtist != null) Modifier.clickable(onClick = onOpenArtist) else Modifier)
                 .basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2500, repeatDelayMillis = 2500, velocity = 26.dp),
         )
     }
@@ -731,18 +721,11 @@ private fun androidx.compose.foundation.layout.ColumnScope.MochyPosterTextBlock(
         color = tones.inkSoft.copy(alpha = 0.90f),
         style = mochyPosterType(smallTitleSize, FontWeight.Bold),
         maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
         modifier = Modifier
             .onPlaced { places[2] = it }
             .graphicsLayer {
                 alpha = ((found.value - 0.6f) / 0.4f).coerceIn(0f, 1f)
-                compositingStrategy = CompositingStrategy.Offscreen
-            }
-            .drawWithContent {
-                drawContent()
-                drawRect(
-                    brush = Brush.horizontalGradient(0.84f to Color.Black, 1f to Color.Transparent),
-                    blendMode = BlendMode.DstIn,
-                )
             }
             .basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2500, repeatDelayMillis = 2500, velocity = 26.dp),
     )
@@ -751,6 +734,8 @@ private fun androidx.compose.foundation.layout.ColumnScope.MochyPosterTextBlock(
 @Composable
 private fun MochyCircleCover(
     artworkUrl: String?,
+    canvas: com.music.bitchord.data.canvas.CanvasArtwork? = null,
+    isPlaying: Boolean = false,
     center: Offset,
     radius: Float,
     modifier: Modifier = Modifier,
@@ -800,6 +785,18 @@ private fun MochyCircleCover(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
+            if (canvas != null) {
+                androidx.compose.runtime.key(canvas.url) {
+                    com.music.bitchord.ui.player.AndroidCanvasArtworkPlayer(
+                        canvas = canvas,
+                        isPlaying = isPlaying,
+                        contentMode = com.music.bitchord.ui.player.CanvasContentMode.CROP,
+                        nowPlaying = true,
+                        frameCapturePx = 0,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
         }
     }
 }

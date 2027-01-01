@@ -321,7 +321,16 @@ interface PlayerSettingsSource {
     val versionAlignmentInProgress: StateFlow<Boolean>
 
     fun setLastPlayerScreen(value: LastPlayerScreen)
+    val karaokeFeature: StateFlow<Boolean>
+    val karaokeEnabled: StateFlow<Boolean>
+    val karaokeMix: StateFlow<KaraokeMix>
+    val karaokeStatus: StateFlow<KaraokeStatus>
+    val karaokeUnsupported: StateFlow<Boolean>
+    val karaokeVocalsOnly: StateFlow<Boolean>
+
     fun setLyricsOffsetMs(value: Int)
+    fun setKaraokeEnabled(on: Boolean)
+    fun setKaraokeLevel(stem: KaraokeStem, value: Float)
     /** Whether the mix popup is up, so the host lays out [smartMixPreview] for it. */
     fun setMixViewOpen(open: Boolean)
 }

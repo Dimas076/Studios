@@ -20,6 +20,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -74,11 +75,19 @@ fun SpotifyConnectSheet(
     var importedTitle by remember { mutableStateOf("") }
     var importedTracks by remember { mutableStateOf<List<SpotifyImportedTrack>>(emptyList()) }
 
+    val isDark = MaterialTheme.colorScheme.background.let {
+        it.red * 0.299f + it.green * 0.587f + it.blue * 0.114f < 0.5f
+    }
+    val sheetBg = if (isDark) Color(0xFF121214) else MaterialTheme.colorScheme.background
+    val cardBg = if (isDark) Color(0xFF1C1C20) else MaterialTheme.colorScheme.surfaceVariant
+    val fg = MaterialTheme.colorScheme.onSurface
+    val mutedFg = MaterialTheme.colorScheme.onSurfaceVariant
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color(0xFF121214),
-        contentColor = Color.White,
+        containerColor = sheetBg,
+        contentColor = fg,
     ) {
         Column(
             modifier = Modifier
@@ -92,13 +101,13 @@ fun SpotifyConnectSheet(
                     modifier = Modifier
                         .size(12.dp)
                         .clip(CircleShape)
-                        .background(if (connected) Color(0xFF1ED760) else Color(0xFF66666E)),
+                        .background(if (connected) Color(0xFF1ED760) else mutedFg),
                 )
                 Text(
                     text = "Spotify Connect",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White,
+                    color = fg,
                 )
             }
 
@@ -106,7 +115,7 @@ fun SpotifyConnectSheet(
             Text(
                 text = if (connected) "Terhubung sebagai $displayName" else "Hubungkan akun Spotify (sp_dc) atau impor playlist/lagu langsung dari link open.spotify.com",
                 fontSize = 13.sp,
-                color = Color.White.copy(alpha = 0.7f),
+                color = mutedFg,
             )
 
             Spacer(Modifier.height(14.dp))
@@ -116,10 +125,10 @@ fun SpotifyConnectSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xFF1C1C20))
+                    .background(cardBg)
                     .padding(14.dp),
             ) {
-                Text("Koneksi Akun Spotify", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Color.White)
+                Text("Koneksi Akun Spotify", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = fg)
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = profileNameInput,
@@ -159,7 +168,10 @@ fun SpotifyConnectSheet(
                                 SpotifyModPrefs.saveAll()
                                 Toast.makeText(context, "Koneksi Spotify diputus", Toast.LENGTH_SHORT).show()
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2D2D33), contentColor = Color.White),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (isDark) Color(0xFF2D2D33) else Color(0xFFDADAE0),
+                                contentColor = fg,
+                            ),
                         ) {
                             Text("Putus")
                         }
@@ -174,10 +186,10 @@ fun SpotifyConnectSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xFF1C1C20))
+                    .background(cardBg)
                     .padding(14.dp),
             ) {
-                Text("Impor Playlist / Lagu dari Link Spotify", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Color.White)
+                Text("Impor Playlist / Lagu dari Link Spotify", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = fg)
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = spotifyUrl,
@@ -231,15 +243,18 @@ fun SpotifyConnectSheet(
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(track.title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1)
-                                Text(track.artist, fontSize = 11.sp, color = Color.White.copy(alpha = 0.65f), maxLines = 1)
+                                Text(track.title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1)
+                                Text(track.artist, fontSize = 11.sp, color = mutedFg, maxLines = 1)
                             }
                             Button(
                                 onClick = {
                                     onSearchAndPlay("${track.title} ${track.artist}")
                                     onDismiss()
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2B2B32), contentColor = Color.White),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (isDark) Color(0xFF2B2B32) else Color(0xFFE5E5EA),
+                                    contentColor = fg,
+                                ),
                             ) {
                                 Text("Cari", fontSize = 12.sp)
                             }

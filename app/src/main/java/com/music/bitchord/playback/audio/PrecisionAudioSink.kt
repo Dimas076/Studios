@@ -180,6 +180,7 @@ class PrecisionAudioSink(
                 // 2. Ensure internal buffers are sized for max frames and channel count
                 ensureBuffers(channelCount)
                 configuredSampleRate = sampleRate
+                com.music.bitchord.playback.mochy.LiveAudioSpectrum.configure(sampleRate)
 
                 // 3. Determine target output encoding
                 val floatFormat = format.buildUpon()
@@ -409,7 +410,23 @@ class PrecisionAudioSink(
             }
 
             // Process normalized Float32 samples through custom DSP chain
+            dspChain.karaoke.blockTrackUs =
+                if (loopBlockUs == C.TIME_UNSET) C.TIME_UNSET else loopBlockUs - loop.streamOffsetUs
             dspChain.process(audioBlock)
+            if (com.music.bitchord.playback.mochy.LiveAudioSpectrum.isActive) {
+                val streamTimeUs = if (loopBlockUs != C.TIME_UNSET) {
+                    (loopBlockUs - loop.streamOffsetUs).coerceAtLeast(0L)
+                } else {
+                    Long.MIN_VALUE
+                }
+                com.music.bitchord.playback.mochy.LiveAudioSpectrum.feedFloat32(
+                    audioBlock.samples,
+                    decodedFrames,
+                    configuredSampleRate,
+                    audioBlock.channelCount,
+                    streamTimeUs,
+                )
+            }
 
             // Encode processed samples to target PCM output buffer (Float32 or PCM16)
             outputByteBuffer.clear()
@@ -508,7 +525,8 @@ class PrecisionAudioSink(
             port.positionUs = position - port.streamOffsetUs
             port.positionNanos = System.nanoTime()
         }
-        return position
+        // Karaoke holds audio back a fixed amount; tell the player what is heard.
+        return position - dspChain.karaoke.latencyUs
     }
 
     // ---- The Automix loop mix ---------------------------------------------------------------
@@ -589,6 +607,14 @@ class PrecisionAudioSink(
             arm.renderer.render(loopNextFrame, audioBlock.samples, 0, frames)
             loopNextFrame += frames
             dspChain.process(audioBlock)
+            if (com.music.bitchord.playback.mochy.LiveAudioSpectrum.isActive) {
+                com.music.bitchord.playback.mochy.LiveAudioSpectrum.feedFloat32(
+                    audioBlock.samples,
+                    frames,
+                    configuredSampleRate,
+                    audioBlock.channelCount,
+                )
+            }
             outputByteBuffer.clear()
             PcmBoundary.encode(sourceBlock = audioBlock, encoding = outEncoding, outputBuffer = outputByteBuffer)
             outputByteBuffer.flip()
@@ -670,6 +696,7 @@ class PrecisionAudioSink(
         if (isPrecisionActive) {
             dspChain.flush()
         }
+        com.music.bitchord.playback.mochy.LiveAudioSpectrum.flush()
         delegate.flush()
     }
 
@@ -689,6 +716,7 @@ class PrecisionAudioSink(
         if (isPrecisionActive) {
             dspChain.reset()
         }
+        com.music.bitchord.playback.mochy.LiveAudioSpectrum.flush()
         isPrecisionActive = false
         inputPcmEncoding = null
         targetOutputEncoding = null

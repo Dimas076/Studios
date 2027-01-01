@@ -236,7 +236,7 @@ internal fun AndroidCanvasArtworkPlayer(
     var bounds by remember { mutableStateOf(IntSize.Zero) }
     var textureView by remember(canvas) { mutableStateOf<TextureView?>(null) }
     // A redraw on the same TextureView can still refer to the failed rendition.
-    var lastMediaTimestamp by remember { mutableLongStateOf(0L) }
+    var lastMediaTimestamp by remember { mutableLongStateOf(-1L) }
     var pendingTextureFrame by remember { mutableStateOf<SurfaceTexture?>(null) }
     // Frames are counted rather than flagged, because [rendered] cannot answer
     // the question the repaint below has to ask: "did a frame land on *this*
@@ -265,7 +265,8 @@ internal fun AndroidCanvasArtworkPlayer(
     fun confirmTextureFrame(surface: SurfaceTexture): Boolean {
         if (owned?.closed == true) return false
         val view = textureView ?: return false
-        if (nowPlaying && (surface !== view.surfaceTexture || surface.timestamp == lastMediaTimestamp ||
+        if (nowPlaying && (surface !== view.surfaceTexture ||
+                (lastMediaTimestamp >= 0L && surface.timestamp == lastMediaTimestamp) ||
                 player.playerError != null || clipAspect <= 0f)
         ) return false
         if (gate.holdingStill && player.playWhenReady) {
@@ -307,6 +308,11 @@ internal fun AndroidCanvasArtworkPlayer(
                 clipAspect = aspect
                 reportAspect(aspect)
                 textureView?.applyContentTransform(clipAspect, currentContentMode, currentAlignPortraitTop)
+                if (aspect > 0f && nowPlaying && !rendered) {
+                    textureView?.surfaceTexture?.let { surface ->
+                        if (!confirmTextureFrame(surface)) pendingTextureFrame = surface
+                    }
+                }
             }
 
             override fun onPlayerError(error: PlaybackException) {
@@ -536,7 +542,7 @@ internal fun AndroidCanvasArtworkPlayer(
                         width: Int,
                         height: Int,
                     ) {
-                        if (nowPlaying) lastMediaTimestamp = 0L
+                        if (nowPlaying) lastMediaTimestamp = -1L
                         delegate?.onSurfaceTextureAvailable(surface, width, height)
                         // The player has moved onto the new surface, so the
                         // one it was left holding can go.
@@ -692,6 +698,7 @@ private fun TextureView.captureAt(
         // getBitmap includes the view's transform. Read back only at the small
         // requested size, then exclude the transparent contain margins before
         // handing pixels to the mesh or legacy palette (both average RGB).
+        if (frame.width <= 0 || frame.height <= 0 || viewHeight <= 0) return null
         val viewAspect = viewWidth.toFloat() / viewHeight
         val contentWidth = if (clipAspect < viewAspect) frame.height * clipAspect else frame.width.toFloat()
         val contentHeight = if (clipAspect < viewAspect) frame.height.toFloat() else frame.width / clipAspect

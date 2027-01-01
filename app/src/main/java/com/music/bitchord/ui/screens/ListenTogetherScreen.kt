@@ -780,22 +780,19 @@ private fun CodeCell(
     // leaving the other five with nothing at all is what turned six boxes into
     // a single floating square — there has to be a row of somewhere-to-type
     // first, or the lit one is not "the cell you are on", it is the only cell.
-    val ring by animateColorAsState(
+    val cellFill by animateColorAsState(
         targetValue = when {
-            !enabled -> MaterialTheme.colorScheme.outline
-            active -> MaterialTheme.colorScheme.primary
-            else -> MaterialTheme.colorScheme.outline
+            !enabled -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+            active -> MaterialTheme.colorScheme.onBackground.copy(alpha = 0.14f)
+            char != null -> MaterialTheme.colorScheme.onBackground.copy(alpha = 0.09f)
+            else -> MaterialTheme.colorScheme.surfaceVariant
         },
-        label = "party code cell ring",
+        label = "party code cell fill",
     )
     Box(
         modifier = modifier
             .height(52.dp)
-            // surfaceVariant, because these now live in a sheet whose container
-            // is the page background: a cell painted in that colour is a cell
-            // nobody can see.
-            .background(MaterialTheme.colorScheme.surfaceVariant, CODE_CELL_SHAPE)
-            .border(1.5.dp, ring, CODE_CELL_SHAPE),
+            .background(cellFill, CODE_CELL_SHAPE),
         contentAlignment = Alignment.Center,
     ) {
         if (char != null) {

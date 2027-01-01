@@ -601,6 +601,9 @@ object ListenTogether {
         }
     }
 
+    private val _lastHealthStatusCode = MutableStateFlow<Int?>(null)
+    val lastHealthStatusCode: StateFlow<Int?> = _lastHealthStatusCode.asStateFlow()
+
     suspend fun probeHealthWithLatency(serverUrl: String, timeoutMs: Long): ProbeResult {
         val raw = resolveHttpBase(serverUrl)
         if (raw.isBlank()) return ProbeResult(isOnline = false, latencyMs = 0L)
@@ -608,6 +611,9 @@ object ListenTogether {
         val isOnline = runCatching {
             val response = http.get("$raw/healthz") {
                 timeout { requestTimeoutMillis = timeoutMs }
+            }
+            if (raw == resolveHttpBase(defaultServer)) {
+                _lastHealthStatusCode.value = response.status.value
             }
             if (!response.status.isSuccess()) return@runCatching false
             val body = runCatching { response.bodyAsText() }.getOrDefault("")
@@ -1643,8 +1649,20 @@ object ListenTogether {
             message = parsed?.message?.takeIf { it.isNotBlank() }
                 // 422 is the server rejecting an identity, which here can only
                 // mean the account layer handed over something blank.
-                ?: if (status.value == 422) "This account can't be used to jam."
-                else "The party server said ${status.value}.",
+                ?: when (status.value) {
+                    422 -> com.music.bitchord.ui.trNow(
+                        "This account can't be used to jam.",
+                        "Akun ini tidak bisa dipakai untuk dengar bareng.",
+                    )
+                    503 -> com.music.bitchord.ui.trNow(
+                        "BitChord server is suspended (503). Switch to Auvalys or your own server.",
+                        "Server BitChord sedang ditangguhkan (503). Gunakan Auvalys atau server sendiri.",
+                    )
+                    else -> com.music.bitchord.ui.trNow(
+                        "The party server said ${status.value}.",
+                        "Server mengembalikan kode ${status.value}.",
+                    )
+                },
             statusCode = status.value,
         )
     }

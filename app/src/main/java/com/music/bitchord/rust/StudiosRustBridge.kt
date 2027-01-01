@@ -329,4 +329,74 @@ object StudiosRustBridge {
 
     // ---- Unit 24 (Wave 5): BucketMath.hash (Pure-Rust FIPS 180-4 SHA-256 hex) ----
     @JvmStatic external fun sha256Hex(bytes: ByteArray): String?
+
+    // ---- Unit 25: Zero-cache 1024-pt Real-Time Audio Spectrum Analyzer ----
+    @JvmStatic external fun liveSpectrumCreate(): Long
+    @JvmStatic external fun liveSpectrumDestroy(handle: Long)
+    @JvmStatic external fun liveSpectrumReset(handle: Long)
+    @JvmStatic external fun liveSpectrumFeedDirect(
+        handle: Long,
+        buffer: java.nio.ByteBuffer,
+        offset: Int,
+        length: Int,
+        sampleRate: Int,
+        channels: Int,
+    )
+    @JvmStatic external fun liveSpectrumFeedBytes(
+        handle: Long,
+        bytes: ByteArray,
+        length: Int,
+        sampleRate: Int,
+        channels: Int,
+    )
+    @JvmStatic external fun liveSpectrumFeedFloat(
+        handle: Long,
+        samples: FloatArray,
+        frames: Int,
+        sampleRate: Int,
+        channels: Int,
+    )
+    @JvmStatic external fun liveSpectrumTick(
+        handle: Long,
+        outBands: FloatArray,
+        dtSec: Float,
+        playing: Boolean,
+    ): Boolean
+
+    // ---- Unit 26: Karaoke Rust DSP Engine (4096-pt FFT, StemCut, SCNet STFT/Shares, Vocal Mask) ----
+    @JvmStatic external fun karaokeCutCreate(channels: Int): Long
+    @JvmStatic external fun karaokeCutDestroy(handle: Long)
+    @JvmStatic external fun karaokeCutReset(handle: Long, startSample: Long, levels: FloatArray)
+    @JvmStatic external fun karaokeCutPushUntilHop(
+        handle: Long,
+        input: FloatArray,
+        output: FloatArray,
+        inFrameOffset: Int,
+        maxFrames: Int,
+    ): Long
+    @JvmStatic external fun karaokeCutCentreSample(handle: Long): Long
+    @JvmStatic external fun karaokeCutProcessHop(
+        handle: Long,
+        levels: FloatArray,
+        leftShares: FloatArray?,
+        rightShares: FloatArray?,
+    )
+    @JvmStatic external fun karaokeSepPrepareInput(
+        left: FloatArray,
+        right: FloatArray,
+        outSpectrumBuffer: java.nio.ByteBuffer,
+    ): FloatArray?
+    @JvmStatic external fun karaokeSepSharesFromOutput(
+        outSpectrumBuffer: java.nio.ByteBuffer,
+        mean: Float,
+        std: Float,
+        frames: Int,
+        outBytes: ByteArray,
+    ): Boolean
+    @JvmStatic external fun karaokeVocalMaskToStems(
+        mask: ByteArray,
+        maskFrames: Int,
+        frames: Int,
+        outBytes: ByteArray,
+    ): Boolean
 }

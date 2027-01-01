@@ -1,8 +1,12 @@
 package com.music.bitchord.ui.screens
+import androidx.compose.material.icons.rounded.Refresh
 import com.music.bitchord.ui.tr
+import androidx.compose.ui.layout.onSizeChanged
+import com.music.bitchord.ui.screens.settings.mochySettingsSiblingZoom
 import com.music.bitchord.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.music.bitchord.ui.components.backdrop.backdrops.layerBackdrop
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import com.music.bitchord.ui.components.liquidGlass
@@ -105,7 +109,6 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -539,6 +542,7 @@ fun SettingsScreen(
     )
 
     val scratchExpanded by SpotifyModState.scratchCardExpanded.collectAsStateWithLifecycle()
+    val recapPullController = remember { MochyRecapPullController() }
     val atTopNow by remember(section, searching) {
         derivedStateOf { section == null && !searching && scrollState.value < 44 }
     }
@@ -549,6 +553,57 @@ fun SettingsScreen(
         onDispose {
             SpotifyModState.settingsAtTop.value = true
             SpotifyModState.scratchCardExpanded.value = false
+        }
+    }
+
+    val pullToScratchConnection = remember(section, searching, scrollState, recapPullController) {
+        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+            override fun onPreScroll(
+                available: androidx.compose.ui.geometry.Offset,
+                source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
+            ): androidx.compose.ui.geometry.Offset {
+                if (section == null && !searching && source == androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput) {
+                    if (available.y < 0f && recapPullController.pullDelta(available.y)) {
+                        return androidx.compose.ui.geometry.Offset(0f, available.y)
+                    }
+                }
+                return androidx.compose.ui.geometry.Offset.Zero
+            }
+
+            override fun onPostScroll(
+                consumed: androidx.compose.ui.geometry.Offset,
+                available: androidx.compose.ui.geometry.Offset,
+                source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
+            ): androidx.compose.ui.geometry.Offset {
+                if (section == null && !searching && scrollState.value == 0 &&
+                    source == androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput &&
+                    available.y > 0f
+                ) {
+                    if (recapPullController.pullDelta(available.y)) {
+                        return androidx.compose.ui.geometry.Offset(0f, available.y)
+                    }
+                }
+                return androidx.compose.ui.geometry.Offset.Zero
+            }
+
+            override suspend fun onPreFling(
+                available: androidx.compose.ui.unit.Velocity,
+            ): androidx.compose.ui.unit.Velocity {
+                if (section == null && !searching) {
+                    recapPullController.release()
+                }
+                return androidx.compose.ui.unit.Velocity.Zero
+            }
+
+            override suspend fun onPostFling(
+                consumed: androidx.compose.ui.unit.Velocity,
+                available: androidx.compose.ui.unit.Velocity,
+            ): androidx.compose.ui.unit.Velocity {
+                if (section == null && !searching) {
+                    recapPullController.release()
+                }
+                return androidx.compose.ui.unit.Velocity.Zero
+            }
         }
     }
 
@@ -563,27 +618,18 @@ fun SettingsScreen(
     } else {
         contentPadding
     }
-    val useGridTransform = com.music.bitchord.ui.components.MochyContainerRegistry.settingsGridTransformActive
     Box(
         modifier = modifier
-            .then(
-                if (section != null) {
-                    Modifier.materialSharedBounds(
-                        key = "settings-card-${section.name}",
-                        enabled = useGridTransform,
-                        isSourceCard = false,
-                        cardCornerRadius = 20.dp,
-                    )
-                } else {
-                    Modifier
-                },
-            )
             .fillMaxSize()
             .background(BerylPage),
+    ) {
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.foundation.LocalOverscrollFactory provides null,
     ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .nestedScroll(pullToScratchConnection)
             .verticalScroll(scrollState, enabled = !scratchExpanded)
             .padding(effectivePadding),
     ) {
@@ -674,23 +720,23 @@ fun SettingsScreen(
                     )
                 }
             if (signedIn) {
-                row(tr("Switch account", "Ganti akun"), "account", "profile", "channel", "switch") {
+                val isSearchId = com.music.bitchord.ui.AppLocale.isIndonesian()
+                row(if (isSearchId) "Ganti akun" else "Switch account", "account", "profile", "channel", "switch") {
                     SettingsRow(
                         icon = Icons.Rounded.Person,
-                        title = tr("Switch account", "Ganti akun"),
-                        subtitle = account?.name?.takeIf { it.isNotBlank() } ?: tr("Switch or add Google account", "Ganti atau tambah akun Google"),
+                        title = if (isSearchId) "Ganti akun" else "Switch account",
+                        subtitle = account?.name?.takeIf { it.isNotBlank() }
+                            ?: if (isSearchId) "Ganti atau tambah akun Google" else "Switch or add Google account",
                         onClick = onSwitchAccount,
                     )
                 }
             }
-                // Sits with the account rather than with Playback: a party is up to
-                // five signed-in people, and being signed in is the whole of what
-                // the row needs before it will do anything.
                 val listenTogetherTitle = stringResource(R.string.listen_together)
+                val isLiveId = com.music.bitchord.ui.AppLocale.isIndonesian()
                 row(listenTogetherTitle, "jam", "party", "sync", "friends", "auvalys") {
                     val room = auvalysRoom
                     val subtitle = when {
-                        room != null -> tr("In room · ${room.code} (${room.members.size} listening)", "Di ruang · ${room.code} (${room.members.size} mendengarkan)")
+                        room != null -> if (isLiveId) "Di ruang · ${room.code} (${room.members.size} mendengarkan)" else "In room · ${room.code} (${room.members.size} listening)"
                         auvalysConn == "ONLINE" && auvalysOnline > 0 -> "Beryl Live · $auvalysOnline online"
                         else -> "Beryl Live"
                     }
@@ -699,7 +745,10 @@ fun SettingsScreen(
                         title = listenTogetherTitle,
                         subtitle = subtitle,
                         badge = room?.members?.size?.takeIf { it > 1 }?.toString(),
-                        onClick = onListenTogether,
+                        onClick = {
+                            com.music.bitchord.ui.screens.settings.MochySettingsTransition.clear()
+                            onListenTogether()
+                        },
                     )
                 }
             }
@@ -796,17 +845,14 @@ fun SettingsScreen(
 
             } // end if (searching)
 
-            // Authentic Mochy-Music Settings Layout (MochySettingsScreen.kt + SettingsRecommendations.kt)
+            // Authentic Mochy-Music Settings Layout (MochySettingsScreen.kt + SettingsGridView.kt)
             if (!searching) {
                 SettingsCategoryList(
-                    username = account?.name ?: "Beryl",
-                    searchQuery = searchQuery,
-                    onSearchQueryChange = { searchQuery = it },
+                    watchAvailable = watchAvailable,
+                    onWearOs = onWearOs,
                     onOpen = onOpenSection,
                     onAccountScrobbling = onAccountScrobbling,
                     onListenTogether = onListenTogether,
-                    watchAvailable = watchAvailable,
-                    onWearOs = onWearOs,
                     audioQualityExpanded = audioQualityExpanded,
                     onToggleAudioQuality = { audioQualityExpanded = !audioQualityExpanded },
                     audioQualityContent = {
@@ -817,19 +863,26 @@ fun SettingsScreen(
                             exit = shrinkVertically(tween(260, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f))) +
                                 fadeOut(tween(180)),
                         ) {
+                            val isAudioQDark = MaterialTheme.colorScheme.background.let {
+                                it.red * 0.299f + it.green * 0.587f + it.blue * 0.114f < 0.5f
+                            }
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(top = 6.dp)
-                                    .clip(RoundedCornerShape(22.dp))
-                                    .background(Color(0xFF22272C)),
+                                    .clip(com.music.bitchord.ui.screens.settings.MochyGroupedCardShape)
+                                    .background(if (isAudioQDark) Color(0xFF171718) else Color(0xFFF2F2F7))
+                                    .border(0.6.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = if (isAudioQDark) 0.06f else 0.08f), com.music.bitchord.ui.screens.settings.MochyGroupedCardShape),
                             ) {
                                 SettingsRow(
                                     icon = SfIcons.Wifi,
                                     title = stringResource(R.string.on_wifi),
                                     badge = stringResource(R.string.in_use).takeIf { metered == false },
                                     value = wifiQuality.localizedLabel(),
-                                    onClick = { onOpenChoice(SettingsChoiceKind.AUDIO_QUALITY_WIFI) },
+                                    onClick = {
+                                        com.music.bitchord.ui.screens.settings.MochySettingsTransition.clear()
+                                        onOpenChoice(SettingsChoiceKind.AUDIO_QUALITY_WIFI)
+                                    },
                                 )
                                 RowDivider()
                                 SettingsRow(
@@ -837,14 +890,20 @@ fun SettingsScreen(
                                     title = stringResource(R.string.on_mobile_data),
                                     badge = stringResource(R.string.in_use).takeIf { metered == true },
                                     value = cellularQuality.localizedLabel(),
-                                    onClick = { onOpenChoice(SettingsChoiceKind.AUDIO_QUALITY_CELLULAR) },
+                                    onClick = {
+                                        com.music.bitchord.ui.screens.settings.MochySettingsTransition.clear()
+                                        onOpenChoice(SettingsChoiceKind.AUDIO_QUALITY_CELLULAR)
+                                    },
                                 )
                                 RowDivider()
                                 SettingsRow(
                                     icon = SfIcons.Extension,
                                     title = stringResource(R.string.source),
                                     subtitle = stringResource(R.string.sources_subtitle),
-                                    onClick = onSources,
+                                    onClick = {
+                                        com.music.bitchord.ui.screens.settings.MochySettingsTransition.clear()
+                                        onSources()
+                                    },
                                 )
                                 RowDivider()
                                 SettingsRow(
@@ -898,7 +957,7 @@ fun SettingsScreen(
                     title = exportDownloadsTitle,
                     checked = exportDownloads,
                     onCheckedChange = AppSettings::setExportDownloads,
-                    subtitle = "Music/BitChord".takeIf { exportDownloads },
+                    subtitle = "Music/Beryl".takeIf { exportDownloads },
                 )
             }
             val syncPlaylistsTitle = stringResource(R.string.sync_downloaded_playlists)
@@ -1061,6 +1120,78 @@ fun SettingsScreen(
             // AutomixModels): switching Automix on fetches them by itself,
             // and this row lets them be fetched ahead of time, retried after
             // a failure, or removed to free the space.
+            val karaokeTitle = stringResource(R.string.karaoke_setting)
+            row(karaokeTitle, "karaoke", "vocal", "stems", "mic", "sing", "vokal") {
+                val karaokeFeature by AppSettings.karaokeFeature.collectAsStateWithLifecycle()
+                val karaokeUnsupported by com.music.bitchord.playback.karaoke.KaraokeDevice.unsupported.collectAsStateWithLifecycle()
+                val karaokeVocalsOnly by com.music.bitchord.playback.karaoke.KaraokeDevice.vocalsOnly.collectAsStateWithLifecycle()
+                val karaokeShortfalls by com.music.bitchord.playback.karaoke.KaraokeDevice.shortfalls.collectAsStateWithLifecycle()
+                val setKaraoke: (Boolean) -> Unit = { on ->
+                    if (on) KaraokeAlert.asking = true else AppSettings.setKaraokeFeature(false)
+                }
+                SettingsRow(
+                    icon = SfIcons.MusicMicrophone,
+                    title = karaokeTitle,
+                    badge = stringResource(R.string.beta),
+                    subtitle = when {
+                        karaokeUnsupported -> stringResource(R.string.karaoke_setting_unsupported)
+                        automixModels is AutomixModels.State.Downloading -> {
+                            val pct = ((automixModels as AutomixModels.State.Downloading).fraction * 100).toInt()
+                            if (com.music.bitchord.ui.AppLocale.isIndonesian()) "Mengunduh model Karaoke... $pct%" else "Downloading Karaoke model... $pct%"
+                        }
+                        karaokeVocalsOnly -> stringResource(R.string.karaoke_setting_vocals_only)
+                        else -> stringResource(R.string.karaoke_setting_subtitle)
+                    },
+                    subtitleContent = if (!karaokeUnsupported && karaokeVocalsOnly && karaokeShortfalls.isNotEmpty()) {
+                        {
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.karaoke_setting_vocals_only),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                for (shortfall in karaokeShortfalls) {
+                                    Text(
+                                        text = "• " + karaokeShortfallText(shortfall),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(top = 2.dp),
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        null
+                    },
+                    trailing = { IosSwitch(checked = karaokeFeature, onCheckedChange = setKaraoke) },
+                    onClick = { setKaraoke(!karaokeFeature) },
+                )
+            }
+            run {
+                val canTryStems by com.music.bitchord.playback.karaoke.KaraokeDevice.canTryStems.collectAsStateWithLifecycle()
+                val karaokeFeature by AppSettings.karaokeFeature.collectAsStateWithLifecycle()
+                val karaokeUnsupported by com.music.bitchord.playback.karaoke.KaraokeDevice.unsupported.collectAsStateWithLifecycle()
+                val preferFastVocals by com.music.bitchord.playback.karaoke.KaraokeDevice.preferFastVocals.collectAsStateWithLifecycle()
+                if (canTryStems && karaokeFeature && !karaokeUnsupported) {
+                    val fastKaraokeTitle = if (com.music.bitchord.ui.AppLocale.isIndonesian()) {
+                        "Mode Karaoke cepat (vokal saja)"
+                    } else {
+                        "Fast Karaoke mode (vocals only)"
+                    }
+                    row(fastKaraokeTitle, "karaoke", "fast", "cepat", "vocal", "vokal", "ringan", divided = false) {
+                        SettingsSubRow(
+                            title = fastKaraokeTitle,
+                            subtitle = if (com.music.bitchord.ui.AppLocale.isIndonesian()) {
+                                "Pakai model ringan ~9 MB (±0,3 dtk/segmen) daripada SCNet 4-stem (~27 MB)"
+                            } else {
+                                "Use lightweight ~9 MB model (~0.3s/segment) instead of 4-stem SCNet (~27 MB)"
+                            },
+                            checked = preferFastVocals,
+                            onCheckedChange = com.music.bitchord.playback.karaoke.KaraokeDevice::setPreferFastVocals,
+                        )
+                    }
+                }
+            }
             val automixModelTitle = stringResource(R.string.automix_model)
             row(automixModelTitle, "automix", "model", "download", "storage", "free space") {
                 val modelMb = (AutomixModels.totalBytes / 1_000_000).toInt()
@@ -1127,184 +1258,70 @@ fun SettingsScreen(
                     )
                 }
             }
-            val skipSilenceTitle = stringResource(R.string.skip_silence)
-            row(skipSilenceTitle, "silence") {
-                BypassedByBitPerfect(bitPerfectReady) {
-                    SettingsRow(
-                        icon = SfIcons.VolumeOff,
-                        title = skipSilenceTitle,
-                        // Silence skipping is Media3's own processor, and
-                        // `DefaultAudioSink.configure` appends that processor list
-                        // only on its 16-bit branch — the float branch gets the
-                        // format converter and nothing else. So on a float track
-                        // this switch really does nothing, and the row says so
-                        // rather than letting someone toggle it and wonder. The
-                        // equaliser is unaffected: it runs upstream of that sink.
-                        subtitle = if (outputStatus.actualEncoding == AudioFormat.ENCODING_PCM_FLOAT) {
-                            stringResource(R.string.skip_silence_float_subtitle)
-                        } else {
-                            stringResource(R.string.skip_silence_subtitle)
-                        },
-                        trailing = {
-                            IosSwitch(
-                                checked = skipSilence,
-                                onCheckedChange = AppSettings::setSkipSilence,
-                            )
-                        },
-                        onClick = { AppSettings.setSkipSilence(!skipSilence) },
-                    )
-                }
-            }
-            val sleepTimerFadeOutTitle = stringResource(R.string.sleep_timer_fade_out)
-            row(sleepTimerFadeOutTitle, "sleep", "timer", "fade") {
-                SettingsRow(
-                    icon = SfIcons.SleepTimer,
-                    title = sleepTimerFadeOutTitle,
-                    subtitle = stringResource(R.string.sleep_timer_fade_out_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = sleepTimerFadeOut,
-                            onCheckedChange = AppSettings::setSleepTimerFadeOut,
-                        )
-                    },
-                    onClick = { AppSettings.setSleepTimerFadeOut(!sleepTimerFadeOut) },
-                )
-            }
             // Spatial Audio & Equalizer are now unified inside Mochy Audio Lab.
         }
 
-        if (shows(SettingsCategory.CONTENT_PREFERENCES)) SearchableSettingsGroup(search, header = stringResource(R.string.content_preferences)) {
-            val preferMusicOnlyTitle = stringResource(R.string.prefer_music_only)
-            row(preferMusicOnlyTitle, "video", "audio", "music video", "convert", "song") {
-                SettingsRow(
-                    icon = SfIcons.Video,
-                    title = preferMusicOnlyTitle,
-                    subtitle = stringResource(R.string.prefer_music_only_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = preferMusicOnly,
-                            onCheckedChange = AppSettings::setPreferMusicOnly,
-                        )
-                    },
-                    onClick = { AppSettings.setPreferMusicOnly(!preferMusicOnly) },
-                )
-            }
-            val hideRecentsTitle = stringResource(R.string.hide_recents)
-            row(hideRecentsTitle, "recents", "recent", "history", "feed", "home") {
-                SettingsRow(
-                    icon = SfIcons.VisibilityOff,
-                    title = hideRecentsTitle,
-                    trailing = {
-                        IosSwitch(
-                            checked = hideRecents,
-                            onCheckedChange = AppSettings::setHideRecents,
-                        )
-                    },
-                    onClick = { AppSettings.setHideRecents(!hideRecents) },
-                )
-            }
-            val hideHomeVideosTitle = stringResource(R.string.hide_home_videos)
-            row(hideHomeVideosTitle, "video", "music video", "feed", "home") {
-                SettingsRow(
-                    icon = SfIcons.VisibilityOff,
-                    title = hideHomeVideosTitle,
-                    subtitle = stringResource(R.string.hide_home_videos_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = hideHomeVideos,
-                            onCheckedChange = AppSettings::setHideHomeVideos,
-                        )
-                    },
-                    onClick = { AppSettings.setHideHomeVideos(!hideHomeVideos) },
-                )
-            }
-            val hideTopPicksTitle = stringResource(R.string.hide_top_picks)
-            row(hideTopPicksTitle, "top picks", "recommendations", "feed", "home") {
-                SettingsRow(
-                    icon = SfIcons.AutoAwesome,
-                    title = hideTopPicksTitle,
-                    trailing = {
-                        IosSwitch(
-                            checked = hideTopPicks,
-                            onCheckedChange = AppSettings::setHideTopPicks,
-                        )
-                    },
-                    onClick = { AppSettings.setHideTopPicks(!hideTopPicks) },
-                )
-            }
-            val hideHomeMoodsTitle = stringResource(R.string.hide_home_moods)
-            row(hideHomeMoodsTitle, "mood", "moods", "find your mood", "feed", "home") {
-                SettingsRow(
-                    icon = SfIcons.Star,
-                    title = hideHomeMoodsTitle,
-                    trailing = {
-                        IosSwitch(
-                            checked = hideHomeMoods,
-                            onCheckedChange = AppSettings::setHideHomeMoods,
-                        )
-                    },
-                    onClick = { AppSettings.setHideHomeMoods(!hideHomeMoods) },
-                )
-            }
-            val squareVideoThumbnailsTitle = stringResource(R.string.square_video_thumbnails)
-            row(squareVideoThumbnailsTitle, "video", "thumbnail", "cover", "artwork", "player") {
-                SettingsRow(
-                    icon = SfIcons.Apps,
-                    title = squareVideoThumbnailsTitle,
-                    subtitle = stringResource(R.string.square_video_thumbnails_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = squareVideoThumbnails,
-                            onCheckedChange = AppSettings::setSquareVideoThumbnails,
-                        )
-                    },
-                    onClick = { AppSettings.setSquareVideoThumbnails(!squareVideoThumbnails) },
-                )
-            }
+        val isSettingsDark = MaterialTheme.colorScheme.background.let {
+            it.red * 0.299f + it.green * 0.587f + it.blue * 0.114f < 0.5f
         }
-
+        val isSettingsId = remember {
+            val tag = AppCompatDelegate.getApplicationLocales().get(0)?.language ?: Locale.getDefault().language
+            tag.equals("id", ignoreCase = true) || tag.equals("in", ignoreCase = true)
+        }
         var appPlayerStyleExpanded by rememberSaveable { mutableStateOf(false) }
-        var appModExpanded by rememberSaveable { mutableStateOf(false) }
         var appThemeExpanded by rememberSaveable { mutableStateOf(false) }
+        var appFontsExpanded by rememberSaveable { mutableStateOf(false) }
+        var appGlassExpanded by rememberSaveable { mutableStateOf(false) }
+        var appDisplayExpanded by rememberSaveable { mutableStateOf(false) }
+        var appModExpanded by rememberSaveable { mutableStateOf(false) }
         val inAppearancePage = section == SettingsCategory.APPEARANCE && !searching
 
         if (inAppearancePage) {
+            val activePlayerStyle by SpotifyModState.mediaPlayerStyle.collectAsStateWithLifecycle()
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                    .padding(horizontal = 20.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(com.music.bitchord.ui.screens.settings.MochySettingsGridGap),
             ) {
-                MochyBentoGridCard(
-                    title = tr("Media Player Style", "Gaya Pemutar"),
+                // Row 1 — Hero wide card: Media Player Style
+                com.music.bitchord.ui.screens.settings.MochyAppearanceBentoCard(
+                    title = if (isSettingsId) "Gaya Pemutar Media" else "Media Player Style",
+                    subtitle = if (isSettingsId) "Ketuk untuk pilih atau buka karusel live" else "Tap to pick or launch live carousel",
+                    badge = activePlayerStyle.label,
                     icon = SfIcons.GraphicEq,
                     selected = appPlayerStyleExpanded,
+                    height = 126.dp,
                     onClick = { appPlayerStyleExpanded = !appPlayerStyleExpanded },
                     modifier = Modifier.fillMaxWidth(),
-                    artwork = { MochyCardArtworkRings(Color(0xFF4B334E)) },
+                    artwork = { com.music.bitchord.ui.screens.settings.MochyAudioQualityArtwork() },
                 )
                 AnimatedVisibility(
                     visible = appPlayerStyleExpanded,
                     enter = expandVertically(tween(300, easing = FastOutSlowInEasing)) + fadeIn(tween(240)),
                     exit = shrinkVertically(tween(240, easing = FastOutSlowInEasing)) + fadeOut(tween(180)),
                 ) {
-                    val activeStyle by SpotifyModState.mediaPlayerStyle.collectAsStateWithLifecycle()
+                    val containerBg = if (isSettingsDark) Color(0xFF141418) else MaterialTheme.colorScheme.surfaceVariant
+                    val rowBg = if (isSettingsDark) Color(0xFF1E1E24) else MaterialTheme.colorScheme.background
+                    val selBg = if (isSettingsDark) Color.White else Color.Black
+                    val selFg = if (isSettingsDark) Color.Black else Color.White
+                    val unselFg = MaterialTheme.colorScheme.onSurface
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(Color(0xFF141418))
-                            .border(0.8.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(20.dp))
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(containerBg)
+                            .border(0.8.dp, unselFg.copy(alpha = 0.10f), RoundedCornerShape(22.dp))
                             .padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         com.music.bitchord.ui.MediaPlayerStyle.entries.forEach { styleOpt ->
-                            val selected = styleOpt == activeStyle
+                            val selected = styleOpt == activePlayerStyle
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(14.dp))
-                                    .background(if (selected) Color.White else Color(0xFF1E1E24))
+                                    .background(if (selected) selBg else rowBg)
                                     .clickable {
                                         SpotifyModState.mediaPlayerStyle.value = styleOpt
                                         SpotifyModPrefs.saveAll()
@@ -1321,23 +1338,23 @@ fun SettingsScreen(
                                             text = styleOpt.label,
                                             fontSize = 14.5.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (selected) Color.Black else Color.White,
+                                            color = if (selected) selFg else unselFg,
                                         )
                                         Text(
                                             text = if (styleOpt.isMochy) "BERYL" else "DEFAULT",
                                             fontSize = 9.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (selected) Color.White else Color.White.copy(alpha = 0.78f),
+                                            color = if (selected) selBg else unselFg.copy(alpha = 0.78f),
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(6.dp))
-                                                .background(if (selected) Color.Black.copy(alpha = 0.80f) else Color.White.copy(alpha = 0.12f))
+                                                .background(if (selected) selFg.copy(alpha = 0.85f) else unselFg.copy(alpha = 0.10f))
                                                 .padding(horizontal = 5.dp, vertical = 1.5.dp),
                                         )
                                     }
                                     Text(
                                         text = styleOpt.subtitle,
                                         fontSize = 12.sp,
-                                        color = if (selected) Color(0xFF3A3A40) else Color(0xFF9A9AA4),
+                                        color = if (selected) selFg.copy(alpha = 0.72f) else MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
@@ -1346,7 +1363,7 @@ fun SettingsScreen(
                                     Icon(
                                         imageVector = SfIcons.Check,
                                         contentDescription = "Selected",
-                                        tint = Color.Black,
+                                        tint = selFg,
                                         modifier = Modifier.size(18.dp),
                                     )
                                 }
@@ -1357,9 +1374,10 @@ fun SettingsScreen(
                                 .fillMaxWidth()
                                 .padding(top = 4.dp)
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(Color(0xFF25252E))
-                                .border(0.7.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(14.dp))
+                                .background(if (isSettingsDark) Color(0xFF25252E) else MaterialTheme.colorScheme.background)
+                                .border(0.7.dp, unselFg.copy(alpha = 0.14f), RoundedCornerShape(14.dp))
                                 .clickable {
+                                    SpotifyModState.openSelectorLockMode.value = false
                                     SpotifyModState.openNowPlayingTrigger.value = System.currentTimeMillis()
                                     SpotifyModState.playerStyleSelectorOpen.value = true
                                 }
@@ -1370,28 +1388,39 @@ fun SettingsScreen(
                             Icon(
                                 imageVector = Icons.Rounded.AutoAwesome,
                                 contentDescription = null,
-                                tint = Color.White,
+                                tint = unselFg,
                                 modifier = Modifier.size(16.dp),
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                text = tr("Open Live Style Carousel (Hold Player)", "Buka Pilihan Gaya (Tahan Pemutar)"),
+                                text = if (isSettingsId) "Buka Karusel Gaya Live (Tahan Pemutar)" else "Open Live Style Carousel (Hold Player)",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color.White,
+                                color = unselFg,
                             )
                         }
                     }
                 }
 
-                MochyBentoGridCard(
-                    title = tr("Extra Features", "Fitur Tambahan"),
-                    icon = Icons.Rounded.Tune,
-                    selected = appModExpanded,
-                    onClick = { appModExpanded = !appModExpanded },
+                // Row 2 — Asymmetric 2-column pair: Motion & Overlays
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    artwork = { MochyCardArtworkBars(Color(0xFF2D4B43)) },
-                )
+                    horizontalArrangement = Arrangement.spacedBy(com.music.bitchord.ui.screens.settings.MochySettingsGridGap),
+                ) {
+                    com.music.bitchord.ui.screens.settings.MochyAppearanceBentoCard(
+                        title = if (isSettingsId) "Gerak & Overlay" else "Motion",
+                        subtitle = if (isSettingsId) "Transisi & lirik" else "Scale & overlays",
+                        icon = Icons.Rounded.Tune,
+                        selected = appModExpanded,
+                        height = 110.dp,
+                        onClick = {
+                            val next = !appModExpanded
+                            appModExpanded = next
+                        },
+                        modifier = Modifier.weight(1f),
+                        artwork = { com.music.bitchord.ui.screens.settings.MochyPerformanceArtwork() },
+                    )
+                }
             }
         }
 
@@ -1400,20 +1429,20 @@ fun SettingsScreen(
             enter = expandVertically(tween(300, easing = FastOutSlowInEasing)) + fadeIn(tween(240)),
             exit = shrinkVertically(tween(240, easing = FastOutSlowInEasing)) + fadeOut(tween(180)),
         ) {
-        SearchableSettingsGroup(search, header = tr("Extra Features", "Fitur Tambahan")) {
+        SearchableSettingsGroup(search, header = if (isSettingsId) "Gerakan & Overlay" else "Motion & Overlays") {
             val modCtx = LocalContext.current
             val modUiScale by SpotifyModState.globalUiScale.collectAsStateWithLifecycle()
             val modNavLabels by SpotifyModState.navbarShowLabels.collectAsStateWithLifecycle()
             val modAnimOn by SpotifyModState.animationsEnabled.collectAsStateWithLifecycle()
-            val modAnimSpeed by SpotifyModState.animationSpeed.collectAsStateWithLifecycle()
             val modElementBlur by SpotifyModState.elementBlurEnabled.collectAsStateWithLifecycle()
             val modFloatLyrics by SpotifyModState.floatingLyricsEnabled.collectAsStateWithLifecycle()
             val modHyperIsland by SpotifyModState.dynamicIslandLyricsEnabled.collectAsStateWithLifecycle()
-            row(tr("UI Scale", "Skala Tampilan"), "density", "size", "mod") {
+            val predictiveBackOn by com.music.bitchord.ui.SpotifyModState.predictiveBackEnabled.collectAsStateWithLifecycle()
+            row(if (isSettingsId) "Skala UI" else "UI Scale", "density", "size", "mod") {
                 SettingsRow(
                     icon = Icons.Rounded.Fullscreen,
-                    title = tr("UI Scale", "Skala Tampilan"),
-                    subtitle = tr("Global interface scale across screens", "Ukuran tampilan di semua layar"),
+                    title = if (isSettingsId) "Skala UI" else "UI Scale",
+                    subtitle = if (isSettingsId) "Skala antarmuka global di semua layar" else "Global interface scale across screens",
                     value = "${(modUiScale * 100).roundToInt()}%",
                 )
                 Slider(
@@ -1424,11 +1453,11 @@ fun SettingsScreen(
                     modifier = Modifier.padding(horizontal = ROW_INSET),
                 )
             }
-            row(tr("Navbar Labels", "Label Menu Bawah"), "bottom bar", "tabs", "mod") {
+            row(if (isSettingsId) "Label Navigasi" else "Navbar Labels", "bottom bar", "tabs", "mod") {
                 SettingsRow(
                     icon = Icons.Rounded.Apps,
-                    title = tr("Navbar Labels", "Label Menu Bawah"),
-                    subtitle = tr("Show text labels under bottom navigation icons", "Tampilkan teks di bawah ikon menu bawah"),
+                    title = if (isSettingsId) "Label Navigasi" else "Navbar Labels",
+                    subtitle = if (isSettingsId) "Tampilkan teks di bawah ikon navigasi" else "Show text labels under bottom navigation icons",
                     trailing = {
                         IosSwitch(
                             checked = modNavLabels,
@@ -1438,11 +1467,11 @@ fun SettingsScreen(
                     onClick = { SpotifyModState.navbarShowLabels.value = !modNavLabels; SpotifyModPrefs.saveAll() },
                 )
             }
-            row(tr("Motion Animations", "Animasi Gerak"), "transitions", "speed", "mod") {
+            row(if (isSettingsId) "Animasi Gerak" else "Motion Animations", "transitions", "mod") {
                 SettingsRow(
                     icon = Icons.Rounded.Animation,
-                    title = tr("Motion Animations", "Animasi Gerak"),
-                    subtitle = tr("Enable fluid transitions and interactive motion", "Aktifkan transisi halus dan gerakan interaktif"),
+                    title = if (isSettingsId) "Animasi Gerak" else "Motion Animations",
+                    subtitle = if (isSettingsId) "Aktifkan transisi halus dan gerak interaktif" else "Enable fluid transitions and interactive motion",
                     trailing = {
                         IosSwitch(
                             checked = modAnimOn,
@@ -1453,22 +1482,11 @@ fun SettingsScreen(
                 )
             }
             if (modAnimOn) {
-                row(tr("Animation Speed", "Kecepatan Animasi"), "snappy", "smooth", "mod") {
-                    val speeds = listOf(tr("Snappy", "Cepat") to 0.75f, "Normal" to 0.95f, tr("Smooth", "Halus") to 1.15f)
-                    val selIdx = speeds.indexOfFirst { abs(modAnimSpeed - it.second) < 0.08f }.coerceAtLeast(1)
-                    SettingsRow(icon = Icons.Rounded.Tune, title = tr("Animation Speed", "Kecepatan Animasi"))
-                    SegmentedControl(
-                        options = speeds.map { it.first },
-                        selectedIndex = selIdx,
-                        onSelect = { SpotifyModState.animationSpeed.value = speeds[it].second; SpotifyModPrefs.saveAll() },
-                        modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
-                    )
-                }
-                row(tr("Transition Blur", "Buram saat Transisi"), "blur", "glass", "mod") {
+                row(if (isSettingsId) "Blur Transisi" else "Transition Blur", "blur", "glass", "mod") {
                     SettingsRow(
                         icon = Icons.Rounded.BlurOn,
-                        title = tr("Transition Blur", "Buram saat Transisi"),
-                        subtitle = tr("Soft dynamic blur during screen transitions", "Efek buram lembut saat berpindah layar"),
+                        title = if (isSettingsId) "Blur Transisi" else "Transition Blur",
+                        subtitle = if (isSettingsId) "Blur halus dinamis saat berpindah layar" else "Soft dynamic blur during screen transitions",
                         trailing = {
                             IosSwitch(
                                 checked = modElementBlur,
@@ -1479,11 +1497,47 @@ fun SettingsScreen(
                     )
                 }
             }
+            val sparkOnHome by SparkStreakStore.showStreakOnHome.collectAsStateWithLifecycle()
+            row(tr("Streak on Home", "Streak di Beranda"), "spark", "streak", "home") {
+                SettingsRow(
+                    icon = Icons.Rounded.LocalFireDepartment,
+                    title = tr("Streak on Home", "Streak di Beranda"),
+                    subtitle = tr("Show your daily listening streak card on Home", "Tampilkan kartu streak harian di Beranda"),
+                    trailing = {
+                        IosSwitch(
+                            checked = sparkOnHome,
+                            onCheckedChange = { SparkStreakStore.setShowStreakOnHome(modCtx, it) },
+                        )
+                    },
+                    onClick = { SparkStreakStore.setShowStreakOnHome(modCtx, !sparkOnHome) },
+                )
+            }
+            row(if (isSettingsId) "Gestur Kembali Prediktif" else "Predictive Back Gesture", "predictive", "gesture", "back") {
+                SettingsRow(
+                    icon = Icons.Rounded.Animation,
+                    title = if (isSettingsId) "Gestur Kembali Prediktif" else "Predictive Back Gesture",
+                    subtitle = if (isSettingsId) "Matikan untuk menonaktifkan animasi kembali sistem Android" else "Disable to turn off Android's system predictive back animation",
+                    trailing = {
+                        IosSwitch(
+                            checked = predictiveBackOn,
+                            onCheckedChange = {
+                                com.music.bitchord.ui.SpotifyModState.predictiveBackEnabled.value = it
+                                com.music.bitchord.data.settings.SpotifyModPrefs.saveAll()
+                            },
+                        )
+                    },
+                    onClick = {
+                        val next = !predictiveBackOn
+                        com.music.bitchord.ui.SpotifyModState.predictiveBackEnabled.value = next
+                        com.music.bitchord.data.settings.SpotifyModPrefs.saveAll()
+                    },
+                )
+            }
             row(tr("Hyper Island Live Lyrics", "Lirik di Hyper Island"), "xiaomi", "dynamic island", "overlay", "mod") {
                 SettingsRow(
                     icon = Icons.Rounded.AutoAwesome,
                     title = tr("Hyper Island Live Lyrics", "Lirik di Hyper Island"),
-                    subtitle = tr("Show synced lyrics on HyperOS / status island", "Tampilkan lirik tersinkron di HyperOS / status island"),
+                    subtitle = if (isSettingsId) "Tampilkan lirik sinkron di HyperOS / status island" else "Show synced lyrics on HyperOS / status island",
                     trailing = {
                         IosSwitch(
                             checked = modHyperIsland,
@@ -1502,11 +1556,11 @@ fun SettingsScreen(
                     },
                 )
             }
-            row(tr("Floating Lyrics Overlay", "Lirik Mengambang"), "window", "lyrics", "mod") {
+            row(if (isSettingsId) "Lirik Mengambang" else "Floating Lyrics Overlay", "window", "lyrics", "mod") {
                 SettingsRow(
                     icon = Icons.AutoMirrored.Rounded.Notes,
-                    title = tr("Floating Lyrics Overlay", "Lirik Mengambang"),
-                    subtitle = tr("Floating cover pill & speech-bubble lyrics over other apps", "Sampul dan lirik mengambang di atas aplikasi lain"),
+                    title = if (isSettingsId) "Lirik Mengambang" else "Floating Lyrics Overlay",
+                    subtitle = if (isSettingsId) "Pil sampul & balon lirik mengambang di atas aplikasi lain" else "Floating cover pill & speech-bubble lyrics over other apps",
                     trailing = {
                         IosSwitch(
                             checked = modFloatLyrics,
@@ -1533,29 +1587,50 @@ fun SettingsScreen(
                     },
                 )
             }
-            row(tr("Poster Maker & Lyrics Chords", "Pembuat Poster & Chord"), "studio", "poster", "chords", "mod") {
+            row(if (isSettingsId) "Alat Studio & Poster" else "Poster Maker & Lyrics Chords", "studio", "poster", "chords", "mod") {
                 SettingsRow(
                     icon = Icons.Rounded.Draw,
-                    title = tr("Advanced Studio & Poster Tools", "Alat Poster & Studio"),
-                    subtitle = tr("Open Poster Maker, Chords & Overlay tuning", "Buka pembuat poster, chord, dan pengaturan overlay"),
+                    title = if (isSettingsId) "Alat Studio & Poster Lanjutan" else "Advanced Studio & Poster Tools",
+                    subtitle = if (isSettingsId) "Buka Poster Maker, Chord & penyetelan Overlay" else "Open Poster Maker, Chords & Overlay tuning",
                     onClick = { SpotifyModOverlays.openStudio(0) },
                 )
             }
         }
         }
         if (inAppearancePage) {
-            Column(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 6.dp),
+                    .padding(horizontal = 20.dp, vertical = 5.dp),
+                horizontalArrangement = Arrangement.spacedBy(com.music.bitchord.ui.screens.settings.MochySettingsGridGap),
             ) {
-                MochyBentoGridCard(
-                    title = tr("Theme, Fonts & Liquid Glass", "Tema, Font & Liquid Glass"),
-                    icon = SfIcons.Appearance,
+                com.music.bitchord.ui.screens.settings.MochyAppearanceBentoCard(
+                    title = if (isSettingsId) "Tema" else "Theme",
+                    badge = theme.localizedLabel(),
+                    icon = Icons.Rounded.Brightness4,
                     selected = appThemeExpanded,
-                    onClick = { appThemeExpanded = !appThemeExpanded },
-                    modifier = Modifier.fillMaxWidth(),
-                    artwork = { MochyCardArtworkRings(Color(0xFF2E3F5E)) },
+                    height = 112.dp,
+                    onClick = {
+                        val next = !appThemeExpanded
+                        appThemeExpanded = next
+                        if (next) appFontsExpanded = false
+                    },
+                    modifier = Modifier.weight(1f),
+                    artwork = { com.music.bitchord.ui.screens.settings.MochyAppearanceArtwork() },
+                )
+                com.music.bitchord.ui.screens.settings.MochyAppearanceBentoCard(
+                    title = if (isSettingsId) "Font" else "Fonts",
+                    badge = appFont.localizedLabel(),
+                    icon = SfIcons.Font,
+                    selected = appFontsExpanded,
+                    height = 112.dp,
+                    onClick = {
+                        val next = !appFontsExpanded
+                        appFontsExpanded = next
+                        if (next) appThemeExpanded = false
+                    },
+                    modifier = Modifier.weight(1f),
+                    artwork = { com.music.bitchord.ui.screens.settings.MochyCubeArtwork() },
                 )
             }
         }
@@ -1564,25 +1639,9 @@ fun SettingsScreen(
             enter = expandVertically(tween(300, easing = FastOutSlowInEasing)) + fadeIn(tween(240)),
             exit = shrinkVertically(tween(240, easing = FastOutSlowInEasing)) + fadeOut(tween(180)),
         ) {
-        SearchableSettingsGroup(search, header = stringResource(R.string.appearance)) {
-            val uiStyleV2On by com.music.bitchord.ui.SpotifyModState.uiStyleV2.collectAsStateWithLifecycle()
-            val uiStyleCtx = LocalContext.current
-            row(tr("UI Style V2", "Gaya Tampilan V2"), "v2", "modern", "hero", "listening together", "cards", "style") {
-                SettingsRow(
-                    icon = Icons.Rounded.AutoAwesome,
-                    title = tr("UI Style V2", "Gaya Tampilan V2"),
-                    subtitle = tr("Modern animated style for Listening Together & Hero Cards", "Gaya animasi modern untuk Dengar Bareng dan kartu utama"),
-                    trailing = {
-                        IosSwitch(
-                            checked = uiStyleV2On,
-                            onCheckedChange = { com.music.bitchord.ui.BrandStyleEngine.setUiStyleV2(uiStyleCtx, it) },
-                        )
-                    },
-                    onClick = { com.music.bitchord.ui.BrandStyleEngine.setUiStyleV2(uiStyleCtx, !uiStyleV2On) },
-                )
-            }
+        SearchableSettingsGroup(search, header = if (isSettingsId) "Tema" else "Theme") {
             val themeTitle = stringResource(R.string.theme)
-            row(themeTitle, "dark mode", "light mode") {
+            row(themeTitle, "dark mode", "light mode", "system") {
                 SettingsRow(icon = Icons.Rounded.Brightness4, title = themeTitle)
                 SegmentedControl(
                     options = ThemeMode.entries.map { it.localizedLabel() },
@@ -1591,6 +1650,15 @@ fun SettingsScreen(
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
             }
+        }
+        }
+
+        AnimatedVisibility(
+            visible = shows(SettingsCategory.APPEARANCE) && (!inAppearancePage || appFontsExpanded),
+            enter = expandVertically(tween(300, easing = FastOutSlowInEasing)) + fadeIn(tween(240)),
+            exit = shrinkVertically(tween(240, easing = FastOutSlowInEasing)) + fadeOut(tween(180)),
+        ) {
+        SearchableSettingsGroup(search, header = if (isSettingsId) "Font" else "Fonts") {
             val fontTitle = stringResource(R.string.font)
             row(fontTitle, "typeface", "sf pro", "legacy") {
                 SettingsRow(
@@ -1601,73 +1669,58 @@ fun SettingsScreen(
                     onClick = { onOpenChoice(SettingsChoiceKind.FONT) },
                 )
             }
-                        val predictiveBackOn by com.music.bitchord.ui.SpotifyModState.predictiveBackEnabled.collectAsStateWithLifecycle()
-            row(tr("Predictive Back Gesture", "Gestur Kembali Prediktif"), "predictive", "gesture", "back") {
+            val iosFontIdx by SparkStreakStore.iosFontStyle.collectAsStateWithLifecycle()
+            val iosFontLabel = SparkStreakStore.IOS_FONT_LABELS.getOrElse(iosFontIdx) { "SF Pro Display" }
+            row(if (isSettingsId) "Font Sistem iOS" else "iOS system font", "font", "sf pro", "new york", "rounded", "ios") {
                 SettingsRow(
-                    icon = Icons.Rounded.Animation,
-                    title = tr("Predictive Back Gesture", "Gestur Kembali Prediktif"),
-                    subtitle = tr("Disable to turn off Android's system predictive back animation", "Matikan untuk menonaktifkan animasi kembali bawaan Android"),
+                    icon = Icons.Rounded.Draw,
+                    title = if (isSettingsId) "Font Sistem iOS" else "iOS system font",
+                    subtitle = if (isSettingsId) "Ketuk untuk ganti: SF Pro Display, Heavy, Rounded, New York, Mono" else "Tap to cycle: SF Pro Display, Heavy, Rounded, New York, Mono",
                     trailing = {
-                        IosSwitch(
-                            checked = predictiveBackOn,
-                            onCheckedChange = {
-                                com.music.bitchord.ui.SpotifyModState.predictiveBackEnabled.value = it
-                                com.music.bitchord.data.settings.SpotifyModPrefs.saveAll()
-                            },
+                        Text(
+                            text = iosFontLabel,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     },
                     onClick = {
-                        val next = !predictiveBackOn
-                        com.music.bitchord.ui.SpotifyModState.predictiveBackEnabled.value = next
-                        com.music.bitchord.data.settings.SpotifyModPrefs.saveAll()
+                        val next = (iosFontIdx + 1) % SparkStreakStore.IOS_FONT_LABELS.size
+                        SparkStreakStore.setIosFontStyle(context, next)
                     },
                 )
             }
-            val reduceAnimationTitle = stringResource(R.string.reduce_animation)
-            row(reduceAnimationTitle, "motion") {
-                SettingsRow(
-                    icon = SfIcons.MotionPhotosOff,
-                    title = reduceAnimationTitle,
-                    subtitle = stringResource(R.string.reduce_animation_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = reduceAnimation,
-                            onCheckedChange = AppSettings::setReduceAnimation,
-                        )
+        }
+        }
+
+        if (inAppearancePage) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 5.dp),
+            ) {
+                com.music.bitchord.ui.screens.settings.MochyAppearanceBentoCard(
+                    title = "Liquid Glass",
+                    subtitle = if (isSettingsId) "Refraksi lensa, blur & posisi pil" else "Lens refraction, blur & pill position",
+                    badge = if (liquidGlass && liquidGlassSupported) {
+                        if (isSettingsId) "AKTIF" else "ON"
+                    } else {
+                        if (isSettingsId) "MATI" else "OFF"
                     },
-                    onClick = { AppSettings.setReduceAnimation(!reduceAnimation) },
+                    icon = SfIcons.AutoAwesome,
+                    selected = appGlassExpanded,
+                    height = 118.dp,
+                    onClick = { appGlassExpanded = !appGlassExpanded },
+                    modifier = Modifier.fillMaxWidth(),
+                    artwork = { com.music.bitchord.ui.screens.settings.MochyNowPlayingArtwork() },
                 )
             }
-            val reduceDynamicBlurTitle = stringResource(R.string.reduce_dynamic_blur)
-            row(reduceDynamicBlurTitle, "blur", "performance") {
-                SettingsRow(
-                    icon = SfIcons.BlurOff,
-                    title = reduceDynamicBlurTitle,
-                    subtitle = stringResource(R.string.reduce_dynamic_blur_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = reduceDynamicBlur,
-                            onCheckedChange = AppSettings::setReduceDynamicBlur,
-                        )
-                    },
-                    onClick = { AppSettings.setReduceDynamicBlur(!reduceDynamicBlur) },
-                )
-            }
-            val disableBlendEffectsTitle = stringResource(R.string.disable_blend_effects)
-            row(disableBlendEffectsTitle, "blend", "blending", "colour", "color", "tint", "player", "menu") {
-                SettingsRow(
-                    icon = SfIcons.Gradient,
-                    title = disableBlendEffectsTitle,
-                    subtitle = stringResource(R.string.disable_blend_effects_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = disableBlendEffects,
-                            onCheckedChange = AppSettings::setDisableBlendEffects,
-                        )
-                    },
-                    onClick = { AppSettings.setDisableBlendEffects(!disableBlendEffects) },
-                )
-            }
+        }
+        AnimatedVisibility(
+            visible = shows(SettingsCategory.APPEARANCE) && (!inAppearancePage || appGlassExpanded),
+            enter = expandVertically(tween(300, easing = FastOutSlowInEasing)) + fadeIn(tween(240)),
+            exit = shrinkVertically(tween(240, easing = FastOutSlowInEasing)) + fadeOut(tween(180)),
+        ) {
+        SearchableSettingsGroup(search, header = "Liquid Glass") {
             val liquidGlassTitle = stringResource(R.string.liquid_glass)
             row(liquidGlassTitle, "glass", "blur") {
                 SettingsRow(
@@ -1691,10 +1744,6 @@ fun SettingsScreen(
                     onClick = { AppSettings.setLiquidGlass(!liquidGlass) },
                 )
             }
-            // One line each, like Direct Source Stream under Sources, and only
-            // while Liquid Glass is on: they qualify the glass rather than standing
-            // on their own. Progressive Blur has its own switch because it costs
-            // frames of its own. Reduce dynamic blur turns it off.
             if (liquidGlass && liquidGlassSupported) {
                 val glassPerformanceTitle = stringResource(R.string.glass_performance)
                 row(glassPerformanceTitle, "glass", "performance", "refraction", "frosted", "lag", divided = false) {
@@ -1722,9 +1771,9 @@ fun SettingsScreen(
                 val lgTint by SpotifyModState.liquidGlassTintAlpha.collectAsStateWithLifecycle()
                 val lgRim by SpotifyModState.liquidGlassRimHighlight.collectAsStateWithLifecycle()
 
-                row("Chromatic Aberration", "glass", "prism", "rainbow", "chromatic", divided = false) {
+                row(if (isSettingsId) "Aberasi Kromatik" else "Chromatic Aberration", "glass", "prism", "rainbow", "chromatic", divided = false) {
                     SettingsSubRow(
-                        title = tr("Chromatic Aberration (Rainbow Prism)", "Pelangi Prisma"),
+                        title = if (isSettingsId) "Aberasi Kromatik (Prisma Pelangi)" else "Chromatic Aberration (Rainbow Prism)",
                         checked = lgChromatic,
                         onCheckedChange = {
                             SpotifyModState.liquidGlassChromaticAberration.value = it
@@ -1732,9 +1781,9 @@ fun SettingsScreen(
                         },
                     )
                 }
-                row("3D Lens Depth", "glass", "lens", "depth", divided = false) {
+                row(if (isSettingsId) "Kedalaman Lensa 3D" else "3D Lens Depth", "glass", "lens", "depth", divided = false) {
                     SettingsSubRow(
-                        title = tr("3D Lens Depth Curvature", "Lengkung Lensa 3D"),
+                        title = if (isSettingsId) "Kelengkungan Lensa 3D" else "3D Lens Depth Curvature",
                         checked = lgDepth,
                         onCheckedChange = {
                             SpotifyModState.liquidGlassDepthEffect.value = it
@@ -1743,127 +1792,138 @@ fun SettingsScreen(
                     )
                 }
                 var glassTuningExpanded by rememberSaveable { mutableStateOf(false) }
-                row(tr("Fine-Tune Liquid Glass", "Atur Liquid Glass"), "glass", "blur", "refraction", "tint", "vibrancy", "rim", "lens", divided = false) {
+                row(if (isSettingsId) "Setel Halus Liquid Glass" else "Fine-Tune Liquid Glass", "glass", "blur", "refraction", "tint", "vibrancy", "rim", "lens", divided = false) {
                     SettingsRow(
                         icon = Icons.Rounded.Tune,
-                        title = tr("Fine-Tune Liquid Glass", "Atur Liquid Glass"),
-                        subtitle = if (glassTuningExpanded) tr("Hide blur, refraction & specular sliders", "Sembunyikan penggeser efek kaca") else tr("Blur radius, refraction, vibrancy & rim sliders", "Atur buram, pembiasan, warna, dan tepi"),
-                        value = if (glassTuningExpanded) tr("Hide", "Tutup") else tr("Edit", "Ubah"),
+                        title = if (isSettingsId) "Setel Halus Liquid Glass" else "Fine-Tune Liquid Glass",
+                        subtitle = if (glassTuningExpanded) {
+                            if (isSettingsId) "Sembunyikan slider blur, refraksi & kilau" else "Hide blur, refraction & specular sliders"
+                        } else {
+                            if (isSettingsId) "Radius blur, refraksi, vibransi & sorotan tepi" else "Blur radius, refraction, vibrancy & rim sliders"
+                        },
+                        value = if (glassTuningExpanded) (if (isSettingsId) "Tutup" else "Hide") else (if (isSettingsId) "Ubah" else "Edit"),
                         onClick = { glassTuningExpanded = !glassTuningExpanded },
                     )
                     AnimatedVisibility(visible = glassTuningExpanded) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 52.dp, end = 20.dp, top = 4.dp, bottom = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        @Composable
-                        fun GlassTuningSlider(
-                            label: String,
-                            valueText: String,
-                            value: Float,
-                            range: ClosedFloatingPointRange<Float>,
-                            onChange: (Float) -> Unit,
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 52.dp, end = 20.dp, top = 4.dp, bottom = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Column(Modifier.fillMaxWidth()) {
-                                Row(
-                                    Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                    Text(
-                                        text = valueText,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.primary,
+                            @Composable
+                            fun GlassTuningSlider(
+                                label: String,
+                                valueText: String,
+                                value: Float,
+                                range: ClosedFloatingPointRange<Float>,
+                                onChange: (Float) -> Unit,
+                            ) {
+                                Column(Modifier.fillMaxWidth()) {
+                                    Row(
+                                        Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                        Text(
+                                            text = valueText,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
+                                    Slider(
+                                        value = value.coerceIn(range.start, range.endInclusive),
+                                        onValueChange = onChange,
+                                        onValueChangeFinished = { SpotifyModPrefs.saveAll() },
+                                        valueRange = range,
                                     )
                                 }
-                                Slider(
-                                    value = value.coerceIn(range.start, range.endInclusive),
-                                    onValueChange = onChange,
-                                    onValueChangeFinished = { SpotifyModPrefs.saveAll() },
-                                    valueRange = range,
-                                )
+                            }
+
+                            GlassTuningSlider(
+                                label = if (isSettingsId) "Radius Blur" else "Blur Radius",
+                                valueText = "${lgBlur.toInt()} dp",
+                                value = lgBlur,
+                                range = 4f..40f,
+                            ) { SpotifyModState.liquidGlassBlurDp.value = it }
+
+                            GlassTuningSlider(
+                                label = if (isSettingsId) "Refraksi Permukaan" else "Surface Refraction",
+                                valueText = String.format(java.util.Locale.US, "%.2fx", lgRefract),
+                                value = lgRefract,
+                                range = 0f..1.5f,
+                            ) { SpotifyModState.liquidGlassRefraction.value = it }
+
+                            GlassTuningSlider(
+                                label = if (isSettingsId) "Refraksi Lensa Navigasi" else "Navbar Lens Refraction",
+                                valueText = String.format(java.util.Locale.US, "%.2fx", lgPillRefract),
+                                value = lgPillRefract,
+                                range = 0.2f..2.0f,
+                            ) { SpotifyModState.liquidGlassPillRefraction.value = it }
+
+                            GlassTuningSlider(
+                                label = if (isSettingsId) "Pembesaran Lensa Tahan" else "Navbar Hold Lens Grow",
+                                valueText = String.format(java.util.Locale.US, "%.2fx", lgPillScale),
+                                value = lgPillScale,
+                                range = 1.0f..1.5f,
+                            ) { SpotifyModState.liquidGlassPillLensScale.value = it }
+
+                            GlassTuningSlider(
+                                label = if (isSettingsId) "Vibransi Warna" else "Color Vibrancy",
+                                valueText = String.format(java.util.Locale.US, "%.2fx", lgVibrancy),
+                                value = lgVibrancy,
+                                range = 0f..1.5f,
+                            ) { SpotifyModState.liquidGlassVibrancy.value = it }
+
+                            GlassTuningSlider(
+                                label = if (isSettingsId) "Opasitas Tint Permukaan" else "Surface Tint Opacity",
+                                valueText = "${(lgTint * 100).toInt()}%",
+                                value = lgTint,
+                                range = 0.05f..0.65f,
+                            ) { SpotifyModState.liquidGlassTintAlpha.value = it }
+
+                            GlassTuningSlider(
+                                label = if (isSettingsId) "Sorotan Tepi Spekular" else "Specular Rim Highlight",
+                                valueText = "${(lgRim * 100).toInt()}%",
+                                value = lgRim,
+                                range = 0f..1.5f,
+                            ) { SpotifyModState.liquidGlassRimHighlight.value = it }
+
+                            androidx.compose.material3.TextButton(
+                                onClick = {
+                                    SpotifyModState.liquidGlassBlurDp.value = 6f
+                                    SpotifyModState.liquidGlassTintAlpha.value = 0.24f
+                                    SpotifyModState.liquidGlassRefraction.value = 0.56f
+                                    SpotifyModState.liquidGlassVibrancy.value = 1.0f
+                                    SpotifyModState.liquidGlassChromaticAberration.value = true
+                                    SpotifyModState.liquidGlassDepthEffect.value = true
+                                    SpotifyModState.liquidGlassRimHighlight.value = 0.50f
+                                    SpotifyModState.liquidGlassPillRefraction.value = 1.20f
+                                    SpotifyModState.liquidGlassPillLensScale.value = 1.15f
+                                    SpotifyModPrefs.saveAll()
+                                },
+                                modifier = Modifier.align(Alignment.End),
+                            ) {
+                                Text(if (isSettingsId) "Reset Default Liquid Glass" else "Reset Liquid Glass Defaults")
                             }
                         }
-
-                        GlassTuningSlider(
-                            label = tr("Blur Radius", "Tingkat Buram"),
-                            valueText = "${lgBlur.toInt()} dp",
-                            value = lgBlur,
-                            range = 4f..40f,
-                        ) { SpotifyModState.liquidGlassBlurDp.value = it }
-
-                        GlassTuningSlider(
-                            label = tr("Surface Refraction", "Pembiasan Permukaan"),
-                            valueText = String.format(java.util.Locale.US, "%.2fx", lgRefract),
-                            value = lgRefract,
-                            range = 0f..1.5f,
-                        ) { SpotifyModState.liquidGlassRefraction.value = it }
-
-                        GlassTuningSlider(
-                            label = tr("Navbar Lens Refraction", "Pembiasan Lensa Menu"),
-                            valueText = String.format(java.util.Locale.US, "%.2fx", lgPillRefract),
-                            value = lgPillRefract,
-                            range = 0.2f..2.0f,
-                        ) { SpotifyModState.liquidGlassPillRefraction.value = it }
-
-                        GlassTuningSlider(
-                            label = tr("Navbar Hold Lens Grow", "Perbesaran Saat Menu Ditahan"),
-                            valueText = String.format(java.util.Locale.US, "%.2fx", lgPillScale),
-                            value = lgPillScale,
-                            range = 1.0f..1.5f,
-                        ) { SpotifyModState.liquidGlassPillLensScale.value = it }
-
-                        GlassTuningSlider(
-                            label = tr("Color Vibrancy", "Kepekatan Warna"),
-                            valueText = String.format(java.util.Locale.US, "%.2fx", lgVibrancy),
-                            value = lgVibrancy,
-                            range = 0f..1.5f,
-                        ) { SpotifyModState.liquidGlassVibrancy.value = it }
-
-                        GlassTuningSlider(
-                            label = tr("Surface Tint Opacity", "Ketebalan Warna Permukaan"),
-                            valueText = "${(lgTint * 100).toInt()}%",
-                            value = lgTint,
-                            range = 0.05f..0.65f,
-                        ) { SpotifyModState.liquidGlassTintAlpha.value = it }
-
-                        GlassTuningSlider(
-                            label = tr("Specular Rim Highlight", "Kilau Tepi"),
-                            valueText = "${(lgRim * 100).toInt()}%",
-                            value = lgRim,
-                            range = 0f..1.5f,
-                        ) { SpotifyModState.liquidGlassRimHighlight.value = it }
-
-                        androidx.compose.material3.TextButton(
-                            onClick = {
-                                SpotifyModState.liquidGlassBlurDp.value = 6f
-                                SpotifyModState.liquidGlassTintAlpha.value = 0.24f
-                                SpotifyModState.liquidGlassRefraction.value = 0.56f
-                                SpotifyModState.liquidGlassVibrancy.value = 1.0f
-                                SpotifyModState.liquidGlassChromaticAberration.value = true
-                                SpotifyModState.liquidGlassDepthEffect.value = true
-                                SpotifyModState.liquidGlassRimHighlight.value = 0.50f
-                                SpotifyModState.liquidGlassPillRefraction.value = 1.20f
-                                SpotifyModState.liquidGlassPillLensScale.value = 1.15f
-                                SpotifyModPrefs.saveAll()
-                            },
-                            modifier = Modifier.align(Alignment.End),
-                        ) {
-                            Text(tr("Reset Liquid Glass Defaults", "Kembalikan Liquid Glass ke Awal"))
-                        }
-                    }
                     }
                 }
-                row(tr("Liquid Glass Pill Position", "Posisi Pil Liquid Glass"), "pill", "hud", "volume", "popup", "position", "top", divided = false) {
+                row(if (isSettingsId) "Posisi Pil Liquid Glass" else "Liquid Glass Pill Position", "pill", "hud", "volume", "popup", "position", "top", divided = false) {
                     val hudPos by com.music.bitchord.ui.SpotifyModState.hudPillPosition.collectAsStateWithLifecycle()
                     val hudCtx = LocalContext.current
+                    val selBg = if (isSettingsDark) Color.White else Color.Black
+                    val selFg = if (isSettingsDark) Color.Black else Color.White
+                    val unselBg = if (isSettingsDark) {
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                    } else {
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                    }
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1871,13 +1931,17 @@ fun SettingsScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
-                            text = tr("Liquid Glass Pill Position", "Posisi Pil Liquid Glass"),
+                            text = if (isSettingsId) "Posisi Pil Liquid Glass" else "Liquid Glass Pill Position",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = tr("Choose where the Liquid Glass volume & status pill enters with directional spring animation.", "Pilih dari mana pil volume dan status muncul."),
+                            text = if (isSettingsId) {
+                                "Pilih posisi munculnya pil volume & status Liquid Glass dengan animasi pegas."
+                            } else {
+                                "Choose where the Liquid Glass volume & status pill enters with directional spring animation."
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -1891,10 +1955,7 @@ fun SettingsScreen(
                                 Box(
                                     modifier = Modifier
                                         .clip(CircleShape)
-                                        .background(
-                                            if (selected) Color.White
-                                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                                        )
+                                        .background(if (selected) selBg else unselBg)
                                         .clickable {
                                             com.music.bitchord.ui.SpotifyModState.hudPillPosition.value = pos
                                             hudCtx.getSharedPreferences("studios_hud_prefs", Context.MODE_PRIVATE)
@@ -1910,7 +1971,7 @@ fun SettingsScreen(
                                         text = pos.label,
                                         fontSize = 12.sp,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (selected) Color.Black else MaterialTheme.colorScheme.onSurface,
+                                        color = if (selected) selFg else MaterialTheme.colorScheme.onSurface,
                                     )
                                 }
                             }
@@ -1918,45 +1979,33 @@ fun SettingsScreen(
                     }
                 }
             }
-            val sparkOnHome by SparkStreakStore.showStreakOnHome.collectAsStateWithLifecycle()
-            row(tr("Streak on Home", "Streak di Beranda"), "spark", "streak", "home") {
-                SettingsRow(
-                    icon = Icons.Rounded.LocalFireDepartment,
-                    title = tr("Streak on Home", "Streak di Beranda"),
-                    subtitle = tr("Show your daily Spark listening streak card on Home", "Tampilkan kartu streak mendengarkan harian di Beranda"),
-                    trailing = {
-                        IosSwitch(
-                            checked = sparkOnHome,
-                            onCheckedChange = { SparkStreakStore.setShowStreakOnHome(context, it) },
-                        )
-                    },
-                    onClick = { SparkStreakStore.setShowStreakOnHome(context, !sparkOnHome) },
+        }
+        }
+
+        if (inAppearancePage) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 5.dp),
+            ) {
+                com.music.bitchord.ui.screens.settings.MochyAppearanceBentoCard(
+                    title = if (isSettingsId) "Tampilan & Lirik" else "Display & Lyrics",
+                    subtitle = if (isSettingsId) "Sampul penuh, gaya lirik & tata letak layar" else "Full-bleed art, lyrics style & layout",
+                    icon = SfIcons.Fullscreen,
+                    selected = appDisplayExpanded,
+                    height = 104.dp,
+                    onClick = { appDisplayExpanded = !appDisplayExpanded },
+                    modifier = Modifier.fillMaxWidth(),
+                    artwork = { com.music.bitchord.ui.screens.settings.MochyPlaybackArtwork() },
                 )
             }
-            val iosFontIdx by SparkStreakStore.iosFontStyle.collectAsStateWithLifecycle()
-            val iosFontLabel = SparkStreakStore.IOS_FONT_LABELS.getOrElse(iosFontIdx) { "SF Pro Display" }
-            row(tr("iOS system font", "Font iOS"), "font", "sf pro", "new york", "rounded", "ios") {
-                SettingsRow(
-                    icon = Icons.Rounded.Draw,
-                    title = tr("iOS system font", "Font iOS"),
-                    subtitle = tr("Tap to cycle: SF Pro Display, Heavy, Rounded, New York, Mono", "Ketuk untuk ganti: SF Pro Display, Heavy, Rounded, New York, Mono"),
-                    trailing = {
-                        Text(
-                            text = iosFontLabel,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    },
-                    onClick = {
-                        val next = (iosFontIdx + 1) % SparkStreakStore.IOS_FONT_LABELS.size
-                        SparkStreakStore.setIosFontStyle(context, next)
-                    },
-                )
-            }
-            // Left out where the player won't honour it: a window too wide for
-            // the player to fill and too narrow to stand a page beside it keeps
-            // the sleeve either way. A docked pane is a phone's width, so it does
-            // honour it — see [fullBleedArtworkAvailable].
+        }
+        AnimatedVisibility(
+            visible = shows(SettingsCategory.APPEARANCE) && (!inAppearancePage || appDisplayExpanded),
+            enter = expandVertically(tween(300, easing = FastOutSlowInEasing)) + fadeIn(tween(240)),
+            exit = shrinkVertically(tween(240, easing = FastOutSlowInEasing)) + fadeOut(tween(180)),
+        ) {
+        SearchableSettingsGroup(search, header = if (isSettingsId) "Tampilan & Lirik" else "Display & Lyrics") {
             if (fullBleedArtworkAvailable(windowWidth)) {
                 val fullScreenCoverArtTitle = stringResource(R.string.full_screen_cover_art)
                 row(fullScreenCoverArtTitle, "artwork", "player") {
@@ -1974,9 +2023,6 @@ fun SettingsScreen(
                     )
                 }
             }
-            // Listed at every width: the page itself keeps the framed sleeve
-            // wherever a square the window's width wouldn't fit — see
-            // [ReleaseHeader].
             val fullScreenDetailCoverTitle = stringResource(R.string.full_screen_detail_cover)
             row(fullScreenDetailCoverTitle, "artwork", "album", "playlist", "cover") {
                 SettingsRow(
@@ -2007,24 +2053,7 @@ fun SettingsScreen(
                     onClick = { AppSettings.setShowTotalDuration(!showTotalDuration) },
                 )
             }
-            val playerThemeTitle = stringResource(R.string.player_theme)
-            row(playerThemeTitle, "background", "player", "mesh", "gradient", "legacy", "simple", "blur") {
-                SettingsRow(
-                    icon = SfIcons.Gradient,
-                    title = playerThemeTitle,
-                    subtitle = playerTheme.description(),
-                )
-                SegmentedControl(
-                    options = PlayerTheme.entries.map { it.localizedLabel() },
-                    selectedIndex = PlayerTheme.entries.indexOf(playerTheme),
-                    onSelect = { AppSettings.setPlayerTheme(PlayerTheme.entries[it]) },
-                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
-                )
-            }
             val animatedCoverArtTitle = stringResource(R.string.animated_cover_art)
-            // Carries the keywords of the rows that only appear once it is on,
-            // so searching "spotify" with animated covers switched off turns up
-            // the switch that brings the Spotify row back rather than nothing.
             row(animatedCoverArtTitle, "canvas", "video", "spotify") {
                 SettingsRow(
                     icon = SfIcons.Animation,
@@ -2039,11 +2068,6 @@ fun SettingsScreen(
                     onClick = { AppSettings.setAnimatedCanvas(!animatedCanvas) },
                 )
             }
-            // Reads as part of the Animated cover art option above it, not
-            // as a separate setting. Nothing to narrow while the clip itself
-            // is off. Defaults to off: a clip loops for as long as its track
-            // plays, so on cellular this is not a one-time video cost but
-            // that cost repeated on every loop — see AppSettings.canvasOverCellular.
             if (animatedCanvas) {
                 val coverCellularTitle = stringResource(R.string.animated_cover_cellular)
                 row(coverCellularTitle, "canvas", "cellular", divided = false) {
@@ -2113,11 +2137,6 @@ fun SettingsScreen(
                     }
                 }
             }
-            // This row replaced the old "Synced lyrics" switch, which is still
-            // the setting that turns the lookup itself off. Someone who switched
-            // that off before the change would be left without lyrics and no
-            // row to bring them back, so the line counts as hidden while
-            // either is set, and showing it turns lyrics back on too.
             val lyricsHidden = hideLyricsPreview || !syncedLyrics
             val setLyricsHidden: (Boolean) -> Unit = { hide ->
                 AppSettings.setHideLyricsPreview(hide)
@@ -2138,9 +2157,6 @@ fun SettingsScreen(
                     onClick = { setLyricsHidden(!lyricsHidden) },
                 )
             }
-            // Nothing to choose between while the feature is off, and the
-            // sources are third-party services being reached on the user's
-            // connection — which is the part worth being able to narrow.
             if (syncedLyrics) {
                 val lyricsBlurTitle = stringResource(R.string.blur_unfocused_lyrics)
                 row(lyricsBlurTitle, "lyrics", "blur") {
@@ -2189,7 +2205,6 @@ fun SettingsScreen(
                 }
             }
         }
-
         }
 
         if (shows(SettingsCategory.PERFORMANCE)) SearchableSettingsGroup(search, header = stringResource(R.string.performance)) {
@@ -2655,6 +2670,205 @@ fun SettingsScreen(
             }
         }
 
+        if (shows(SettingsCategory.LOCK_SCREEN)) SearchableSettingsGroup(
+            search,
+            header = stringResource(R.string.lock_screen),
+            footer = stringResource(R.string.lock_screen_footer),
+        ) {
+            val lockCtx = LocalContext.current
+            val lockEnabled by AppSettings.lockScreenPlayer.collectAsStateWithLifecycle()
+            val lockWhenPaused by AppSettings.lockScreenWhenPaused.collectAsStateWithLifecycle()
+            val lockLargeClock by AppSettings.lockScreenLargeClock.collectAsStateWithLifecycle()
+            val lockAnimatedArt by AppSettings.lockScreenAnimatedArtwork.collectAsStateWithLifecycle()
+            val lockTallArt by AppSettings.lockScreenTallArtwork.collectAsStateWithLifecycle()
+            val lockQuickActions by AppSettings.lockScreenQuickActions.collectAsStateWithLifecycle()
+            val lockKeepAwake by AppSettings.lockScreenKeepAwake.collectAsStateWithLifecycle()
+            var lockGranted by remember {
+                mutableStateOf(com.music.bitchord.ui.lockscreen.LockScreenAccess.granted(lockCtx))
+            }
+            var lockPendingEnable by remember { mutableStateOf(false) }
+            androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                val nowGranted = com.music.bitchord.ui.lockscreen.LockScreenAccess.granted(lockCtx)
+                lockGranted = nowGranted
+                if (lockPendingEnable && nowGranted) {
+                    lockPendingEnable = false
+                    AppSettings.setLockScreenPlayer(true)
+                } else if (!nowGranted) {
+                    lockPendingEnable = false
+                }
+            }
+            val toggleLockScreen: (Boolean) -> Unit = { next ->
+                if (next && !com.music.bitchord.ui.lockscreen.LockScreenAccess.granted(lockCtx)) {
+                    lockPendingEnable = true
+                    com.music.bitchord.ui.lockscreen.LockScreenAccess.openNextMissing(lockCtx)
+                } else {
+                    lockPendingEnable = false
+                    AppSettings.setLockScreenPlayer(next)
+                }
+            }
+            val lockScreenPlayerTitle = stringResource(R.string.lock_screen_player)
+            row(lockScreenPlayerTitle, "lock screen", "lockscreen", "keyguard", "player", "layar kunci") {
+                SettingsRow(
+                    icon = SfIcons.Lock,
+                    title = lockScreenPlayerTitle,
+                    subtitle = stringResource(R.string.lock_screen_player_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = lockEnabled && lockGranted,
+                            onCheckedChange = toggleLockScreen,
+                        )
+                    },
+                    onClick = { toggleLockScreen(!(lockEnabled && lockGranted)) },
+                )
+                if (!lockGranted) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                lockPendingEnable = true
+                                com.music.bitchord.ui.lockscreen.LockScreenAccess.openNextMissing(lockCtx)
+                            }
+                            .padding(start = ROW_INSET, end = ROW_INSET, top = 4.dp, bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.lock_screen_player_permission),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = stringResource(R.string.lock_screen_player_permission_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Chevron()
+                    }
+                }
+            }
+            val lockScreenWhenPausedTitle = stringResource(R.string.lock_screen_when_paused)
+            row(lockScreenWhenPausedTitle, "paused", "jeda", "lock screen") {
+                SettingsRow(
+                    icon = SfIcons.PlayCircle,
+                    title = lockScreenWhenPausedTitle,
+                    subtitle = stringResource(R.string.lock_screen_when_paused_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = lockWhenPaused,
+                            onCheckedChange = AppSettings::setLockScreenWhenPaused,
+                            enabled = lockEnabled,
+                        )
+                    },
+                    onClick = { if (lockEnabled) AppSettings.setLockScreenWhenPaused(!lockWhenPaused) },
+                )
+            }
+            val lockScreenClockTitle = stringResource(R.string.lock_screen_clock)
+            row(lockScreenClockTitle, "clock", "jam", "time", "lock screen") {
+                SettingsRow(
+                    icon = SfIcons.Clock,
+                    title = lockScreenClockTitle,
+                    subtitle = stringResource(R.string.lock_screen_clock_subtitle),
+                )
+                SegmentedControl(
+                    options = listOf(
+                        stringResource(R.string.lock_screen_clock_large),
+                        stringResource(R.string.lock_screen_clock_compact),
+                    ),
+                    selectedIndex = if (lockLargeClock) 0 else 1,
+                    onSelect = { AppSettings.setLockScreenLargeClock(it == 0) },
+                    enabled = lockEnabled,
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+            val lockScreenAnimatedArtworkTitle = stringResource(R.string.lock_screen_animated_artwork)
+            row(lockScreenAnimatedArtworkTitle, "canvas", "animated", "video", "lock screen") {
+                SettingsRow(
+                    icon = SfIcons.Animation,
+                    title = lockScreenAnimatedArtworkTitle,
+                    subtitle = stringResource(R.string.lock_screen_animated_artwork_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = lockAnimatedArt,
+                            onCheckedChange = AppSettings::setLockScreenAnimatedArtwork,
+                            enabled = lockEnabled,
+                        )
+                    },
+                    onClick = { if (lockEnabled) AppSettings.setLockScreenAnimatedArtwork(!lockAnimatedArt) },
+                )
+            }
+            val lockScreenTallArtworkTitle = stringResource(R.string.lock_screen_tall_artwork)
+            row(lockScreenTallArtworkTitle, "artwork", "portrait", "cover", "lock screen") {
+                SettingsRow(
+                    icon = SfIcons.Fullscreen,
+                    title = lockScreenTallArtworkTitle,
+                    subtitle = stringResource(R.string.lock_screen_tall_artwork_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = lockTallArt,
+                            onCheckedChange = AppSettings::setLockScreenTallArtwork,
+                            enabled = lockEnabled,
+                        )
+                    },
+                    onClick = { if (lockEnabled) AppSettings.setLockScreenTallArtwork(!lockTallArt) },
+                )
+            }
+            val lockScreenQuickActionsTitle = stringResource(R.string.lock_screen_quick_actions)
+            row(lockScreenQuickActionsTitle, "flashlight", "torch", "senter", "lock screen") {
+                SettingsRow(
+                    icon = SfIcons.SmartButton,
+                    title = lockScreenQuickActionsTitle,
+                    subtitle = stringResource(R.string.lock_screen_quick_actions_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = lockQuickActions,
+                            onCheckedChange = AppSettings::setLockScreenQuickActions,
+                            enabled = lockEnabled,
+                        )
+                    },
+                    onClick = { if (lockEnabled) AppSettings.setLockScreenQuickActions(!lockQuickActions) },
+                )
+            }
+            val lockScreenKeepAwakeTitle = stringResource(R.string.lock_screen_keep_awake)
+            row(lockScreenKeepAwakeTitle, "awake", "screen on", "timeout", "lock screen") {
+                SettingsRow(
+                    icon = Icons.Rounded.Brightness4,
+                    title = lockScreenKeepAwakeTitle,
+                    subtitle = stringResource(R.string.lock_screen_keep_awake_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = lockKeepAwake,
+                            onCheckedChange = AppSettings::setLockScreenKeepAwake,
+                            enabled = lockEnabled,
+                        )
+                    },
+                    onClick = { if (lockEnabled) AppSettings.setLockScreenKeepAwake(!lockKeepAwake) },
+                )
+            }
+            row(
+                if (isSettingsId) "Atur Cepat di Pemilih Gaya" else "Quick Controls in Style Selector",
+                "lock screen",
+                "selector",
+                divided = false,
+            ) {
+                SettingsRow(
+                    icon = Icons.Rounded.AutoAwesome,
+                    title = if (isSettingsId) "Atur Cepat di Pemilih Gaya" else "Quick Controls in Style Selector",
+                    subtitle = if (isSettingsId) {
+                        "Buka kontrol layar kunci dari ikon pojok kanan atas pemilih gaya"
+                    } else {
+                        "Open lock screen controls from the top-right pill in the style selector"
+                    },
+                    onClick = {
+                        SpotifyModState.openSelectorLockMode.value = true
+                        SpotifyModState.openNowPlayingTrigger.value = System.currentTimeMillis()
+                        SpotifyModState.playerStyleSelectorOpen.value = true
+                    },
+                )
+            }
+        }
         if (shows(SettingsCategory.LANGUAGE)) SearchableSettingsGroup(search, header = stringResource(R.string.language)) {
             val appLanguageTitle = stringResource(R.string.app_language)
             row(appLanguageTitle, "locale", "translate") {
@@ -2691,6 +2905,7 @@ fun SettingsScreen(
         )
         }
     } // end scroll Column
+    } // end LocalOverscrollFactory(null)
 
     // Render morphing sub-settings title ON THE SAME LAYER as SettingsSection so it slides seamlessly on back!
     val sectionTitleText = section?.let { stringResource(it.title) }
@@ -2899,9 +3114,9 @@ fun SettingsScreen(
             title = { Text(stringResource(R.string.lastfm_login)) },
             text = {
                 Column {
-                    if (lastfmError != null) {
+                    lastfmError?.let { err ->
                         Text(
-                            text = lastfmError!!,
+                            text = err,
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.padding(bottom = 8.dp),
@@ -3422,9 +3637,9 @@ internal fun SettingsGroup(
     if (header != null) {
         Text(
             text = header,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            color = BerylAccent,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            color = if (MaterialTheme.colorScheme.background.let { it.red * 0.299f + it.green * 0.587f + it.blue * 0.114f < 0.5f }) Color(0xFFAEAEB2) else Color(0xFF6E6E73),
             modifier = Modifier.padding(
                 start = GROUP_INSET + 4.dp,
                 end = GROUP_INSET,
@@ -3435,12 +3650,16 @@ internal fun SettingsGroup(
     } else {
         Spacer(Modifier.height(topSpacing))
     }
+    val isDark = MaterialTheme.colorScheme.background.let {
+        it.red * 0.299f + it.green * 0.587f + it.blue * 0.114f < 0.5f
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = GROUP_INSET)
-            .clip(RoundedCornerShape(28.dp))
-            .background(Color(0xFF1C1C1E)),
+            .clip(com.music.bitchord.ui.screens.settings.MochyGroupedCardShape)
+            .background(if (isDark) Color(0xFF171718) else Color(0xFFF2F2F7))
+            .border(0.6.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark) 0.06f else 0.08f), com.music.bitchord.ui.screens.settings.MochyGroupedCardShape),
     ) {
         content()
     }
@@ -3515,49 +3734,71 @@ internal fun SettingsRow(
     enabled: Boolean = true,
     iconPainter: Painter? = null,
     iconContent: (@Composable () -> Unit)? = null,
+    animKey: Any? = null,
     onClick: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
+    var tapPulse by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val resolvedAnimKey = animKey ?: value ?: tapPulse
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (onClick != null && enabled) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(
+                if (onClick != null && enabled) {
+                    Modifier.clickable {
+                        tapPulse++
+                        onClick()
+                    }
+                } else {
+                    Modifier
+                },
+            )
             .alpha(if (enabled) 1f else 0.45f)
             .heightIn(min = 52.dp)
-            .padding(horizontal = ROW_INSET, vertical = 12.dp),
+            .padding(horizontal = 20.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (iconContent != null) {
             iconContent()
         } else if (iconPainter != null) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(BerylAccentSoft),
-                contentAlignment = Alignment.Center,
+            com.music.bitchord.ui.components.AnimatedSettingsIconBadge(
+                changeKey = resolvedAnimKey,
+                pulseColor = MaterialTheme.colorScheme.onBackground,
             ) {
-                Icon(
-                    painter = iconPainter,
-                    contentDescription = null,
-                    tint = BerylAccent,
-                    modifier = Modifier.size(18.dp),
-                )
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFE5E5EA)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = iconPainter,
+                        contentDescription = null,
+                        tint = Color(0xFF1C1C1E),
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
             }
         } else if (icon != null) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(BerylAccentSoft),
-                contentAlignment = Alignment.Center,
+            com.music.bitchord.ui.components.AnimatedSettingsIconBadge(
+                changeKey = resolvedAnimKey,
+                pulseColor = MaterialTheme.colorScheme.onBackground,
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = BerylAccent,
-                    modifier = Modifier.size(18.dp),
-                )
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFE5E5EA)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = Color(0xFF1C1C1E),
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
             }
         }
         Spacer(Modifier.width(ICON_GAP))
@@ -3566,7 +3807,7 @@ internal fun SettingsRow(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.bodyLarge,
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -3581,7 +3822,7 @@ internal fun SettingsRow(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = BerylSubtle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 5,
                 )
             }
@@ -3824,6 +4065,7 @@ enum class SettingsCategory(@param:StringRes val title: Int) {
     STORAGE(R.string.storage),
     YOUR_DATA(R.string.your_data),
     MISCELLANEOUS(R.string.miscellaneous),
+    LOCK_SCREEN(R.string.lock_screen),
     LANGUAGE(R.string.language),
     ;
 
@@ -3838,6 +4080,7 @@ enum class SettingsCategory(@param:StringRes val title: Int) {
             STORAGE -> SfIcons.Storage
             YOUR_DATA -> SfIcons.YourData
             MISCELLANEOUS -> SfIcons.Miscellaneous
+            LOCK_SCREEN -> SfIcons.Lock
             LANGUAGE -> SfIcons.Language
         }
 }
@@ -3860,14 +4103,11 @@ enum class SettingsChoiceKind(@param:StringRes val title: Int) {
  *   40.dp circular #333338 icon badge, 17.sp SemiBold white title, 12.dp vertical spacing)
  * - About bubble at the very bottom opening Diba's macOS Dark Rounded Window About screen
  */
-private val MochyBubbleColor = Color(0xFF1C1C1E)
-private val MochyIconBgColor = Color(0xFF333338)
+private val MochyBubbleColor = Color(0xFF171718)
+private val MochyIconBgColor = Color(0xFF2C2C30)
 
 @Composable
 private fun SettingsCategoryList(
-    username: String,
-    searchQuery: String,
-    onSearchQueryChange: (String) -> Unit,
     onOpen: (SettingsCategory) -> Unit,
     onAccountScrobbling: () -> Unit,
     onListenTogether: () -> Unit,
@@ -3879,7 +4119,7 @@ private fun SettingsCategoryList(
 ) {
     // Beryl: satu gaya saja, tanpa tombol pengganti kotak/daftar.
     val openCategory: (SettingsCategory) -> Unit = { cat ->
-        com.music.bitchord.ui.components.MochyContainerRegistry.settingsGridTransformActive = false
+        com.music.bitchord.ui.screens.settings.MochySettingsTransition.clear()
         onOpen(cat)
     }
     Column(
@@ -3908,6 +4148,7 @@ private fun SettingsCategoryList(
                 SettingsCategory.APPEARANCE,
                 SettingsCategory.LANGUAGE,
                 SettingsCategory.PERFORMANCE,
+                SettingsCategory.LOCK_SCREEN,
                 SettingsCategory.CONTENT_PREFERENCES,
             ).forEach { category ->
                 BerylSettingsRow(
@@ -4083,13 +4324,7 @@ private fun MochyGridSectionTitle(
     text: String,
     topPadding: Dp = 20.dp,
 ) {
-    Text(
-        text = text,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 14.5.sp,
-        color = Color(0xFFAEAEB2),
-        modifier = Modifier.padding(top = topPadding, bottom = 10.dp, start = 4.dp),
-    )
+    com.music.bitchord.ui.screens.settings.MochyGridSectionHeader(text = text, topPadding = topPadding)
 }
 
 @Composable
@@ -4099,7 +4334,7 @@ private fun MochyGridDivider() {
             .fillMaxWidth()
             .padding(horizontal = 18.dp)
             .height(0.8.dp)
-            .background(Color.White.copy(alpha = 0.08f)),
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
     )
 }
 
@@ -4119,7 +4354,7 @@ private fun MochyGridRecommendationItem(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = Color.White,
+            tint = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.size(18.dp),
         )
         Spacer(Modifier.height(6.dp))
@@ -4128,7 +4363,7 @@ private fun MochyGridRecommendationItem(
             fontWeight = FontWeight.SemiBold,
             fontSize = 16.5.sp,
             lineHeight = 21.sp,
-            color = Color.White,
+            color = MaterialTheme.colorScheme.onSurface,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
@@ -4137,7 +4372,7 @@ private fun MochyGridRecommendationItem(
             text = crumb,
             fontSize = 12.5.sp,
             lineHeight = 16.sp,
-            color = Color.White.copy(alpha = 0.55f),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -4153,54 +4388,15 @@ private fun MochyBentoGridCard(
     modifier: Modifier = Modifier,
     artwork: @Composable BoxScope.() -> Unit = {},
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scaleState = animateFloatAsState(
-        targetValue = if (pressed) 0.96f else 1f,
-        animationSpec = spring(dampingRatio = 0.65f, stiffness = 500f),
-        label = "mochyGridCardScale",
+    com.music.bitchord.ui.screens.settings.MochySettingsCard(
+        title = title,
+        icon = icon,
+        selected = selected,
+        transformKey = null,
+        onClick = onClick,
+        modifier = modifier,
+        artwork = artwork,
     )
-    val bg = if (selected) Color(0xFF2B2B2F) else Color(0xFF171718)
-    val shape = remember { RoundedCornerShape(20.dp) }
-    Box(
-        modifier = modifier
-            .height(108.dp)
-            .graphicsLayer {
-                val s = scaleState.value
-                scaleX = s
-                scaleY = s
-            }
-            .clip(shape)
-            .background(bg)
-            .then(
-                if (selected) Modifier.border(1.dp, Color.White.copy(alpha = 0.14f), shape) else Modifier
-            )
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
-    ) {
-        artwork()
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(start = 18.dp, end = 18.dp, bottom = 17.dp),
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(23.dp),
-            )
-            Spacer(Modifier.height(9.dp))
-            Text(
-                text = title,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 16.sp,
-                lineHeight = 20.sp,
-                color = Color.White.copy(alpha = 0.94f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
 }
 
 @Composable
@@ -4319,17 +4515,25 @@ private fun MochySettingsViewSwitcher(
         label = "mochySettingsViewPill",
     )
 
+    val isDark = MaterialTheme.colorScheme.background.let {
+        it.red * 0.299f + it.green * 0.587f + it.blue * 0.114f < 0.5f
+    }
+    val isId = remember {
+        val tag = AppCompatDelegate.getApplicationLocales().get(0)?.language ?: Locale.getDefault().language
+        tag.equals("id", ignoreCase = true) || tag.equals("in", ignoreCase = true)
+    }
+    val fg = MaterialTheme.colorScheme.onSurface
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp),
     ) {
-        MochyGridSectionTitle(text = tr("Settings View", "Tampilan Pengaturan"), topPadding = 24.dp)
+        MochyGridSectionTitle(text = if (isId) "Tampilan Pengaturan" else "Settings View", topPadding = 24.dp)
         Box(
             modifier = Modifier
                 .size(width = pillWidth, height = pillHeight)
                 .clip(pillShape)
-                .background(Color(0xFF232325)),
+                .background(if (isDark) Color(0xFF232325) else Color(0xFFE5E5EA)),
         ) {
             Box(
                 modifier = Modifier
@@ -4339,14 +4543,14 @@ private fun MochySettingsViewSwitcher(
                         translationX = slideFraction * size.width
                     }
                     .clip(thumbShape)
-                    .background(Color(0xFF3E3E42)),
+                    .background(if (isDark) Color(0xFF3E3E42) else Color.White),
             )
             Box(
                 modifier = Modifier
                     .align(Alignment.Center)
                     .width(1.dp)
                     .height(16.dp)
-                    .background(Color.White.copy(alpha = 0.22f)),
+                    .background(fg.copy(alpha = 0.22f)),
             )
             Row(modifier = Modifier.fillMaxSize()) {
                 Box(
@@ -4361,8 +4565,8 @@ private fun MochySettingsViewSwitcher(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.GridView,
-                        contentDescription = tr("Grid View", "Tampilan Kotak"),
-                        tint = Color.White.copy(alpha = if (isGridView) 0.95f else 0.55f),
+                        contentDescription = "Grid View",
+                        tint = fg.copy(alpha = if (isGridView) 0.95f else 0.50f),
                         modifier = Modifier.size(18.dp),
                     )
                 }
@@ -4378,8 +4582,8 @@ private fun MochySettingsViewSwitcher(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.FormatListBulleted,
-                        contentDescription = tr("List View", "Tampilan Daftar"),
-                        tint = Color.White.copy(alpha = if (!isGridView) 0.95f else 0.55f),
+                        contentDescription = "List View",
+                        tint = fg.copy(alpha = if (!isGridView) 0.95f else 0.50f),
                         modifier = Modifier.size(18.dp),
                     )
                 }
@@ -4394,15 +4598,40 @@ private fun MochyCategoryBubble(
     icon: ImageVector,
     onClick: () -> Unit,
     selected: Boolean = false,
+    subtitle: String? = null,
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scaleState = animateFloatAsState(
+        targetValue = if (pressed) 0.97f else 1f,
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = 480f),
+        label = "mochyBubbleScale",
+    )
+    val isDark = MaterialTheme.colorScheme.background.let {
+        it.red * 0.299f + it.green * 0.587f + it.blue * 0.114f < 0.5f
+    }
+    val bubbleBg = when {
+        isDark && selected -> Color(0xFF3A3A3E)
+        isDark -> MochyBubbleColor
+        selected -> Color(0xFFE5E5EA)
+        else -> Color(0xFFF2F2F7)
+    }
+    val badgeBg = if (isDark) MochyIconBgColor else Color(0xFFE2E2E8)
+    val fg = MaterialTheme.colorScheme.onSurface
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(72.dp)
+            .heightIn(min = 64.dp)
+            .graphicsLayer {
+                val s = scaleState.value
+                scaleX = s
+                scaleY = s
+            }
             .clip(RoundedCornerShape(22.dp))
-            .background(if (selected) Color(0xFF3A3A3E) else MochyBubbleColor)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp),
+            .background(bubbleBg)
+            .border(0.6.dp, fg.copy(alpha = if (isDark) 0.06f else 0.08f), RoundedCornerShape(22.dp))
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         Row(
@@ -4411,26 +4640,44 @@ private fun MochyCategoryBubble(
         ) {
             Box(
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
-                    .background(MochyIconBgColor),
+                    .background(badgeBg),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = fg,
                     modifier = Modifier.size(20.dp),
                 )
             }
             Spacer(modifier = Modifier.width(12.dp))
-            Text(
-                text = title,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 17.sp,
-                color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 16.5.sp,
+                    color = fg,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        fontSize = 12.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = fg.copy(alpha = 0.34f),
+                modifier = Modifier.size(18.dp),
             )
         }
     }
@@ -4641,12 +4888,21 @@ private fun SettingsInlineSearchBar(
         focusManager.clearFocus()
     }
 
-    // Authentic Mochy SearchField (SearchDesign.kt): 48dp full-pill, #141416 -> #1E1E21 focus animation
+    val isDark = MaterialTheme.colorScheme.background.let {
+        it.red * 0.299f + it.green * 0.587f + it.blue * 0.114f < 0.5f
+    }
     val pillBackground by androidx.compose.animation.animateColorAsState(
-        targetValue = if (focused) Color(0xFF22272C) else Color(0xFF1A1D21),
+        targetValue = when {
+            isDark && focused -> Color(0xFF1E1E21)
+            isDark -> Color(0xFF141416)
+            focused -> Color(0xFFE5E5EA)
+            else -> Color(0xFFF2F2F7)
+        },
         animationSpec = tween(220),
         label = "studiosSettingsSearchBg",
     )
+    val textInk = MaterialTheme.colorScheme.onSurface
+    val mutedInk = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -4658,8 +4914,8 @@ private fun SettingsInlineSearchBar(
     ) {
         Icon(
             imageVector = Icons.Rounded.Search,
-            contentDescription = tr("Search settings", "Cari pengaturan"),
-            tint = Color(0xFF9A9AA0),
+            contentDescription = "Search settings",
+            tint = mutedInk,
             modifier = Modifier.size(19.dp),
         )
         Spacer(Modifier.width(10.dp))
@@ -4667,7 +4923,7 @@ private fun SettingsInlineSearchBar(
             if (query.isEmpty()) {
                 Text(
                     text = stringResource(R.string.settings_search_hint),
-                    color = Color(0xFF77777D),
+                    color = mutedInk.copy(alpha = 0.85f),
                     fontSize = 15.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -4677,8 +4933,8 @@ private fun SettingsInlineSearchBar(
                 value = query,
                 onValueChange = onQueryChange,
                 singleLine = true,
-                textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 15.sp),
-                cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
+                textStyle = androidx.compose.ui.text.TextStyle(color = textInk, fontSize = 15.sp),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(textInk),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                     imeAction = androidx.compose.ui.text.input.ImeAction.Search,
                 ),
@@ -4701,7 +4957,7 @@ private fun SettingsInlineSearchBar(
                     modifier = Modifier
                         .size(26.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.10f))
+                        .background(textInk.copy(alpha = 0.10f))
                         .clickable {
                             onQueryChange("")
                             focused = false
@@ -4711,12 +4967,31 @@ private fun SettingsInlineSearchBar(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
-                        contentDescription = tr("Clear search", "Hapus pencarian"),
-                        tint = Color(0xFF9A9AA0),
+                        contentDescription = "Clear search",
+                        tint = mutedInk,
                         modifier = Modifier.size(15.dp),
                     )
                 }
             }
         }
+    }
+}
+
+
+@Composable
+private fun karaokeShortfallText(shortfall: com.music.bitchord.playback.karaoke.KaraokeDevice.Shortfall): String {
+    val device = com.music.bitchord.playback.karaoke.KaraokeDevice
+    return when (shortfall) {
+        com.music.bitchord.playback.karaoke.KaraokeDevice.Shortfall.LowRamDevice ->
+            stringResource(R.string.karaoke_reason_low_ram)
+        is com.music.bitchord.playback.karaoke.KaraokeDevice.Shortfall.Memory ->
+            stringResource(R.string.karaoke_reason_memory, "%.1f".format(shortfall.bytes / 1e9), device.REQUIRED_MEMORY_GB)
+        is com.music.bitchord.playback.karaoke.KaraokeDevice.Shortfall.Cores ->
+            stringResource(R.string.karaoke_reason_cores, shortfall.count, device.REQUIRED_CORES)
+        com.music.bitchord.playback.karaoke.KaraokeDevice.Shortfall.Not64Bit ->
+            stringResource(R.string.karaoke_reason_32bit)
+        is com.music.bitchord.playback.karaoke.KaraokeDevice.Shortfall.TooSlow -> shortfall.speed?.let {
+            stringResource(R.string.karaoke_reason_too_slow, "%.2f".format(it), shortfall.threads, "%.1f".format(device.REQUIRED_SPEED))
+        } ?: stringResource(R.string.karaoke_reason_too_slow_untimed)
     }
 }

@@ -120,6 +120,7 @@ import kotlin.random.Random
 private const val IdCardAspect = 1.89f
 private val ScanGreen = Color(0xFF52FF7A)
 private val ScanRed = Color(0xFFFF4D4D)
+private var lastLeaderboardRefreshMs = 0L
 
 private enum class MochyScanVerdict { Valid, Invalid }
 
@@ -213,12 +214,22 @@ internal class MochyScratchState {
     }
 }
 
+@Stable
+class MochyRecapPullController {
+    internal var onPullDelta: ((Float) -> Boolean)? = null
+    internal var onPullRelease: (() -> Unit)? = null
+
+    fun pullDelta(dy: Float): Boolean = onPullDelta?.invoke(dy) ?: false
+    fun release() { onPullRelease?.invoke() }
+}
+
 @Composable
 fun MochySettingsRecapHeader(
     username: String,
     onOpenRecap: () -> Unit,
     onOpenRewrap: () -> Unit,
     modifier: Modifier = Modifier,
+    pullController: MochyRecapPullController? = null,
 ) {
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
@@ -232,7 +243,11 @@ fun MochySettingsRecapHeader(
     val myLeaderboardRank by TimeLeaderboardSync.myRank.collectAsState()
     val myLeaderboardSeconds by TimeLeaderboardSync.myTotalSeconds.collectAsState()
     LaunchedEffect(username) {
-        TimeLeaderboardSync.refreshLeaderboard(displayName = username)
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - lastLeaderboardRefreshMs > 30_000L) {
+            lastLeaderboardRefreshMs = now
+            TimeLeaderboardSync.refreshLeaderboard(displayName = username)
+        }
     }
     var scratchKey by remember { mutableIntStateOf(0) }
     val scratch = remember(scratchKey) { MochyScratchState() }
@@ -242,8 +257,11 @@ fun MochySettingsRecapHeader(
 
     val cal = remember { Calendar.getInstance() }
     val year = cal.get(Calendar.YEAR)
-    val joinedText = remember {
-        "Joined ${SimpleDateFormat("MMM yyyy", Locale.US).format(Date())}"
+    val isId = com.music.bitchord.ui.AppLocale.isIndonesian()
+    val joinedText = remember(isId) {
+        val prefix = if (isId) "Bergabung " else "Joined "
+        val loc = if (isId) Locale.forLanguageTag("id-ID") else Locale.US
+        prefix + SimpleDateFormat("MMM yyyy", loc).format(Date())
     }
     val payload = remember(year) { "STD-WRAP-$year" }
     val cardNumber = remember(username) {
@@ -292,6 +310,44 @@ fun MochySettingsRecapHeader(
         scope.launch {
             launch { flipAnim.animateTo(0f, spring(dampingRatio = 0.82f, stiffness = 280f)) }
             expandAnim.animateTo(0f, spring(dampingRatio = 0.84f, stiffness = 260f))
+        }
+    }
+
+    DisposableEffect(pullController, isExpanded) {
+        if (pullController != null) {
+            pullController.onPullDelta = { dy ->
+                when {
+                    !isExpanded && dy > 0f -> {
+                        val next = (expandAnim.value + dy / 520f).coerceIn(0f, 0.85f)
+                        scope.launch { expandAnim.snapTo(next) }
+                        true
+                    }
+                    !isExpanded && dy < 0f && expandAnim.value > 0.002f -> {
+                        val next = (expandAnim.value + dy / 420f).coerceIn(0f, 0.85f)
+                        scope.launch { expandAnim.snapTo(next) }
+                        true
+                    }
+                    isExpanded && dy < 0f -> {
+                        val next = (expandAnim.value + dy / 320f).coerceIn(0.15f, 1f)
+                        scope.launch { expandAnim.snapTo(next) }
+                        true
+                    }
+                    else -> false
+                }
+            }
+            pullController.onPullRelease = {
+                if (!isExpanded) {
+                    if (expandAnim.value > 0.16f) expandToScratch()
+                    else if (expandAnim.value > 0.001f) collapseBack()
+                } else {
+                    if (expandAnim.value < 0.88f) collapseBack()
+                    else expandToScratch()
+                }
+            }
+        }
+        onDispose {
+            pullController?.onPullDelta = null
+            pullController?.onPullRelease = null
         }
     }
 

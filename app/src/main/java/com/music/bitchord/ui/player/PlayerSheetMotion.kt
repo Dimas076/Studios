@@ -289,6 +289,23 @@ class PlayerSheetMotion(
         held = (held + delta).coerceIn(0f, travel())
     }
 
+    /**
+     * Pulls an already-open player sheet downwards under the finger (used by
+     * non-Original styles so closing into the MiniPlayer shares Original's
+     * exact [PlayerDock] morph and critically-damped release spring).
+     */
+    fun dragFromOpen(delta: Float) {
+        if (!shown()) return
+        settle?.cancel()
+        if (!holding) {
+            val start = sheetOffset().takeUnless { it.isNaN() } ?: 0f
+            held = start
+            pullStartAt = start
+            pullStartNanos = System.nanoTime()
+        }
+        held = (held + delta).coerceIn(0f, travel())
+    }
+
     override fun release(velocity: Float) {
         if (!holding) return
         val travel = travel()

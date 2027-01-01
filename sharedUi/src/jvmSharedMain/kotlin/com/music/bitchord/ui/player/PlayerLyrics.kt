@@ -383,6 +383,8 @@ private val GAP_ROW_SPACING = 16.dp
  */
 private val LINE_FALLOFF_ALPHA = floatArrayOf(1f, 0.8f, 0.7f, 0.58f, 0.46f)
 private val LINE_FALLOFF_BLUR = arrayOf(0.dp, 1.dp, 1.dp, 1.7.dp, 2.4.dp)
+private val LINE_FALLOFF_ALPHA_ENHANCED = floatArrayOf(1f, 0.56f, 0.36f, 0.22f, 0.14f)
+private val LINE_FALLOFF_BLUR_ENHANCED = arrayOf(0.dp, 2.6.dp, 4.8.dp, 6.8.dp, 9.0.dp)
 
 /**
  * The same falloff for a phone, where the sung line is read from the top and
@@ -1828,6 +1830,10 @@ internal fun LyricsPanel(
      * read from its top edge leaves most of the screen below the words.
      */
     centerFocus: Boolean = false,
+    /** Stronger progressive blur, steeper fade, and smaller inactive scale (used by Bedside). */
+    enhancedBlur: Boolean = false,
+    /** Where the sung line's top is held from the panel top edge (used by Lock Screen player). */
+    focusTop: Dp? = null,
     modifier: Modifier = Modifier,
 ) {
     val panelPlaying = isPlaying && active
@@ -2126,6 +2132,8 @@ internal fun LyricsPanel(
         contentPadding = PaddingValues(
             top = if (centered) {
                 with(LocalDensity.current) { viewportHeight.toDp() } * 0.5f
+            } else if (focusTop != null) {
+                (focusTop - GLOW_ROOM).coerceAtLeast(0.dp)
             } else {
                 ((activeLinePos - 1).coerceAtLeast(0) * 58f * lyricsSpacingScale + 24f).dp
             },
@@ -2181,12 +2189,17 @@ internal fun LyricsPanel(
             // rows around it stay readable so you can follow back over what was
             // just sung as well as ahead, and everything past that recedes to
             // the same floor rather than fading to nothing.
-            val falloff = if (centerFocus) LINE_FALLOFF_ALPHA else LINE_FALLOFF_ALPHA_PHONE
+            val falloff = when {
+                enhancedBlur -> LINE_FALLOFF_ALPHA_ENHANCED
+                centerFocus -> LINE_FALLOFF_ALPHA
+                else -> LINE_FALLOFF_ALPHA_PHONE
+            }
+            val blurTable = if (enhancedBlur) LINE_FALLOFF_BLUR_ENHANCED else LINE_FALLOFF_BLUR
             val step = distance.coerceAtMost(falloff.lastIndex)
             val blur by animateDpAsState(
                 targetValue = when {
                     !isSynced || reduceDynamicBlur || !lyricsBlur || browsing || isActive -> 0.dp
-                    else -> LINE_FALLOFF_BLUR[step.coerceAtMost(LINE_FALLOFF_BLUR.lastIndex)]
+                    else -> blurTable[step.coerceAtMost(blurTable.lastIndex)]
                 },
                 animationSpec = tween(LYRIC_SETTLE_MS, easing = LYRIC_EASING),
                 label = "lyricBlur",
@@ -2292,15 +2305,15 @@ internal fun LyricsPanel(
                 val alignEnd = duet && line.alignment == LyricAlignment.End
                 val style = if (isSynced) {
                     MaterialTheme.typography.headlineLarge.copy(
-                        fontSize = 34.sp * lyricsFontScale,
-                        lineHeight = 41.sp * lyricsFontScale,
+                        fontSize = (if (enhancedBlur) 38.sp else 34.sp) * lyricsFontScale,
+                        lineHeight = (if (enhancedBlur) 45.sp else 41.sp) * lyricsFontScale,
                         fontWeight = lyricsWeight,
                         textAlign = if (alignEnd) TextAlign.End else TextAlign.Start,
                     )
                 } else {
                     MaterialTheme.typography.headlineMedium.copy(
-                        fontSize = 30.sp * lyricsFontScale,
-                        lineHeight = 38.sp * lyricsFontScale,
+                        fontSize = (if (enhancedBlur) 34.sp else 30.sp) * lyricsFontScale,
+                        lineHeight = (if (enhancedBlur) 41.sp else 38.sp) * lyricsFontScale,
                         fontWeight = lyricsWeight,
                         textAlign = if (alignEnd) TextAlign.End else TextAlign.Start,
                     )
@@ -2328,6 +2341,7 @@ internal fun LyricsPanel(
                     targetValue = when {
                         pressed -> PRESSED_SCALE
                         isActive -> 1.07f
+                        enhancedBlur -> 0.90f
                         else -> INACTIVE_SCALE
                     },
                     animationSpec = if (pressed) {

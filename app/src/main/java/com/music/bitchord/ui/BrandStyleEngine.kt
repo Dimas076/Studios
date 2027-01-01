@@ -146,7 +146,10 @@ object BrandStyleEngine {
         }
         Toast.makeText(
             appCtx,
-            "Switched app style & launcher icon to ${style.displayName}",
+            trNow(
+                "Switched app style & launcher icon to ${style.displayName}",
+                "Gaya aplikasi & ikon diubah ke ${style.displayName}",
+            ),
             Toast.LENGTH_SHORT,
         ).show()
     }
@@ -194,12 +197,20 @@ fun BrandStyleSelectorCard(
     val context = LocalContext.current
     val currentStyle by SpotifyModState.brandStyle.collectAsStateWithLifecycle()
     val accent = Color(currentStyle.accentHex)
+    val isDark = androidx.compose.material3.MaterialTheme.colorScheme.background.red * 0.299f +
+        androidx.compose.material3.MaterialTheme.colorScheme.background.green * 0.587f +
+        androidx.compose.material3.MaterialTheme.colorScheme.background.blue * 0.114f < 0.5f
+    val cardBg = if (isDark) Color(0xFF141418) else androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant
+    val itemBg = if (isDark) Color(0xFF1B1B21) else androidx.compose.material3.MaterialTheme.colorScheme.background
+    val titleCol = androidx.compose.material3.MaterialTheme.colorScheme.onSurface
+    val subCol = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(Color(0xFF141418))
+            .background(cardBg)
+            .border(0.7.dp, androidx.compose.material3.MaterialTheme.colorScheme.outline.copy(alpha = if (isDark) 0.35f else 0.7f), RoundedCornerShape(20.dp))
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -210,15 +221,18 @@ fun BrandStyleSelectorCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "App Style & Identity",
+                    text = trUi("App Style & Identity", "Gaya & Identitas Aplikasi"),
                     fontSize = 16.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Color.White,
+                    color = titleCol,
                 )
                 Text(
-                    text = "Transforms logo, app name, colors & system labels",
+                    text = trUi(
+                        "Transforms logo, app name, colors & system labels",
+                        "Mengubah logo, nama aplikasi, warna & label sistem",
+                    ),
                     fontSize = 12.sp,
-                    color = Color(0xFF94949E),
+                    color = subCol,
                 )
             }
             Box(
@@ -249,12 +263,12 @@ fun BrandStyleSelectorCard(
                         val selected = currentStyle == style
                         val sAccent = Color(style.accentHex)
                         val borderCol by animateColorAsState(
-                            targetValue = if (selected) sAccent else Color.White.copy(alpha = 0.08f),
+                            targetValue = if (selected) sAccent else titleCol.copy(alpha = 0.10f),
                             animationSpec = tween(200),
                             label = "brandBorder",
                         )
                         val bgCol by animateColorAsState(
-                            targetValue = if (selected) sAccent.copy(alpha = 0.14f) else Color(0xFF1B1B21),
+                            targetValue = if (selected) sAccent.copy(alpha = 0.14f) else itemBg,
                             animationSpec = tween(200),
                             label = "brandBg",
                         )
@@ -274,7 +288,7 @@ fun BrandStyleSelectorCard(
                                 text = if (style == BrandStyle.STUDIOS) "${style.displayName} (Default)" else style.displayName,
                                 fontSize = 12.5.sp,
                                 fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                color = if (selected) Color.White else Color.White.copy(alpha = 0.78f),
+                                color = if (selected) titleCol else titleCol.copy(alpha = 0.78f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )

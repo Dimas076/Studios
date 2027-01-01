@@ -40,6 +40,8 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -81,9 +83,10 @@ open class DiscordWebSocket(
     private val os: String = "Android",
     private val browser: String = "Discord Android",
     private val device: String = "Generic Android Device",
+    private val userAgent: String = "Discord-Android/314013;RNA",
+    private val gatewayUrl: String = "wss://gateway.discord.gg/?v=9&encoding=json",
 ) : CoroutineScope {
     private val logger = Logger.getLogger(DiscordWebSocket::class.java.name)
-    private val gatewayUrl = "wss://gateway.discord.gg/?v=9&encoding=json"
     private var websocket: DefaultClientWebSocketSession? = null
     private var sequence = 0
     private var sessionId: String? = null
@@ -210,7 +213,7 @@ open class DiscordWebSocket(
             try {
                 logger.info("Connecting to Discord Gateway at $url")
                 val session = client.webSocketSession(url) {
-                    header("User-Agent", "Discord-Android/314013;RNA")
+                    header("User-Agent", userAgent)
                     header("Accept-Language", "en-US")
                     header("Cache-Control", "no-cache")
                     header("Pragma", "no-cache")
@@ -555,13 +558,15 @@ open class DiscordWebSocket(
         sendPresence(presence)
     }
 
-    private suspend fun sendPresence(presence: Presence) {
+    private val presenceLock = Mutex()
+
+    private suspend fun sendPresence(presence: Presence) = presenceLock.withLock {
         // Discord rate-limits presence updates, and there are two routes to
         // sending one: this call, and the replay a fresh session triggers. On a
         // reconnect both fire with the same payload, so the second is dropped.
         if (deliveredPresence == presence) {
             logger.info("Gateway: presence unchanged on this session; not resending")
-            return
+            return@withLock
         }
         logger.info("Gateway: Sending $PRESENCE_UPDATE")
         // Recorded only if the frame actually left, so a push that arrived just

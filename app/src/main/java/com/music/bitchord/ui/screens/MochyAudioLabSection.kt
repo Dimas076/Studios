@@ -278,7 +278,14 @@ fun MochyAudioLabSection(modifier: Modifier = Modifier) {
     val wifiQuality by AppSettings.audioQualityWifi.collectAsState()
     val crossfade by AppSettings.crossfadeSeconds.collectAsState()
     val smartFade by AppSettings.smartFadeEnabled.collectAsState()
+    val bitPerfectMode by AppSettings.bitPerfectMode.collectAsState()
+    val preferUsbDac by AppSettings.preferUsbDac.collectAsState()
     val effects = activeFxList(reverb, loudness, spatial, eightD)
+    val isId = remember {
+        val tag = androidx.appcompat.app.AppCompatDelegate.getApplicationLocales().get(0)?.language
+            ?: java.util.Locale.getDefault().language
+        tag.equals("id", ignoreCase = true) || tag.equals("in", ignoreCase = true)
+    }
 
     Column(
         modifier = modifier
@@ -291,13 +298,13 @@ fun MochyAudioLabSection(modifier: Modifier = Modifier) {
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.4.sp,
-            color = MochyLabColors.Secondary,
+            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 4.dp),
         )
 
         // 1. Equalizer BigHubCard
         MochyBigHubCard(
-            title = "Equalizer",
+            title = if (isId) "Ekualiser" else "Equalizer",
             status = eqStatusSummary(eq),
             on = eq.enabled,
             onClick = {
@@ -315,7 +322,7 @@ fun MochyAudioLabSection(modifier: Modifier = Modifier) {
 
         // 2. Audio Effect BigHubCard
         MochyBigHubCard(
-            title = "Audio Effect",
+            title = if (isId) "Efek Audio" else "Audio Effect",
             status = fxStatusSummary(effects),
             on = effects.isNotEmpty(),
             onClick = {
@@ -328,7 +335,7 @@ fun MochyAudioLabSection(modifier: Modifier = Modifier) {
 
         // 3. Audio Quality SmallHubCard
         MochySmallHubCard(
-            title = "Audio Quality",
+            title = if (isId) "Kualitas Audio" else "Audio Quality",
             status = "WI-FI · ${wifiQuality.name}",
             onClick = {
                 SpotifyModState.audioLabStartPage.value = 3
@@ -340,11 +347,11 @@ fun MochyAudioLabSection(modifier: Modifier = Modifier) {
 
         // 4. Transition / Crossfade SmallHubCard
         MochySmallHubCard(
-            title = "Transition",
+            title = if (isId) "Transisi" else "Transition",
             status = when {
                 smartFade -> "AUTOMIX SMART MIX"
                 crossfade > 0 -> "CROSSFADE · ${crossfade}S"
-                else -> "OFF"
+                else -> if (isId) "MATI" else "OFF"
             },
             onClick = {
                 SpotifyModState.audioLabStartPage.value = 4
@@ -352,6 +359,22 @@ fun MochyAudioLabSection(modifier: Modifier = Modifier) {
             },
         ) {
             MochyTransitionSketch(active = smartFade || crossfade > 0)
+        }
+
+        // 5. Audio Pass (Mochy AudioLabScreen direct path card)
+        MochySmallHubCard(
+            title = if (isId) "Jalur Audio" else "Audio Pass",
+            status = when {
+                bitPerfectMode != com.music.bitchord.data.settings.BitPerfectMode.OFF -> bitPerfectMode.name.replace('_', ' ')
+                preferUsbDac -> if (isId) "PRIORITAS USB DAC" else "USB DAC PRIORITY"
+                else -> if (isId) "RUST DSP · AKTIF" else "RUST DSP · ACTIVE"
+            },
+            onClick = {
+                SpotifyModState.audioLabStartPage.value = 0
+                SpotifyModState.showAudioLabModal.value = true
+            },
+        ) {
+            MochyQualitySketch(active = bitPerfectMode != com.music.bitchord.data.settings.BitPerfectMode.OFF || preferUsbDac)
         }
     }
 }
@@ -1244,21 +1267,26 @@ private fun MochyBigHubCard(
     modifier: Modifier = Modifier,
     sketch: @Composable BoxScope.() -> Unit,
 ) {
+    val isDark = androidx.compose.material3.MaterialTheme.colorScheme.background.let {
+        it.red * 0.299f + it.green * 0.587f + it.blue * 0.114f < 0.5f
+    }
+    val cardBg = if (isDark) MochyLabColors.HubCard else androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant
+    val fg = if (isDark) Color.White else androidx.compose.material3.MaterialTheme.colorScheme.onSurface
     val shape = RoundedCornerShape(26.dp)
     Box(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 128.dp)
             .clip(shape)
-            .background(MochyLabColors.HubCard)
-            .border(1.dp, Color.White.copy(alpha = 0.06f), shape)
+            .background(cardBg)
+            .border(1.dp, fg.copy(alpha = if (isDark) 0.06f else 0.09f), shape)
             .clickable(onClick = onClick),
     ) {
         Box(Modifier.matchParentSize()) { sketch() }
         Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 18.dp)) {
             MochyStatusLine(status, on, Modifier.fillMaxWidth(0.68f))
             Spacer(Modifier.height(28.dp))
-            Text(title, fontWeight = FontWeight.Bold, fontSize = 29.sp, letterSpacing = (-0.03).em, color = Color.White)
+            Text(title, fontWeight = FontWeight.Bold, fontSize = 29.sp, letterSpacing = (-0.03).em, color = fg)
         }
     }
 }
@@ -1271,25 +1299,30 @@ private fun MochySmallHubCard(
     modifier: Modifier = Modifier,
     sketch: @Composable BoxScope.() -> Unit,
 ) {
+    val isDark = androidx.compose.material3.MaterialTheme.colorScheme.background.let {
+        it.red * 0.299f + it.green * 0.587f + it.blue * 0.114f < 0.5f
+    }
+    val cardBg = if (isDark) MochyLabColors.HubCard else androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant
+    val fg = if (isDark) Color.White else androidx.compose.material3.MaterialTheme.colorScheme.onSurface
     val shape = RoundedCornerShape(20.dp)
     Box(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 62.dp)
             .clip(shape)
-            .background(MochyLabColors.HubCard)
-            .border(1.dp, Color.White.copy(alpha = 0.05f), shape)
+            .background(cardBg)
+            .border(1.dp, fg.copy(alpha = if (isDark) 0.05f else 0.08f), shape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.CenterStart,
     ) {
         Box(Modifier.matchParentSize()) { sketch() }
         Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp).fillMaxWidth(0.64f)) {
-            Text(title, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color.White)
+            Text(title, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = fg)
             Text(
                 text = status.uppercase(),
                 fontFamily = FontFamily.Monospace,
                 fontSize = 9.sp,
-                color = Color(0xFF8A8A8E),
+                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

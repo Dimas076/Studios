@@ -252,6 +252,9 @@ class MochyParametricEqProcessor(private val service: AudioFxService) : BaseAudi
     override fun queueInput(inputBuffer: ByteBuffer) {
         val bytes = inputBuffer.remaining()
         if (bytes == 0) return
+        if (LiveAudioSpectrum.isActive && channels > 0) {
+            LiveAudioSpectrum.feedPcm16(inputBuffer, sampleRate, channels)
+        }
         syncEq()
         val out = replaceOutputBuffer(bytes)
         if (!service.eq.enabled || bandCount == 0 || channels <= 0) {

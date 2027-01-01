@@ -361,11 +361,13 @@ fun MochyProgressiveLyricText(
     style: TextStyle,
     modifier: Modifier = Modifier,
     maxLines: Int = Int.MAX_VALUE,
+    softWrap: Boolean = true,
     overflow: TextOverflow = TextOverflow.Clip,
     featherDp: Dp = 26.dp,
+    onTextLayoutResult: ((androidx.compose.ui.text.TextLayoutResult) -> Unit)? = null,
 ) {
     val featherPx = with(LocalDensity.current) { featherDp.toPx() }
-    var textLayout by remember(line.text, style, maxLines) {
+    var textLayout by remember(line.text, style, maxLines, softWrap) {
         androidx.compose.runtime.mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null)
     }
     Box(modifier = modifier) {
@@ -375,8 +377,12 @@ fun MochyProgressiveLyricText(
             color = dimColor,
             style = style,
             maxLines = maxLines,
+            softWrap = softWrap,
             overflow = overflow,
-            onTextLayout = { textLayout = it },
+            onTextLayout = {
+                textLayout = it
+                onTextLayoutResult?.invoke(it)
+            },
         )
         // Bright swept overlay masked per visual line via BlendMode.DstOut
         Text(
@@ -384,6 +390,7 @@ fun MochyProgressiveLyricText(
             color = brightColor,
             style = style,
             maxLines = maxLines,
+            softWrap = softWrap,
             overflow = overflow,
             modifier = Modifier
                 .graphicsLayer {
@@ -394,7 +401,8 @@ fun MochyProgressiveLyricText(
                         drawOverlay = {
                             drawContent()
                             val tl = textLayout
-                            if (tl == null) {
+                            val textLen = tl?.layoutInput?.text?.length ?: 0
+                            if (tl == null || textLen <= 0 || size.width <= 1f || size.height <= 1f) {
                                 drawRect(
                                     color = Color.Black,
                                     blendMode = androidx.compose.ui.graphics.BlendMode.DstOut,
@@ -410,7 +418,7 @@ fun MochyProgressiveLyricText(
                                 val top = if (i == 0) 0f else tl.getLineTop(i) - 1.5f
                                 val bottom = if (i == lineCount - 1) size.height else tl.getLineBottom(i) + 1.5f
                                 val bandH = (bottom - top).coerceAtLeast(0f)
-                                if (bandH <= 0f) continue
+                                if (bandH <= 0f || lineEnd <= lineStart) continue
                                 if (sungChars >= lineEnd.toFloat()) {
                                     // Line is completely sung — keep full bright text.
                                     continue
@@ -425,13 +433,14 @@ fun MochyProgressiveLyricText(
                                     )
                                     continue
                                 }
-                                val charIdx = sungChars.toInt().coerceIn(lineStart, (lineEnd - 1).coerceAtLeast(lineStart))
+                                val safeMaxChar = (minOf(lineEnd, textLen) - 1).coerceAtLeast(0)
+                                val charIdx = sungChars.toInt().coerceIn(lineStart.coerceIn(0, safeMaxChar), safeMaxChar)
                                 val charFrac = (sungChars - charIdx).coerceIn(0f, 1f)
-                                val box = tl.getBoundingBox(charIdx)
-                                val sweepX = box.left + (box.right - box.left) * charFrac
+                                val box = runCatching { tl.getBoundingBox(charIdx) }.getOrNull() ?: continue
+                                val sweepX = (box.left + (box.right - box.left) * charFrac).coerceIn(0f, size.width)
                                 val fadeStart = (sweepX - halfFeather).coerceAtLeast(0f)
                                 val fadeEnd = (sweepX + halfFeather).coerceAtMost(size.width)
-                                if (fadeEnd > fadeStart) {
+                                if (fadeEnd > fadeStart + 0.5f) {
                                     drawRect(
                                         brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
                                             colorStops = arrayOf(
@@ -515,62 +524,68 @@ fun MochyBottomCardStack(
             .fillMaxWidth()
             .height(cardHeight + peekOffset)
             // Directional upward-only swipe matching Mochy PlayerBottomCardStack.kt
-            .pointerInput(guard, flipDistancePx) {
-                val slop = viewConfiguration.touchSlop
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    var claimed = false
-                    var travelled = 0f
-                    var dragAccum = 0f
-                    val velocityTracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
-                    try {
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val ch = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (!ch.pressed) break
-                            val dy = ch.position.y - ch.previousPosition.y
-                            travelled += dy
-                            if (!claimed) {
-                                if (travelled < -slop) {
-                                    claimed = true
-                                    guard?.begin()
-                                    dragAccum = 0f
-                                    velocityTracker.resetTracking()
-                                } else if (travelled > slop) {
-                                    break
+            .then(
+                if (session.isPreview) {
+                    Modifier
+                } else {
+                    Modifier.pointerInput(guard, flipDistancePx) {
+                        val slop = viewConfiguration.touchSlop
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            var claimed = false
+                            var travelled = 0f
+                            var dragAccum = 0f
+                            val velocityTracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
+                            try {
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val ch = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    if (!ch.pressed) break
+                                    val dy = ch.position.y - ch.previousPosition.y
+                                    travelled += dy
+                                    if (!claimed) {
+                                        if (travelled < -slop) {
+                                            claimed = true
+                                            guard?.begin()
+                                            dragAccum = 0f
+                                            velocityTracker.resetTracking()
+                                        } else if (travelled > slop) {
+                                            break
+                                        }
+                                    }
+                                    if (claimed) {
+                                        ch.consume()
+                                        velocityTracker.addPosition(ch.uptimeMillis, ch.position)
+                                        dragAccum += -dy
+                                        val frac = (dragAccum / flipDistancePx).coerceIn(-0.15f, 1f)
+                                        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+                                            flipOffset.snapTo(frac)
+                                        }
+                                    }
                                 }
-                            }
-                            if (claimed) {
-                                ch.consume()
-                                velocityTracker.addPosition(ch.uptimeMillis, ch.position)
-                                dragAccum += -dy
-                                val frac = (dragAccum / flipDistancePx).coerceIn(-0.15f, 1f)
-                                scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
-                                    flipOffset.snapTo(frac)
+                                if (claimed) {
+                                    val velPx = -velocityTracker.calculateVelocity().y
+                                    val velProgress = (velPx / flipDistancePx.coerceAtLeast(1f)).coerceIn(-6f, 6f)
+                                    val shouldFlip = dragAccum >= flipDistancePx * 0.35f || velProgress > 1.8f
+                                    if (shouldFlip) {
+                                        frontIsQueue = 1 - frontIsQueue
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    scope.launch {
+                                        flipOffset.animateTo(
+                                            targetValue = 0f,
+                                            initialVelocity = if (shouldFlip) 0f else velProgress * 0.4f,
+                                            animationSpec = spring(dampingRatio = 0.78f, stiffness = 340f),
+                                        )
+                                    }
                                 }
+                            } finally {
+                                if (claimed) guard?.end()
                             }
                         }
-                        if (claimed) {
-                            val velPx = -velocityTracker.calculateVelocity().y
-                            val velProgress = (velPx / flipDistancePx.coerceAtLeast(1f)).coerceIn(-6f, 6f)
-                            val shouldFlip = dragAccum >= flipDistancePx * 0.35f || velProgress > 1.8f
-                            if (shouldFlip) {
-                                frontIsQueue = 1 - frontIsQueue
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            }
-                            scope.launch {
-                                flipOffset.animateTo(
-                                    targetValue = 0f,
-                                    initialVelocity = if (shouldFlip) 0f else velProgress * 0.4f,
-                                    animationSpec = spring(dampingRatio = 0.78f, stiffness = 340f),
-                                )
-                            }
-                        }
-                    } finally {
-                        if (claimed) guard?.end()
                     }
-                }
-            },
+                },
+            ),
     ) {
         // Back peeking card (exact BackCardScale = 0.94f, translucent fill & hairline border)
         Box(

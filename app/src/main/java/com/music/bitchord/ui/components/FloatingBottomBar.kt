@@ -441,16 +441,23 @@ private fun BottomBarItem(
             }
             .padding(vertical = TAB_VERTICAL_PADDING),
     ) {
-        Icon(
+        AnimatedNavTabIcon(
+            tabIndex = when (tab.label) {
+                "Home", "Beranda" -> 0
+                "Explore", "Jelajahi" -> 1
+                "Radio" -> 2
+                else -> 3
+            },
             imageVector = tab.icon,
             contentDescription = tab.label,
             tint = tint,
-            modifier = Modifier
-                .size(TAB_ICON_SIZE)
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                },
+            selected = selected,
+            tapTrigger = if (selected) 1 else 0,
+            size = TAB_ICON_SIZE,
+            modifier = Modifier.graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            },
         )
         Spacer(Modifier.height(TAB_ICON_LABEL_GAP))
         Text(

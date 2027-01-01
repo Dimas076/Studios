@@ -332,7 +332,9 @@ private class IpodMenuEntry(val page: IpodPage, val id: Long, initialRows: List<
         val last = (rows.size - 1).coerceAtLeast(0)
         if (selected > last) selected = last
         val maxFirst = (rows.size - visibleRows).coerceAtLeast(0)
-        first = first.coerceIn((selected - visibleRows + 1).coerceAtLeast(0), minOf(selected, maxFirst))
+        val hi = minOf(selected, maxFirst)
+        val lo = (selected - visibleRows + 1).coerceIn(0, hi)
+        first = first.coerceIn(lo, hi)
     }
 }
 
@@ -430,11 +432,11 @@ fun MochyIpodStyle(
     val bars = WindowInsets.systemBars
     val topInset = bars.getTop(density)
     val bottomInset = bars.getBottom(density)
-    val audioManager = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
+    val audioManager = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager }
 
     val nav = remember(scope) { IpodNavigator(scope) }
     val npState = remember { IpodNowPlayingState() }
-    val batteryLevel by rememberIpodBatteryLevel()
+    val batteryLevel by rememberIpodBatteryLevel(live = !session.isPreview)
     var menuOpen by remember { mutableStateOf(false) }
 
     // Cover Flow state
@@ -537,12 +539,23 @@ fun MochyIpodStyle(
                     val stepMs = (dur / 60L).coerceIn(2_000L, 12_000L)
                     npState.scrubMs = (cur + steps * stepMs).coerceIn(0L, dur)
                 } else {
-                    val maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
-                    val curVol = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
-                    val nextVol = (curVol + steps.coerceIn(-1, 1)).coerceIn(0, maxVol)
-                    audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, nextVol, 0)
-                    npState.volume = nextVol.toFloat() / maxVol.toFloat()
-                    npState.bar = IpodBar.VOLUME
+                    audioManager?.let { am ->
+                        runCatching {
+                            val maxVol = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                            val curVol = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+                            val nextVol = (curVol + steps.coerceIn(-1, 1)).coerceIn(0, maxVol)
+                            val appliedVol = if (runCatching {
+                                    am.setStreamVolume(AudioManager.STREAM_MUSIC, nextVol, 0)
+                                }.isSuccess
+                            ) {
+                                nextVol
+                            } else {
+                                curVol
+                            }
+                            npState.volume = appliedVol.toFloat() / maxVol.toFloat()
+                            npState.bar = IpodBar.VOLUME
+                        }
+                    }
                 }
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             }
@@ -767,6 +780,7 @@ fun MochyIpodStyle(
                                 look = look.screen,
                                 scale = ipodScale,
                                 onSeekTo = actions.onSeekTo,
+                                onOpenArtist = actions.onOpenArtist,
                             )
                         }
                         else -> {
@@ -1024,6 +1038,7 @@ private fun IpodNowPlayingPane(
     look: IpodScreenColors,
     scale: IpodScale,
     onSeekTo: (Long) -> Unit = {},
+    onOpenArtist: ((String?, String) -> Unit)? = null,
 ) {
     val left = scale.dp(28f)
     val coverW = scale.dp(174f)
@@ -1072,6 +1087,11 @@ private fun IpodNowPlayingPane(
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = if (!session.isPreview && onOpenArtist != null && session.song.artist.isNotBlank()) {
+                    Modifier.clickable { onOpenArtist(session.song.artistId, session.song.artist) }
+                } else {
+                    Modifier
+                },
             )
             val album = session.song.albumName
             if (!album.isNullOrBlank()) {
@@ -1121,14 +1141,18 @@ private fun IpodNowPlayingPane(
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.align(Alignment.CenterStart).padding(start = scale.dp(30f)),
                     )
+                    val currentDur by androidx.compose.runtime.rememberUpdatedState(dur)
+                    val currentOnSeekTo by androidx.compose.runtime.rememberUpdatedState(onSeekTo)
+                    val scrubScope = rememberCoroutineScope()
+                    var pendingScrubMs by remember { mutableStateOf(-1L) }
                     Canvas(
                         Modifier
                             .align(Alignment.CenterStart)
-                            .padding(start = scale.dp(101f))
-                            .size(scale.dp(268f), scale.dp(28f))
-                            .systemGestureExclusion()
+                            .padding(start = scale.dp(95f))
+                            .size(scale.dp(280f), maxOf(scale.dp(56f), 54.dp))
+                            .then(if (!session.isPreview) Modifier.systemGestureExclusion() else Modifier)
                             .then(
-                                if (session.isPreview) Modifier else Modifier.pointerInput(dur, gestureGuard) {
+                                if (session.isPreview) Modifier else Modifier.pointerInput(gestureGuard) {
                                     awaitEachGesture {
                                         val down = awaitFirstDown(
                                             requireUnconsumed = false,
@@ -1137,19 +1161,29 @@ private fun IpodNowPlayingPane(
                                         gestureGuard?.begin()
                                         try {
                                             down.consume()
+                                            pendingScrubMs = -1L
                                             state.bar = IpodBar.SCRUB
                                             state.touchedAt = android.os.SystemClock.uptimeMillis()
-                                            val w = size.width.toFloat().coerceAtLeast(1f)
-                                            state.scrubMs = (((down.position.x / w).coerceIn(0f, 1f)) * dur).toLong()
+                                            val pad = 6.dp.toPx()
+                                            val usable = (size.width.toFloat() - pad * 2f).coerceAtLeast(1f)
+                                            state.scrubMs = (((down.position.x - pad) / usable).coerceIn(0f, 1f) * currentDur).toLong()
                                             while (true) {
                                                 val ev = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
                                                 val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
                                                 ch.consume()
                                                 if (!ch.pressed) break
                                                 state.touchedAt = android.os.SystemClock.uptimeMillis()
-                                                state.scrubMs = (((ch.position.x / w).coerceIn(0f, 1f)) * dur).toLong()
+                                                state.scrubMs = (((ch.position.x - pad) / usable).coerceIn(0f, 1f) * currentDur).toLong()
                                             }
-                                            if (state.scrubMs >= 0L) onSeekTo(state.scrubMs)
+                                            val finalMs = state.scrubMs
+                                            if (finalMs >= 0L) {
+                                                pendingScrubMs = finalMs
+                                                currentOnSeekTo(finalMs)
+                                                scrubScope.launch {
+                                                    delay(420L)
+                                                    if (pendingScrubMs == finalMs) pendingScrubMs = -1L
+                                                }
+                                            }
                                             state.scrubMs = -1L
                                             state.bar = IpodBar.PROGRESS
                                         } finally {
@@ -1160,11 +1194,15 @@ private fun IpodNowPlayingPane(
                             )
                             .graphicsLayer(),
                     ) {
-                        val ms = if (state.scrubMs >= 0L) state.scrubMs else position.positionMs()
+                        val ms = when {
+                            state.scrubMs >= 0L -> state.scrubMs
+                            pendingScrubMs >= 0L -> pendingScrubMs
+                            else -> position.positionMs()
+                        }
                         val frac = (ms.toFloat() / dur).coerceIn(0f, 1f)
                         drawIpodTrack(look)
                         drawIpodFill(frac)
-                        if (scrubbing) drawIpodDiamond(frac)
+                        if (scrubbing || pendingScrubMs >= 0L) drawIpodDiamond(frac)
                     }
                     Text(
                         text = "-" + ipodClock((dur - shownMs).coerceAtLeast(0L)),
@@ -1642,24 +1680,26 @@ private fun ipodClock(ms: Long): String {
 }
 
 @Composable
-private fun rememberIpodBatteryLevel(): State<Float> {
+private fun rememberIpodBatteryLevel(live: Boolean = true): State<Float> {
     val context = LocalContext.current
     val level = remember { mutableFloatStateOf(0.88f) }
-    DisposableEffect(context) {
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) {
-                val lvl = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
-                val sc = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+    if (live) {
+        DisposableEffect(context) {
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    val lvl = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+                    val sc = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+                    if (lvl >= 0 && sc > 0) level.floatValue = (lvl.toFloat() / sc).coerceIn(0f, 1f)
+                }
+            }
+            val sticky = ContextCompat.registerReceiver(context, receiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
+            sticky?.let {
+                val lvl = it.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+                val sc = it.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
                 if (lvl >= 0 && sc > 0) level.floatValue = (lvl.toFloat() / sc).coerceIn(0f, 1f)
             }
+            onDispose { runCatching { context.unregisterReceiver(receiver) } }
         }
-        val sticky = ContextCompat.registerReceiver(context, receiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
-        sticky?.let {
-            val lvl = it.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
-            val sc = it.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
-            if (lvl >= 0 && sc > 0) level.floatValue = (lvl.toFloat() / sc).coerceIn(0f, 1f)
-        }
-        onDispose { runCatching { context.unregisterReceiver(receiver) } }
     }
     return level
 }

@@ -43,7 +43,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -128,7 +128,7 @@ fun CrispHomeLogoHeader(modifier: Modifier = Modifier) {
     )
     Box(
         modifier = modifier
-            .statusBarsPadding()
+            .windowInsetsPadding(com.music.bitchord.ui.theme.stableStatusBarInsets())
             .padding(start = 18.dp, top = 8.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -360,7 +360,7 @@ fun MacOsVolumeHudOverlay(modifier: Modifier = Modifier) {
         val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
         val idx = (clamped * max).roundToInt().coerceIn(0, max)
         SpotifyModState.lastInternalVolumeChangeMs = System.currentTimeMillis()
-        am.setStreamVolume(AudioManager.STREAM_MUSIC, idx, 0)
+        runCatching { am.setStreamVolume(AudioManager.STREAM_MUSIC, idx, 0) }
         dragPing++
     }
 
@@ -808,7 +808,7 @@ fun MacOsVolumeHudOverlay(modifier: Modifier = Modifier) {
                         Modifier.clickable {
                             activeListening = null
                             visible = false
-                            com.auvalys.music.feature.live.AuvalysLiveClient.showSheet.value = true
+                            com.music.bitchord.ui.SpotifyModState.openListenTogetherHubTrigger.value = System.nanoTime()
                         }
                     } else if (showingUpdate) {
                         Modifier

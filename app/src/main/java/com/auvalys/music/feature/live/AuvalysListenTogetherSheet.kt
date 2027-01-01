@@ -140,8 +140,8 @@ import kotlin.math.abs
 
 // Pure Monochrome No-Outline Palette
 private val MonoSheetBg = Color(0xFF0A0A0C)
-private val MonoSurface = Color(0xFF151518)
-private val MonoSurfaceHigh = Color(0xFF1F1F24)
+private val MonoSurface = Color(0xFF171718)
+private val MonoSurfaceHigh = Color(0xFF222225)
 private val MonoSurfaceHover = Color(0xFF28282E)
 private val MonoMuted = Color(0xFF8E8E96)
 private val MonoSubtle = Color(0xFF686870)
@@ -1731,6 +1731,7 @@ fun AuvalysListenTogetherScreen(
     val pendingCode by AuvalysLiveClient.pendingJoinCode.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(420L)
         AuvalysLiveClient.init(context)
         AuvalysLiveClient.refreshPublicRooms()
         if (AuvalysLiveClient.account.value != null) {
@@ -1754,12 +1755,6 @@ fun AuvalysListenTogetherScreen(
         }
     }
 
-    val statusDotColor = when (connectionState) {
-        "ONLINE" -> Color(0xFF4ADE80)
-        "CONNECTING" -> Color(0xFFFACC15)
-        "ERROR" -> Color(0xFFF87171)
-        else -> MonoMuted
-    }
     val statusLabel = when (connectionState) {
         "ONLINE" -> if (onlineCount > 0) "Online · $onlineCount live" else "Online"
         "CONNECTING" -> "Connecting…"
@@ -1772,21 +1767,16 @@ fun AuvalysListenTogetherScreen(
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
             .padding(contentPadding)
-            .padding(horizontal = 18.dp, vertical = 10.dp),
+            .padding(horizontal = 20.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Server status & Global Public Chat header card (Auvalys srv.auvalys.id)
+        // Unified Studios Settings card surface matching SettingsGroup & Bento cards
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color(0xFF17181E), Color(0xFF101116)),
-                    ),
-                )
-                .border(1.dp, Color.White.copy(alpha = 0.09f), RoundedCornerShape(20.dp))
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .clip(RoundedCornerShape(22.dp))
+                .background(Color(0xFF171718))
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -1807,24 +1797,13 @@ fun AuvalysListenTogetherScreen(
                     color = Color.White,
                     maxLines = 1,
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(statusDotColor),
-                    )
-                    Text(
-                        text = "$statusLabel · Beryl Live",
-                        fontSize = 11.5.sp,
-                        color = MonoMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                Text(
+                    text = "$statusLabel · Beryl Live",
+                    fontSize = 11.5.sp,
+                    color = MonoMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             Box(
                 modifier = Modifier
@@ -1995,24 +1974,12 @@ private fun MonoActiveRoomSection(
     AnimatedVisibility(visible = !chatMaximized) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
     // Now Playing + Interactive User Timeline Slider (V1 Monochrome / V2 Mochy Frosted Stage)
-    val npShape = if (isV2) RoundedCornerShape(26.dp) else RoundedCornerShape(20.dp)
+    val npShape = RoundedCornerShape(22.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(npShape)
-            .then(
-                if (isV2) {
-                    Modifier
-                        .background(Brush.verticalGradient(listOf(Color(0xFF20222C), Color(0xFF121319))))
-                        .border(
-                            1.dp,
-                            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.05f))),
-                            npShape,
-                        )
-                } else {
-                    Modifier.background(MonoSurface)
-                }
-            )
+            .background(MonoSurface)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {

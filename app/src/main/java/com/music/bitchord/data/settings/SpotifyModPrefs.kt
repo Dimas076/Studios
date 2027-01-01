@@ -87,8 +87,15 @@ object SpotifyModPrefs {
         SpotifyModState.mochyIpodTheme.value = p.getString("mochyIpodTheme", "SILVER") ?: "SILVER"
         SpotifyModState.mochyBedsideClockFace.value = p.getString("mochyBedsideClockFace", "BIG") ?: "BIG"
         SpotifyModState.mochyBedsideNightTint.value = p.getString("mochyBedsideNightTint", "OFF") ?: "OFF"
-        SpotifyModState.mochyBedsideScreenSaver.value = p.getBoolean("mochyBedsideScreenSaver", true)
+        if (!p.getBoolean("migratedBedsideSaverOffV263", false)) {
+            p.edit()
+                .putBoolean("mochyBedsideScreenSaver", false)
+                .putBoolean("migratedBedsideSaverOffV263", true)
+                .apply()
+        }
+        SpotifyModState.mochyBedsideScreenSaver.value = p.getBoolean("mochyBedsideScreenSaver", false)
         SpotifyModState.mochyStyleLandscape.value = p.getBoolean("mochyStyleLandscape", false)
+        SpotifyModState.listenTogetherServerMode.value = com.music.bitchord.ui.ListenTogetherServerMode.fromKey(p.getString("listenTogetherServerMode", null))
 
         SpotifyModState.lyricsActiveLinePosition.value = p.getInt("lyricsActiveLinePosition", 2).coerceIn(1, 5)
         SpotifyModState.lyricsFontSizeScale.value = p.getFloat("lyricsFontSizeScale", 1.0f).coerceIn(0.75f, 1.45f)
@@ -172,6 +179,7 @@ object SpotifyModPrefs {
             .putString("mochyBedsideNightTint", SpotifyModState.mochyBedsideNightTint.value)
             .putBoolean("mochyBedsideScreenSaver", SpotifyModState.mochyBedsideScreenSaver.value)
             .putBoolean("mochyStyleLandscape", SpotifyModState.mochyStyleLandscape.value)
+            .putString("listenTogetherServerMode", SpotifyModState.listenTogetherServerMode.value.key)
             .putInt("lyricsActiveLinePosition", SpotifyModState.lyricsActiveLinePosition.value)
             .putFloat("lyricsFontSizeScale", SpotifyModState.lyricsFontSizeScale.value)
             .putFloat("lyricsLineSpacingScale", SpotifyModState.lyricsLineSpacingScale.value)

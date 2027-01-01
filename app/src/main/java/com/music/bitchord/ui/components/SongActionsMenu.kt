@@ -420,15 +420,151 @@ fun SongActionsMenu(
             }
         }
 
+        val karaokeOn by com.music.bitchord.data.settings.AppSettings.karaokeEnabled.collectAsState()
+        val karaokeStatus by com.music.bitchord.data.settings.AppSettings.karaokeStatus.collectAsState()
+        val karaokeMix by com.music.bitchord.data.settings.AppSettings.karaokeMix.collectAsState()
+        val karaokeUnsupported by com.music.bitchord.playback.karaoke.KaraokeDevice.unsupported.collectAsState()
+        val karaokeVocalsOnly by com.music.bitchord.playback.karaoke.KaraokeDevice.vocalsOnly.collectAsState()
+        val karaokeModelState by com.music.bitchord.playback.smart.AutomixModels.state.collectAsState()
+        val menuContext = androidx.compose.ui.platform.LocalContext.current
+        val isMenuId = com.music.bitchord.ui.AppLocale.isIndonesian()
+        val karaokeDesc = when {
+            karaokeUnsupported -> if (isMenuId) "Tidak didukung di perangkat ini" else "Not supported on this device"
+            karaokeModelState is com.music.bitchord.playback.smart.AutomixModels.State.Downloading && karaokeOn -> {
+                val pct = ((karaokeModelState as com.music.bitchord.playback.smart.AutomixModels.State.Downloading).fraction * 100).toInt()
+                if (isMenuId) "Mengunduh model Karaoke... $pct%" else "Downloading Karaoke model... $pct%"
+            }
+            karaokeModelState == com.music.bitchord.playback.smart.AutomixModels.State.Failed && karaokeOn ->
+                if (isMenuId) "Unduhan model gagal • ketuk untuk coba lagi" else "Model download failed • tap to retry"
+            karaokeOn && karaokeStatus == com.music.bitchord.ui.player.KaraokeStatus.Singing ->
+                if (karaokeVocalsOnly) {
+                    if (isMenuId) "Aktif • Vokal saja" else "Active • Vocals only"
+                } else {
+                    if (isMenuId) "Aktif • 4-Stem SCNet" else "Active • 4-Stem SCNet"
+                }
+            karaokeOn && karaokeStatus == com.music.bitchord.ui.player.KaraokeStatus.NotOnThisOutput ->
+                if (isMenuId) "Tidak aktif di output audio ini" else "Unavailable on this audio output"
+            karaokeOn && karaokeStatus == com.music.bitchord.ui.player.KaraokeStatus.Failed ->
+                if (isMenuId) "Gagal memproses lagu ini" else "Could not separate this song"
+            karaokeOn ->
+                if (isMenuId) "Menyiapkan vokal..." else "Preparing vocals..."
+            karaokeVocalsOnly ->
+                if (isMenuId) "Pisahkan vokal (otomatis unduh model)" else "Isolate vocals (auto-downloads model)"
+            else ->
+                if (isMenuId) "Kontrol vokal, drum, bas & instrumen" else "Adjust vocals, drums, bass & instruments"
+        }
+        ActionRow(
+            icon = SfIcons.MusicMicrophone,
+            label = "Karaoke",
+            description = karaokeDesc,
+            accent = if (karaokeOn) Color(0xFF8BE07A) else palette.accent,
+        ) {
+            if (karaokeUnsupported) {
+                android.widget.Toast.makeText(
+                    menuContext,
+                    if (isMenuId) "Perangkat ini tidak mendukung pemisahan vokal Karaoke" else "This device doesn't support Karaoke separation",
+                    android.widget.Toast.LENGTH_SHORT,
+                ).show()
+            } else {
+                val next = !karaokeOn
+                if (next && !com.music.bitchord.data.settings.AppSettings.karaokeFeature.value) {
+                    com.music.bitchord.data.settings.AppSettings.setKaraokeFeature(true)
+                }
+                com.music.bitchord.data.settings.AppSettings.karaokeEnabled.value = next
+                if (next) {
+                    com.music.bitchord.playback.smart.AutomixModels.downloadKaraoke()
+                }
+            }
+        }
+        if (karaokeOn && !karaokeUnsupported) {
+            val stems = if (karaokeVocalsOnly) {
+                listOf(com.music.bitchord.ui.player.KaraokeStem.Vocals)
+            } else {
+                com.music.bitchord.ui.player.KaraokeStem.entries
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                stems.forEach { stem ->
+                    val stemLabel = when (stem) {
+                        com.music.bitchord.ui.player.KaraokeStem.Vocals -> if (isMenuId) "Vokal" else "Vocals"
+                        com.music.bitchord.ui.player.KaraokeStem.Drums -> "Drum"
+                        com.music.bitchord.ui.player.KaraokeStem.Bass -> if (isMenuId) "Bas" else "Bass"
+                        com.music.bitchord.ui.player.KaraokeStem.Other -> if (isMenuId) "Instrumen" else "Instruments"
+                    }
+                    val level = karaokeMix[stem]
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stemLabel,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.width(82.dp),
+                        )
+                        androidx.compose.material3.Slider(
+                            value = level,
+                            onValueChange = { com.music.bitchord.data.settings.AppSettings.setKaraokeLevel(stem, it) },
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = "${(level * 100).toInt()}%",
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                            style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.width(34.dp),
+                        )
+                    }
+                }
+                val canTryStems by com.music.bitchord.playback.karaoke.KaraokeDevice.canTryStems.collectAsState()
+                val preferFast by com.music.bitchord.playback.karaoke.KaraokeDevice.preferFastVocals.collectAsState()
+                if (canTryStems) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable {
+                                com.music.bitchord.playback.karaoke.KaraokeDevice.setPreferFastVocals(!preferFast)
+                            }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = if (isMenuId) "Mode Cepat (Vokal saja)" else "Fast Mode (Vocals only)",
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f),
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                        Text(
+                            text = if (preferFast) {
+                                if (isMenuId) "Cepat" else "Fast"
+                            } else {
+                                "4-Stem"
+                            },
+                            color = if (preferFast) Color(0xFF8BE07A) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
+                }
+            }
+        }
+
         val audioFxCount = com.music.bitchord.playback.mochy.AudioFxService.activeEffectCount()
         ActionRow(
             icon = SfIcons.GraphicEq,
-            label = tr("Audio Lab", "Lab Audio"),
-            description = if (audioFxCount > 0) "$audioFxCount active DSP effects • Beryl Audio FX" else "Beryl DSP · 8D, Reverb, Spatial & Loudness",
+            label = "Audio Lab",
+            description = if (audioFxCount > 0) {
+                if (isMenuId) "$audioFxCount efek DSP aktif • Beryl Audio FX" else "$audioFxCount active DSP effects • Beryl Audio FX"
+            } else {
+                if (isMenuId) "DSP Beryl · 8D, Reverb, Spasial & Loudness" else "Beryl DSP · 8D, Reverb, Spatial & Loudness"
+            },
             accent = if (audioFxCount > 0) Color(0xFF8BE07A) else palette.accent,
         ) {
-            com.music.bitchord.ui.SpotifyModState.audioLabStartPage.value = 1
-            com.music.bitchord.ui.SpotifyModState.showAudioLabModal.value = true
+            onDismissMenu?.invoke()
+            com.music.bitchord.ui.SpotifyModState.openPlaybackSettingsTrigger.value = System.currentTimeMillis()
         }
 
         ActionRow(SfIcons.Info, stringResource(R.string.song_info), accent = palette.accent) {

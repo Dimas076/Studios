@@ -119,7 +119,25 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val versionAlignmentInProgress get() = AppSettings.versionAlignmentInProgress
 
         override fun setLastPlayerScreen(value: LastPlayerScreen) = AppSettings.setLastPlayerScreen(value)
+        override val karaokeFeature get() = AppSettings.karaokeFeature
+        override val karaokeEnabled get() = AppSettings.karaokeEnabled
+        override val karaokeMix get() = AppSettings.karaokeMix
+        override val karaokeStatus get() = AppSettings.karaokeStatus
+        override val karaokeUnsupported get() = com.music.bitchord.playback.karaoke.KaraokeDevice.unsupported
+        override val karaokeVocalsOnly get() = com.music.bitchord.playback.karaoke.KaraokeDevice.vocalsOnly
         override fun setLyricsOffsetMs(value: Int) = AppSettings.setLyricsOffsetMs(value)
+        override fun setKaraokeEnabled(on: Boolean) {
+            if (on && com.music.bitchord.playback.karaoke.KaraokeDevice.unsupported.value) {
+                AppSettings.karaokeEnabled.value = false
+                return
+            }
+            if (on && !AppSettings.karaokeFeature.value) {
+                AppSettings.setKaraokeFeature(true)
+            }
+            AppSettings.karaokeEnabled.value = on
+        }
+        override fun setKaraokeLevel(stem: com.music.bitchord.ui.player.KaraokeStem, value: Float) =
+            AppSettings.setKaraokeLevel(stem, value)
         override fun setMixViewOpen(open: Boolean) {
             AppSettings.mixViewOpen.value = open
         }

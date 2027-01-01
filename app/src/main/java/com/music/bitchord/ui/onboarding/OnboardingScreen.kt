@@ -254,18 +254,18 @@ private fun rememberGyroParallax(): Pair<FloatState, FloatState> {
                     val now = event.timestamp
                     if (lastNs != 0L) {
                         val dt = ((now - lastNs) / 1_000_000_000f).coerceIn(0f, 0.05f)
-                        // Integrate angular velocity with gentle spring decay back toward center
-                        targetX = ((targetX + event.values[1] * dt * 64f) * 0.975f).coerceIn(-76f, 76f)
-                        targetY = ((targetY + event.values[0] * dt * 64f) * 0.975f).coerceIn(-76f, 76f)
-                        gyroX.floatValue = gyroX.floatValue * 0.66f + targetX * 0.34f
-                        gyroY.floatValue = gyroY.floatValue * 0.66f + targetY * 0.34f
+                        // Responsive angular velocity integration with gentle spring decay back toward center
+                        targetX = ((targetX + event.values[1] * dt * 96f) * 0.972f).coerceIn(-108f, 108f)
+                        targetY = ((targetY + event.values[0] * dt * 96f) * 0.972f).coerceIn(-108f, 108f)
+                        gyroX.floatValue = gyroX.floatValue * 0.58f + targetX * 0.42f
+                        gyroY.floatValue = gyroY.floatValue * 0.58f + targetY * 0.42f
                     }
                     lastNs = now
                 } else if (event.sensor.type == Sensor.TYPE_ACCELEROMETER) {
-                    targetX = (-event.values[0] * 8.8f).coerceIn(-72f, 72f)
-                    targetY = ((event.values[1] - 4.5f) * 8.0f).coerceIn(-72f, 72f)
-                    gyroX.floatValue = gyroX.floatValue * 0.72f + targetX * 0.28f
-                    gyroY.floatValue = gyroY.floatValue * 0.72f + targetY * 0.28f
+                    targetX = (-event.values[0] * 12.8f).coerceIn(-104f, 104f)
+                    targetY = ((event.values[1] - 4.5f) * 11.6f).coerceIn(-104f, 104f)
+                    gyroX.floatValue = gyroX.floatValue * 0.62f + targetX * 0.38f
+                    gyroY.floatValue = gyroY.floatValue * 0.62f + targetY * 0.38f
                 }
             }
 
@@ -290,6 +290,7 @@ fun OnboardingScreen(
     onNameChosen: (String) -> Unit,
     onSignIn: () -> Unit,
     isTestMode: Boolean = false,
+    updateVersionText: String? = null,
     onImportPlaylist: (title: String, privacy: PlaylistPrivacy, songs: List<Song>) -> Unit = { _, _, _ -> },
     onFinish: () -> Unit,
 ) {
@@ -317,6 +318,10 @@ fun OnboardingScreen(
     }
 
     fun triggerWelcomeWipe() {
+        if (!updateVersionText.isNullOrBlank()) {
+            onFinish()
+            return
+        }
         if (wiping) return
         wiping = true
         scope.launch {
@@ -337,7 +342,7 @@ fun OnboardingScreen(
 
     BackHandler(enabled = step != SetupStep.HELLO_CARD && step != SetupStep.DONE) {
         when (step) {
-            SetupStep.WELCOME -> if (isTestMode) onFinish()
+            SetupStep.WELCOME -> if (isTestMode || !updateVersionText.isNullOrBlank()) onFinish()
             SetupStep.IMPORT_ASK -> step = SetupStep.WELCOME
             SetupStep.PROVIDERS -> step = SetupStep.IMPORT_ASK
             SetupStep.SPOTIFY_LINK -> step = SetupStep.PROVIDERS
@@ -377,6 +382,7 @@ fun OnboardingScreen(
                 SetupStep.WELCOME -> {
                     WelcomeStepContent(
                         isHiding = wiping,
+                        updateVersionText = updateVersionText,
                         onNext = { triggerWelcomeWipe() },
                     )
                 }
@@ -480,11 +486,15 @@ fun OnboardingScreen(
 @Composable
 private fun WelcomeStepContent(
     isHiding: Boolean,
+    updateVersionText: String? = null,
     onNext: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val seconds = remember { mutableFloatStateOf(0f) }
     val (gyroX, gyroY) = rememberGyroParallax()
+    val versionDigits = remember(updateVersionText) {
+        updateVersionText?.filter { it.isDigit() || it == '.' }?.takeIf { it.isNotEmpty() }
+    }
 
     var touchPoint by remember { mutableStateOf(Offset.Unspecified) }
     val touchGlow = remember { Animatable(0f) }
@@ -519,9 +529,30 @@ private fun WelcomeStepContent(
         }
     }
 
+    val dotIntro = remember { Animatable(0f) }
     val enter = remember { Animatable(0f) }
+    val letterAssemble = remember { Animatable(0f) }
+    val versionReveal = remember { Animatable(0f) }
+    val versionVisibleAlpha = remember { Animatable(if (versionDigits != null) 1f else 0f) }
     LaunchedEffect(Unit) {
-        enter.animateTo(1f, tween(650, easing = FastOutSlowInEasing))
+        // Phase 1: slower, farther bottom-to-top dot scatter converging smoothly into the normal grid
+        dotIntro.animateTo(1f, tween(3550, easing = CubicBezierEasing(0.14f, 0.86f, 0.22f, 1f)))
+    }
+    LaunchedEffect(Unit) {
+        // Phase 2: once dots settle, assemble each letter of "BERYL" and reveal controls smoothly
+        delay(2950L)
+        launch { letterAssemble.animateTo(1f, tween(1200, easing = CubicBezierEasing(0.18f, 1f, 0.28f, 1f))) }
+        delay(320L)
+        enter.animateTo(1f, tween(780, easing = FastOutSlowInEasing))
+    }
+    LaunchedEffect(versionDigits) {
+        if (versionDigits == null) return@LaunchedEffect
+        // Light up the dot-matrix version digits once the grid settles, hold 7 seconds, then fade back into grid dots
+        delay(3100L)
+        versionVisibleAlpha.snapTo(1f)
+        versionReveal.animateTo(1f, tween(1200, easing = CubicBezierEasing(0.20f, 1f, 0.30f, 1f)))
+        delay(7_000L)
+        versionVisibleAlpha.animateTo(0f, tween(900, easing = FastOutSlowInEasing))
     }
     val leave by animateFloatAsState(
         targetValue = if (isHiding) 1f else 0f,
@@ -538,13 +569,13 @@ private fun WelcomeStepContent(
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val startPos = down.position
                     touchPoint = down.position
+                    // Trigger ripple wave strictly ONCE on initial touch-down (never spam while dragging!)
                     val nowSec = seconds.floatValue
                     if (waves.size > 5) waves.removeAt(0)
                     waves.add(DotRippleWave(down.position, nowSec))
                     scope.launch {
                         touchGlow.animateTo(1f, tween(140, easing = FastOutSlowInEasing))
                     }
-                    var lastWaveAt = nowSec
                     while (true) {
                         val event = awaitPointerEvent()
                         val change = event.changes.firstOrNull { it.id == down.id }
@@ -566,12 +597,6 @@ private fun WelcomeStepContent(
                         val dy = ((pos.y - startPos.y) * 0.14f).coerceIn(-28f, 28f)
                         scope.launch { gridShiftX.snapTo(dx) }
                         scope.launch { gridShiftY.snapTo(dy) }
-                        val curSec = seconds.floatValue
-                        if (curSec - lastWaveAt > 0.24f) {
-                            lastWaveAt = curSec
-                            if (waves.size > 5) waves.removeAt(0)
-                            waves.add(DotRippleWave(pos, curSec))
-                        }
                     }
                 }
             },
@@ -599,12 +624,17 @@ private fun WelcomeStepContent(
             shiftY = { gridShiftY.value + gyroY.floatValue },
             waves = waves,
             shapes = gridShapes,
+            introProgress = { dotIntro.value },
+            versionText = versionDigits,
+            versionReveal = { versionReveal.value },
+            versionAlpha = { versionVisibleAlpha.value },
         )
 
         WelcomeWords(
             seconds = seconds,
             fontSize = wordsSize,
             firstRowTop = wordsTop,
+            modifier = Modifier.graphicsLayer { alpha = enter.value },
         )
 
         Box(
@@ -626,8 +656,7 @@ private fun WelcomeStepContent(
                 .statusBarsPadding()
                 .padding(start = titleStart, top = titleTop, end = 24.dp)
                 .graphicsLayer {
-                    alpha = enter.value * (1f - leave)
-                    translationY = (1f - enter.value) * 18.dp.toPx()
+                    alpha = 1f - leave
                 },
         ) {
             Text(
@@ -637,9 +666,16 @@ private fun WelcomeStepContent(
                 lineHeight = (28f * u).sp,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = TitleTracking,
+                modifier = Modifier.graphicsLayer {
+                    alpha = enter.value
+                    translationY = (1f - enter.value) * 14.dp.toPx()
+                },
             )
             Spacer(Modifier.height(6.dp))
-            StudiosKineticMultiFontTitle(scale = u)
+            StudiosKineticMultiFontTitle(
+                scale = u,
+                assembleProgress = { letterAssemble.value },
+            )
         }
 
         Column(
@@ -649,7 +685,7 @@ private fun WelcomeStepContent(
                 .padding(bottom = 52.dp)
                 .graphicsLayer {
                     alpha = enter.value * (1f - leave)
-                    translationY = (1f - enter.value) * 16.dp.toPx()
+                    translationY = (1f - enter.value) * 20.dp.toPx()
                 },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -667,7 +703,7 @@ private fun WelcomeStepContent(
                     .height(54.dp)
                     .clip(CircleShape)
                     .background(Color.White)
-                    .clickable(onClick = onNext)
+                    .clickable(enabled = enter.value > 0.25f, onClick = onNext)
                     .padding(horizontal = 36.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -704,12 +740,28 @@ private data class LetterStyleSpec(
  * stencil echo, chalk starburst) triggered on every font shift.
  */
 @Composable
-private fun StudiosKineticMultiFontTitle(scale: Float) {
+private fun StudiosKineticMultiFontTitle(
+    scale: Float,
+    assembleProgress: () -> Float = { 1f },
+) {
     val letters = remember { listOf("B", "E", "R", "Y", "L") }
+    // Scattered starting offsets/rotations for each letter of "BERYL"
+    val letterOrigins = remember {
+        listOf(
+            Triple(-130f, -95f, -38f),
+            Triple(-65f, 120f, 28f),
+            Triple(18f, -135f, -22f),
+            Triple(85f, 110f, 34f),
+            Triple(140f, -85f, -30f),
+            Triple(175f, 95f, 42f),
+            Triple(220f, -105f, -34f),
+        )
+    }
     var cycleTick by remember { mutableIntStateOf(0) }
     val graffitiBurst = remember { Animatable(0f) }
 
     LaunchedEffect(Unit) {
+        delay(4600L)
         while (true) {
             delay(1550L)
             cycleTick++
@@ -839,8 +891,26 @@ private fun StudiosKineticMultiFontTitle(scale: Float) {
             letters.forEachIndexed { idx, ch ->
                 val styleIdx = (cycleTick + idx * 3) % 8
                 val transVariant = (cycleTick + idx) % 4
+                val (ox, oy, rot) = letterOrigins[idx % letterOrigins.size]
                 AnimatedContent(
                     targetState = styleIdx,
+                    modifier = Modifier.graphicsLayer {
+                        val raw = assembleProgress()
+                        if (raw < 0.999f) {
+                            val d = idx * 0.065f
+                            val p = ((raw - d) / 0.56f).coerceIn(0f, 1f)
+                            val inv = 1f - p
+                            val ease = 1f - inv * inv * inv
+                            val m = 1f - ease
+                            translationX = ox * scale * m * density
+                            translationY = oy * scale * m * density
+                            rotationZ = rot * m
+                            val sc = 0.55f + 0.45f * ease
+                            scaleX = sc
+                            scaleY = sc
+                            alpha = (p * 1.45f).coerceIn(0f, 1f)
+                        }
+                    },
                     transitionSpec = {
                         when (transVariant) {
                             0 -> (fadeIn(tween(300)) + slideInVertically(tween(320, easing = FastOutSlowInEasing)) { -it / 3 }) togetherWith
@@ -948,6 +1018,43 @@ private fun StudiosKineticMultiFontTitle(scale: Float) {
  * - Smooth touch illumination + 3D expanding wave ripples
  * - Simple HOLLOW shapes (Square, Triangle, Circle, X) lit strictly ON/OFF (zero fade!) on the grid dots
  */
+private fun dotHash(col: Int, row: Int, salt: Int): Int {
+    var h = (col * 73856093) xor (row * 19349663) xor (salt * 83492791)
+    h = (h xor (h ushr 16)) * 0x45d9f3b
+    h = (h xor (h ushr 16)) * 0x45d9f3b
+    return (h xor (h ushr 16)) and 0x7FFFFFFF
+}
+
+private fun dotHash01(col: Int, row: Int, salt: Int): Float =
+    (dotHash(col, row, salt) % 10000) / 10000f
+
+private fun versionGlyphRows(ch: Char): Array<String> = when (ch) {
+    '0' -> arrayOf("01110", "10001", "10011", "10101", "11001", "10001", "01110")
+    '1' -> arrayOf("00100", "01100", "00100", "00100", "00100", "00100", "01110")
+    '2' -> arrayOf("01110", "10001", "00001", "00110", "01000", "10000", "11111")
+    '3' -> arrayOf("11110", "00001", "00001", "01110", "00001", "00001", "11110")
+    '4' -> arrayOf("00010", "00110", "01010", "10010", "11111", "00010", "00010")
+    '5' -> arrayOf("11111", "10000", "11110", "00001", "00001", "10001", "01110")
+    '6' -> arrayOf("00110", "01000", "10000", "11110", "10001", "10001", "01110")
+    '7' -> arrayOf("11111", "00001", "00010", "00100", "01000", "01000", "01000")
+    '8' -> arrayOf("01110", "10001", "10001", "01110", "10001", "10001", "01110")
+    '9' -> arrayOf("01110", "10001", "10001", "01111", "00001", "00010", "01100")
+    '.' -> arrayOf("00", "00", "00", "00", "00", "11", "11")
+    else -> arrayOf("00", "00", "00", "00", "00", "00", "00")
+}
+
+private fun buildVersionMatrix(text: String): List<String> {
+    val rows = Array(7) { StringBuilder() }
+    text.forEachIndexed { idx, ch ->
+        val glyph = versionGlyphRows(ch)
+        for (r in 0 until 7) {
+            if (idx > 0) rows[r].append('0')
+            rows[r].append(glyph[r])
+        }
+    }
+    return rows.map { it.toString() }
+}
+
 @Composable
 private fun InteractiveWelcomeDots(
     spacing: Dp,
@@ -958,8 +1065,19 @@ private fun InteractiveWelcomeDots(
     shiftY: () -> Float,
     waves: List<DotRippleWave>,
     shapes: List<GridHollowShape>,
+    introProgress: () -> Float = { 1f },
+    versionText: String? = null,
+    versionReveal: () -> Float = { 0f },
+    versionAlpha: () -> Float = { 0f },
     modifier: Modifier = Modifier,
 ) {
+    val triPath = remember { Path() }
+    val versionMatrix = remember(versionText) {
+        versionText?.takeIf { it.isNotEmpty() }?.let(::buildVersionMatrix)
+    }
+    val shapeCx = remember(shapes.size) { FloatArray(shapes.size) }
+    val shapeCy = remember(shapes.size) { FloatArray(shapes.size) }
+    val shapeR = remember(shapes.size) { FloatArray(shapes.size) }
     Canvas(modifier = modifier.fillMaxSize()) {
         val step = spacing.toPx()
         val baseRadius = 1.4.dp.toPx()
@@ -969,14 +1087,24 @@ private fun InteractiveWelcomeDots(
         val tp = touchPoint()
         val glow = touchGlow()
         val t = seconds.floatValue
+        val intro = introProgress().coerceIn(0f, 1f)
+        val inIntro = intro < 0.999f
         val waveSpeed = 290.dp.toPx()
         val waveWidth = 56.dp.toPx()
         val hollowBandPx = step * 0.92f
+        val screenH = size.height.coerceAtLeast(1f)
 
-        // Precompute current drifting centers & radii of the 4 simple hollow shapes
-        val shapeCx = FloatArray(shapes.size)
-        val shapeCy = FloatArray(shapes.size)
-        val shapeR = FloatArray(shapes.size)
+        val vAlpha = versionAlpha().coerceIn(0f, 1f)
+        val vReveal = versionReveal().coerceIn(0f, 1f)
+        val showVersion = versionMatrix != null && vAlpha > 0.01f && vReveal > 0.01f
+        val vCols = versionMatrix?.firstOrNull()?.length ?: 0
+        val vRows = versionMatrix?.size ?: 0
+        val gridColsTotal = (size.width / step).toInt()
+        val gridRowsTotal = (size.height / step).toInt()
+        val vStartCol = ((gridColsTotal - vCols) / 2).coerceAtLeast(1)
+        val vStartRow = ((gridRowsTotal * 0.56f).toInt() - vRows / 2).coerceAtLeast(2)
+
+        // Precompute current drifting centers & radii of the 4 simple hollow shapes without per-frame allocations
         for (i in shapes.indices) {
             val sh = shapes[i]
             shapeCx[i] = size.width * (sh.baseNormX + sin(t * 0.42f + sh.phase) * 0.14f) + sx * 0.7f
@@ -988,11 +1116,44 @@ private fun InteractiveWelcomeDots(
         val startY = -step + ((sy % step) + step) % step
 
         var y = startY
+        var rowIdx = 0
         while (y < size.height + step) {
             var x = startX
+            var colIdx = 0
             while (x < size.width + step) {
+                var drawX = x
+                var drawY = y
                 var radiusScale = 1f
                 var brightness = 0f
+                var morphAmount = 0f
+                var dotShapeKind = 0
+                var introAlphaScale = 1f
+                var introSpinDeg = 0f
+
+                if (inIntro) {
+                    val normY = (y / screenH).coerceIn(0f, 1f)
+                    // Bottom dots start rising first, cascading slower from farther away with randomness
+                    val dStart = (1f - normY) * 0.36f + dotHash01(colIdx, rowIdx, 1) * 0.22f
+                    val p = ((intro - dStart) / (1f - dStart).coerceAtLeast(0.22f)).coerceIn(0f, 1f)
+                    val inv = 1f - p
+                    val ep = 1f - inv * inv * inv
+                    morphAmount = 1f - ep
+                    if (p <= 0.001f) {
+                        x += step
+                        colIdx++
+                        continue
+                    }
+                    val jitterX = (dotHash01(colIdx, rowIdx, 2) * 2f - 1f) * step * 6.4f
+                    val extraDrop = dotHash01(colIdx, rowIdx, 3) * screenH * 0.42f
+                    drawX = x + jitterX * morphAmount + sin(morphAmount * PI.toFloat() + rowIdx * 0.37f) * step * 1.45f * morphAmount
+                    drawY = y + morphAmount * (screenH * 0.85f + extraDrop)
+                    val randSize = 0.60f + dotHash01(colIdx, rowIdx, 4) * 3.25f
+                    radiusScale *= lerpFloat(1f, randSize, morphAmount)
+                    dotShapeKind = dotHash(colIdx, rowIdx, 5) % 4
+                    introSpinDeg = (dotHash01(colIdx, rowIdx, 6) * 2f - 1f) * 160f * morphAmount
+                    introAlphaScale = (p * 1.35f).coerceIn(0f, 1f)
+                    brightness += morphAmount * 0.28f * dotHash01(colIdx, rowIdx, 7)
+                }
 
                 // Ambient 3D wave across grid
                 val ambient = sin(x * 0.011f + y * 0.008f - t * 1.45f)
@@ -1004,7 +1165,7 @@ private fun InteractiveWelcomeDots(
 
                 // Smooth touch glow
                 if (glow > 0.005f && tp != Offset.Unspecified) {
-                    val d = hypot(x - tp.x, y - tp.y)
+                    val d = hypot(drawX - tp.x, drawY - tp.y)
                     if (d < touchRadiusPx) {
                         val norm = 1f - (d / touchRadiusPx)
                         val smooth = norm * norm * (3f - 2f * norm) * glow
@@ -1013,13 +1174,13 @@ private fun InteractiveWelcomeDots(
                     }
                 }
 
-                // Expanding 3D wave rings from touch
+                // Expanding 3D wave rings from initial touch-down
                 for (i in waves.indices) {
                     val w = waves[i]
                     val age = t - w.startSec
                     if (age in 0f..2.1f) {
                         val waveR = age * waveSpeed
-                        val dist = abs(hypot(x - w.origin.x, y - w.origin.y) - waveR)
+                        val dist = abs(hypot(drawX - w.origin.x, drawY - w.origin.y) - waveR)
                         if (dist < waveWidth) {
                             val crest = exp(-((dist / (waveWidth * 0.48f)) * (dist / (waveWidth * 0.48f))))
                             val lifeFade = (1f - age / 2.1f).coerceIn(0f, 1f)
@@ -1030,66 +1191,92 @@ private fun InteractiveWelcomeDots(
                     }
                 }
 
-                // Check crisp ON/OFF hollow geometric shapes (Square, Triangle, Circle, X — NO fade!)
-                var litShapeColor: Color? = null
-                for (i in shapes.indices) {
-                    val sh = shapes[i]
-                    val dx = x - shapeCx[i]
-                    val dy = y - shapeCy[i]
-                    val r = shapeR[i]
-                    val onEdge = when (sh.kind) {
-                        GridShapeKind.CIRCLE -> {
-                            val dist = hypot(dx, dy)
-                            abs(dist - r) <= hollowBandPx
-                        }
-
-                        GridShapeKind.SQUARE -> {
-                            val ax = abs(dx)
-                            val ay = abs(dy)
-                            val maxD = max(ax, ay)
-                            abs(maxD - r) <= hollowBandPx
-                        }
-
-                        GridShapeKind.TRIANGLE -> {
-                            // Equilateral upright triangle hollow perimeter check
-                            val v0x = 0f
-                            val v0y = -r * 1.12f
-                            val v1x = -r * 0.98f
-                            val v1y = r * 0.68f
-                            val v2x = r * 0.98f
-                            val v2y = r * 0.68f
-                            val dEdge = min(
-                                distToSegment(dx, dy, v0x, v0y, v1x, v1y),
-                                min(
-                                    distToSegment(dx, dy, v1x, v1y, v2x, v2y),
-                                    distToSegment(dx, dy, v2x, v2y, v0x, v0y),
-                                ),
-                            )
-                            dEdge <= hollowBandPx
-                        }
-
-                        GridShapeKind.CROSS_X -> {
-                            // Hollow X outline (two diagonal arms, hollow inside center!)
-                            val arm = r * 0.88f
-                            val d1 = distToSegment(dx, dy, -arm, -arm, arm, arm)
-                            val d2 = distToSegment(dx, dy, -arm, arm, arm, -arm)
-                            val minArm = min(d1, d2)
-                            val centerHole = hypot(dx, dy) > step * 1.1f
-                            minArm <= hollowBandPx * 0.85f && centerHole
-                        }
-                    }
-                    if (onEdge) {
-                        litShapeColor = sh.color
-                        break
+                // Dot-matrix update version number (white, slightly enlarged dots, centered slightly below middle, disappears after 7s)
+                var versionDotBoost = 0f
+                if (showVersion && versionMatrix != null) {
+                    val mr = rowIdx - vStartRow
+                    val mc = colIdx - vStartCol
+                    if (mr in 0 until vRows && mc in 0 until vCols && versionMatrix[mr][mc] == '1') {
+                        val colFrac = mc.toFloat() / vCols.coerceAtLeast(1)
+                        val staggered = ((vReveal - colFrac * 0.48f) / 0.52f).coerceIn(0f, 1f)
+                        val sEase = staggered * staggered * (3f - 2f * staggered)
+                        versionDotBoost = sEase * vAlpha
                     }
                 }
 
-                if (litShapeColor != null && brightness < 0.35f) {
-                    // Pure crisp ON (no fade!)
+                // Check crisp ON/OFF hollow geometric shapes (Square, Triangle, Circle, X — NO fade!)
+                var litShapeColor: Color? = null
+                if ((!inIntro || morphAmount < 0.15f) && versionDotBoost < 0.1f) {
+                    for (i in shapes.indices) {
+                        val sh = shapes[i]
+                        val dx = x - shapeCx[i]
+                        val dy = y - shapeCy[i]
+                        val r = shapeR[i]
+                        val onEdge = when (sh.kind) {
+                            GridShapeKind.CIRCLE -> {
+                                val dist = hypot(dx, dy)
+                                abs(dist - r) <= hollowBandPx
+                            }
+
+                            GridShapeKind.SQUARE -> {
+                                val ax = abs(dx)
+                                val ay = abs(dy)
+                                val maxD = max(ax, ay)
+                                abs(maxD - r) <= hollowBandPx
+                            }
+
+                            GridShapeKind.TRIANGLE -> {
+                                val v0x = 0f
+                                val v0y = -r * 1.12f
+                                val v1x = -r * 0.98f
+                                val v1y = r * 0.68f
+                                val v2x = r * 0.98f
+                                val v2y = r * 0.68f
+                                val dEdge = min(
+                                    distToSegment(dx, dy, v0x, v0y, v1x, v1y),
+                                    min(
+                                        distToSegment(dx, dy, v1x, v1y, v2x, v2y),
+                                        distToSegment(dx, dy, v2x, v2y, v0x, v0y),
+                                    ),
+                                )
+                                dEdge <= hollowBandPx
+                            }
+
+                            GridShapeKind.CROSS_X -> {
+                                val arm = r * 0.88f
+                                val d1 = distToSegment(dx, dy, -arm, -arm, arm, arm)
+                                val d2 = distToSegment(dx, dy, -arm, arm, arm, -arm)
+                                val minArm = min(d1, d2)
+                                val centerHole = hypot(dx, dy) > step * 1.1f
+                                minArm <= hollowBandPx * 0.85f && centerHole
+                            }
+                        }
+                        if (onEdge) {
+                            litShapeColor = sh.color
+                            break
+                        }
+                    }
+                }
+
+                val center = Offset(drawX, drawY)
+                if (versionDotBoost > 0.02f) {
+                    val vColor = Color(
+                        red = lerpFloat(SetupPalette.Dot.red, 1f, versionDotBoost),
+                        green = lerpFloat(SetupPalette.Dot.green, 1f, versionDotBoost),
+                        blue = lerpFloat(SetupPalette.Dot.blue, 1f, versionDotBoost),
+                        alpha = lerpFloat(0.68f, 1f, versionDotBoost) * introAlphaScale,
+                    )
+                    val vScale = lerpFloat(radiusScale.coerceIn(1f, 3.1f), 2.25f, versionDotBoost)
                     drawCircle(
-                        color = litShapeColor,
+                        color = vColor,
+                        radius = baseRadius * max(vScale, radiusScale.coerceIn(1f, 3.1f)),
+                        center = center,
+                    )
+                } else if (litShapeColor != null && brightness < 0.35f) {
+                    drawCircle(
+                        color = litShapeColor.copy(alpha = litShapeColor.alpha * introAlphaScale),
                         radius = baseRadius * max(1.18f, radiusScale.coerceIn(1f, 3.0f)),
-                        center = Offset(x, y),
+                        center = center,
                     )
                 } else {
                     val b = brightness.coerceIn(0f, 1f)
@@ -1097,17 +1284,59 @@ private fun InteractiveWelcomeDots(
                         red = lerpFloat(SetupPalette.Dot.red, 1f, b),
                         green = lerpFloat(SetupPalette.Dot.green, 1f, b),
                         blue = lerpFloat(SetupPalette.Dot.blue, 1f, b),
-                        alpha = lerpFloat(0.68f, 1f, b),
+                        alpha = lerpFloat(0.68f, 1f, b) * introAlphaScale,
                     )
-                    drawCircle(
-                        color = dotColor,
-                        radius = baseRadius * radiusScale.coerceIn(1f, 3.1f),
-                        center = Offset(x, y),
-                    )
+                    val r = baseRadius * radiusScale.coerceIn(0.6f, 4.0f)
+                    if (inIntro && morphAmount > 0.05f && dotShapeKind != 0) {
+                        when (dotShapeKind) {
+                            1 -> {
+                                val side = r * 2f
+                                val corner = r * (1f - morphAmount * 0.72f)
+                                rotate(degrees = introSpinDeg, pivot = center) {
+                                    drawRoundRect(
+                                        color = dotColor,
+                                        topLeft = Offset(drawX - r, drawY - r),
+                                        size = Size(side, side),
+                                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(corner, corner),
+                                    )
+                                }
+                            }
+                            2 -> {
+                                val halfW = r * (1f + morphAmount * 1.8f)
+                                rotate(degrees = introSpinDeg, pivot = center) {
+                                    drawRoundRect(
+                                        color = dotColor,
+                                        topLeft = Offset(drawX - halfW, drawY - r),
+                                        size = Size(halfW * 2f, r * 2f),
+                                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
+                                    )
+                                }
+                            }
+                            else -> {
+                                val triR = r * 1.25f
+                                rotate(degrees = introSpinDeg, pivot = center) {
+                                    triPath.reset()
+                                    triPath.moveTo(drawX, drawY - triR)
+                                    triPath.lineTo(drawX - triR * 0.92f, drawY + triR * 0.72f)
+                                    triPath.lineTo(drawX + triR * 0.92f, drawY + triR * 0.72f)
+                                    triPath.close()
+                                    drawPath(triPath, color = dotColor)
+                                }
+                            }
+                        }
+                    } else {
+                        drawCircle(
+                            color = dotColor,
+                            radius = baseRadius * radiusScale.coerceIn(1f, 3.1f),
+                            center = center,
+                        )
+                    }
                 }
                 x += step
+                colIdx++
             }
             y += step
+            rowIdx++
         }
     }
 }

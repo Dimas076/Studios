@@ -288,7 +288,7 @@ fun Modifier.liquidGlass(
             val rim = customRim.coerceIn(0f, 1.5f) * f
             if (rim > 0.02f) Highlight.Default.copy(alpha = (Highlight.Default.alpha * rim).coerceIn(0f, 1f)) else null
         },
-        shadow = { Shadow.Default },
+        shadow = { if (resolveIntensity() > 0.02f) Shadow.Default else null },
         onDrawSurface = {
             val f = resolveIntensity().coerceIn(0f, 1f)
             val blendedAlpha = androidx.compose.ui.util.lerp(0.86f, surfaceTintColor.alpha, f)
@@ -296,5 +296,6 @@ fun Modifier.liquidGlass(
         },
         exportedBackdrop = exportedBackdrop,
         backdropScale = resolutionScale,
+        activeBackdrop = { resolveIntensity() > 0.005f },
     )
 }

@@ -56,7 +56,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.graphics.TransformOrigin
@@ -250,12 +250,12 @@ fun HomeScreen(
             },
         ) {
             if (headerSlot != null) {
-                item(key = "spotify-mochy-hero") { headerSlot() }
+                item(key = "spotify-mochy-hero", contentType = "home_hero") { headerSlot() }
             } else if (title != null) {
-                item { HomeTitle(title, replayYear) }
+                item(key = "home-title", contentType = "home_title") { HomeTitle(title, replayYear) }
             }
             if (!signedIn && onSignIn != null) {
-                item {
+                item(key = "signin-banner", contentType = "home_banner") {
                     // Read in this item, so a scroll starting or ending
                     // recomposes the banner alone.
                     SignInBanner(
@@ -267,7 +267,7 @@ fun HomeScreen(
             }
             if (onTopPickClick != null) {
                 when {
-                    !topPicks.isNullOrEmpty() -> item(key = "top-picks") {
+                    !topPicks.isNullOrEmpty() -> item(key = "top-picks", contentType = "home_top_picks") {
                         TopPicksShelf(
                             picks = topPicks,
                             listenerName = listenerName,
@@ -362,15 +362,20 @@ private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedShelves(
     shelves.forEachIndexed { index, shelf ->
         // Find Your Mood follows the lead shelf, as on Apple Music's Home.
         if (index == 1 && onMoodClick != null) {
-            item(key = "find-your-mood") { FindYourMoodShelf(onMoodClick, onMoodsShowAll) }
+            item(key = "find-your-mood", contentType = "home_moods") {
+                FindYourMoodShelf(onMoodClick, onMoodsShowAll)
+            }
         }
-        item(key = shelf.title + index) {
-            val openItem: (ShelfItem) -> Unit = { item -> onItemClick(item, shelf.title) }
-            // Listen again and Quick picks are lists on the web player, as
-            // Recents is here: one pager for all three.
-            if (shelf.layout == ShelfLayout.LIST ||
-                (index == 0 && shelf.title.equals(RECENTS_TITLE, ignoreCase = true))
-            ) {
+        val isList = shelf.layout == ShelfLayout.LIST ||
+            (index == 0 && shelf.title.equals(RECENTS_TITLE, ignoreCase = true))
+        item(
+            key = "shelf_${index}_${shelf.title}",
+            contentType = if (isList) "home_shelf_list" else "home_shelf_grid",
+        ) {
+            val openItem: (ShelfItem) -> Unit = remember(onItemClick, shelf.title) {
+                { item -> onItemClick(item, shelf.title) }
+            }
+            if (isList) {
                 RecentShelf(
                     shelf = shelf,
                     onItemClick = openItem,
@@ -400,24 +405,33 @@ private fun RecentShelf(
     currentSong: Song?,
     isPlaying: Boolean,
 ) {
+    val columns = remember(shelf.items) { shelf.items.chunked(RECENT_TRACKS_PER_COLUMN) }
+    val isCurrentItem = remember(shelf.items, currentSong) { shelf.items.playingItemMatcher(currentSong) }
     Column(Modifier.padding(bottom = 26.dp)) {
         RecentSectionHeader(title = localizeShelfTitle(shelf.title), subtitle = localizeShelfSubtitle(shelf.subtitle))
-        val isCurrentItem = shelf.items.playingItemMatcher(currentSong)
         BoxWithConstraints {
             val columnWidth = trackColumnWidth(maxWidth)
             ShelfRow(
                 contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                items(shelf.items.chunked(RECENT_TRACKS_PER_COLUMN)) { column ->
+                items(
+                    count = columns.size,
+                    key = { idx -> columns[idx].firstOrNull()?.let { "${it.browseId ?: it.videoId ?: it.title}_$idx" } ?: "col_$idx" },
+                    contentType = { "recent_track_col" },
+                ) { idx ->
+                    val column = columns[idx]
                     Column(Modifier.width(columnWidth)) {
                         column.forEach { item ->
+                            val rowClick = remember(onItemClick, item) { { onItemClick(item) } }
+                            val rowLongPress = remember(onItemLongPress, item) { onItemLongPress?.let { { it(item) } } }
+                            val current = isCurrentItem(item)
                             RecentTrackRow(
                                 item = item,
-                                onClick = { onItemClick(item) },
-                                onLongPress = onItemLongPress?.let { { it(item) } },
-                                isCurrent = isCurrentItem(item),
-                                isPlaying = isCurrentItem(item) && isPlaying,
+                                onClick = rowClick,
+                                onLongPress = rowLongPress,
+                                isCurrent = current,
+                                isPlaying = current && isPlaying,
                             )
                         }
                     }
@@ -831,28 +845,39 @@ internal fun Shelf(
 ) {
     Column(Modifier.padding(bottom = 26.dp)) {
         SectionHeader(shelf.title, shelf.subtitle)
-        val isCurrentItem = shelf.items.playingItemMatcher(currentSong)
+        val isCurrentItem = remember(shelf.items, currentSong) { shelf.items.playingItemMatcher(currentSong) }
         ShelfRow(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            leadingCard?.let { card -> item(key = "leading") { card() } }
-            items(shelf.items) { item ->
+            leadingCard?.let { card -> item(key = "leading", contentType = "shelf_leading") { card() } }
+            items(
+                count = shelf.items.size,
+                key = { idx ->
+                    val it = shelf.items[idx]
+                    "${it.browseId ?: it.videoId ?: it.title}_$idx"
+                },
+                contentType = { if (shelf.layout == ShelfLayout.VIDEO) "shelf_video_card" else "shelf_card" },
+            ) { idx ->
+                val item = shelf.items[idx]
+                val itemClick = remember(onItemClick, item) { { onItemClick(item) } }
+                val itemLongPress = remember(onItemLongPress, item) { onItemLongPress?.let { { it(item) } } }
+                val current = isCurrentItem(item)
                 if (shelf.layout == ShelfLayout.VIDEO) {
                     VideoShelfCard(
                         item = item,
-                        onClick = { onItemClick(item) },
-                        onLongPress = onItemLongPress?.let { { it(item) } },
-                        isCurrent = isCurrentItem(item),
-                        isPlaying = isCurrentItem(item) && isPlaying,
+                        onClick = itemClick,
+                        onLongPress = itemLongPress,
+                        isCurrent = current,
+                        isPlaying = current && isPlaying,
                     )
                 } else {
                     ShelfCard(
                         item = item,
-                        onClick = { onItemClick(item) },
-                        onLongPress = onItemLongPress?.let { { it(item) } },
-                        isCurrent = isCurrentItem(item),
-                        isPlaying = isCurrentItem(item) && isPlaying,
+                        onClick = itemClick,
+                        onLongPress = itemLongPress,
+                        isCurrent = current,
+                        isPlaying = current && isPlaying,
                     )
                 }
             }
@@ -1278,19 +1303,20 @@ internal fun Ios26PullToSearchContainer(
             else (1f - listState.firstVisibleItemScrollOffset / 180f).coerceIn(0f, 1f)
         }
     }
+    val onMainTab by com.music.bitchord.ui.SpotifyModState.isOnMainTab.collectAsState()
+    val inBg by com.music.bitchord.ui.SpotifyModState.isAppInBackground.collectAsState()
+    val pillVisible = headerFade > 0.04f || pullPx > 1f
     Box(modifier = modifier.fillMaxSize().nestedScroll(connection)) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(pillBackdropSourceModifier?.invoke() ?: Modifier)
+                .then(if (pillVisible) pillBackdropSourceModifier?.invoke() ?: Modifier else Modifier)
                 .graphicsLayer { translationY = pullPx * 0.48f },
         ) {
             content()
         }
 
-        val onMainTab by com.music.bitchord.ui.SpotifyModState.isOnMainTab.collectAsState()
-        val inBg by com.music.bitchord.ui.SpotifyModState.isAppInBackground.collectAsState()
-        if (headerFade > 0.04f || pullPx > 1f) {
+        if (pillVisible) {
             val wavePhaseState = if (onMainTab && !inBg) {
                 val idleTransition = rememberInfiniteTransition(label = "searchHintCascade")
                 idleTransition.animateFloat(
@@ -1314,7 +1340,7 @@ internal fun Ios26PullToSearchContainer(
             Column(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .statusBarsPadding()
+                    .windowInsetsPadding(com.music.bitchord.ui.theme.stableStatusBarInsets())
                     .padding(top = if (isHome) 13.dp else 16.dp)
                     .graphicsLayer {
                         translationY = pullPx * 0.52f

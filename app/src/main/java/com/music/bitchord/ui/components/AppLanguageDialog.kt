@@ -61,23 +61,7 @@ data class AppLanguage(val tag: String, val nameRes: Int)
 
 val SUPPORTED_LANGUAGES = listOf(
     AppLanguage("en", R.string.english),
-    AppLanguage("es", R.string.spanish),
-    AppLanguage("fr", R.string.french),
-    AppLanguage("de", R.string.german),
-    AppLanguage("pl", R.string.polish),
-    AppLanguage("pt", R.string.portuguese),
     AppLanguage("id", R.string.indonesian),
-    AppLanguage("hi", R.string.hindi),
-    AppLanguage("ja", R.string.japanese),
-    AppLanguage("ru", R.string.russian),
-    AppLanguage("zh-CN", R.string.chinese_simplified),
-    AppLanguage("zh-TW", R.string.chinese_traditional),
-    AppLanguage("he", R.string.hebrew),
-    AppLanguage("it", R.string.italian),
-    AppLanguage("tr", R.string.turkish),
-    AppLanguage("th", R.string.thai),
-    AppLanguage("vi", R.string.vietnamese),
-    AppLanguage("ko", R.string.korean),
 )
 
 fun languageDisplayNameRes(languageTag: String): Int {
@@ -204,15 +188,34 @@ fun AppLanguageDialog(
             // card should get to stay centred on a phone.
             LazyColumn(modifier = Modifier.heightIn(max = LANGUAGE_LIST_MAX_HEIGHT)) {
                 items(SUPPORTED_LANGUAGES, key = { it.tag }) { language ->
+                    val ctx = LocalContext.current
+                    val pickedNorm = com.music.bitchord.data.LocaleTags.normalizeAppTag(language.tag)
                     AlertRule()
                     LanguageRow(
                         language = language,
-                        selected = com.music.bitchord.data.LocaleTags.normalizeAppTag(language.tag) == currentLanguage,
+                        selected = pickedNorm == currentLanguage,
                         onClick = {
                             AppCompatDelegate.setApplicationLocales(
                                 LocaleListCompat.forLanguageTags(language.tag),
                             )
                             onDismiss()
+                            if (pickedNorm != currentLanguage) {
+                                val act = ctx as? android.app.Activity
+                                    ?: (ctx as? android.content.ContextWrapper)?.baseContext as? android.app.Activity
+                                val launch = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)
+                                if (launch != null) {
+                                    launch.addFlags(
+                                        android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
+                                            android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK,
+                                    )
+                                    ctx.startActivity(launch)
+                                    if (act != null) {
+                                        @Suppress("DEPRECATION")
+                                        act.overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+                                        act.finish()
+                                    }
+                                }
+                            }
                         },
                     )
                 }

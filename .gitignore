@@ -51,3 +51,6 @@ AGENTS.md
 
 # Claude Code session files (launch configs, worktrees)
 .claude/
+
+# Rust build artifacts (prebuilt .so lives in app/src/main/jniLibs/)
+rust/studios-dsp-rs/target/

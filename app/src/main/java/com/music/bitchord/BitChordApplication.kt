@@ -69,6 +69,33 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // The player is drawn by the shared UI module; this is what it reads
         // underneath — settings, the Canvas decoder, outputs, the party.
         AndroidStreamHooks.installEarly()
+        com.music.bitchord.playback.karaoke.KaraokeRustHooks.backend =
+            object : com.music.bitchord.playback.karaoke.KaraokeRustHooks.Backend {
+                override fun cutCreate(channels: Int): Long =
+                    if (com.music.bitchord.rust.StudiosRustBridge.isAvailable) {
+                        com.music.bitchord.rust.StudiosRustBridge.karaokeCutCreate(channels)
+                    } else 0L
+                override fun cutDestroy(handle: Long) =
+                    com.music.bitchord.rust.StudiosRustBridge.karaokeCutDestroy(handle)
+                override fun cutReset(handle: Long, startSample: Long, levels: FloatArray) =
+                    com.music.bitchord.rust.StudiosRustBridge.karaokeCutReset(handle, startSample, levels)
+                override fun cutPushUntilHop(handle: Long, input: FloatArray, output: FloatArray, inFrameOffset: Int, maxFrames: Int): Long =
+                    com.music.bitchord.rust.StudiosRustBridge.karaokeCutPushUntilHop(handle, input, output, inFrameOffset, maxFrames)
+                override fun cutCentreSample(handle: Long): Long =
+                    com.music.bitchord.rust.StudiosRustBridge.karaokeCutCentreSample(handle)
+                override fun cutProcessHop(handle: Long, levels: FloatArray, leftShares: FloatArray?, rightShares: FloatArray?) =
+                    com.music.bitchord.rust.StudiosRustBridge.karaokeCutProcessHop(handle, levels, leftShares, rightShares)
+                override fun sepPrepareInput(left: FloatArray, right: FloatArray, outSpectrumBuffer: java.nio.ByteBuffer): FloatArray? =
+                    if (com.music.bitchord.rust.StudiosRustBridge.isAvailable) {
+                        com.music.bitchord.rust.StudiosRustBridge.karaokeSepPrepareInput(left, right, outSpectrumBuffer)
+                    } else null
+                override fun sepSharesFromOutput(outSpectrumBuffer: java.nio.ByteBuffer, mean: Float, std: Float, frames: Int, outBytes: ByteArray): Boolean =
+                    com.music.bitchord.rust.StudiosRustBridge.isAvailable &&
+                        com.music.bitchord.rust.StudiosRustBridge.karaokeSepSharesFromOutput(outSpectrumBuffer, mean, std, frames, outBytes)
+                override fun vocalMaskToStems(mask: ByteArray, maskFrames: Int, frames: Int, outBytes: ByteArray): Boolean =
+                    com.music.bitchord.rust.StudiosRustBridge.isAvailable &&
+                        com.music.bitchord.rust.StudiosRustBridge.karaokeVocalMaskToStems(mask, maskFrames, frames, outBytes)
+            }
         PlayerPlatform.install(AndroidPlayerHost(this))
         com.music.bitchord.ui.AppUi.install(com.music.bitchord.ui.AndroidAppUiHost)
         // The shared data layer (lyrics, the YouTube Music client) logs to
@@ -111,6 +138,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // PlaybackService shares this process, so seeding the cookie here means
         // stream resolution is authenticated from the first play onwards.
         authStore = AuthStore(this)
+        com.music.bitchord.data.discord.SuperProperties.init(this)
         // Opened off the main thread, alongside everything below: none of these
         // reads a setting or the session, and between them they are the slowest
         // opens at startup — SourceRegistry's encrypted store most of all.
@@ -195,15 +223,16 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // update is what made the whole folder disappear overnight whenever a
         // new build was installed. A build that really does change its keys or
         // its bytes says so through AudioCache's own cache format instead.
-        if (AppSettings.consumeVersionUpdate(BuildConfig.VERSION_CODE)) {
-            SingletonImageLoader.get(this).let { loader ->
-                loader.memoryCache?.clear()
-                loader.diskCache?.clear()
-            }
-        }
-        // Defer non-critical services off cold-start main thread for faster first frame
+        // Keep the warm cover disk cache across APK updates so post-update launches
+        // do not stall the main thread clearing Coil or re-decoding every thumbnail.
+        AppSettings.consumeVersionUpdate(BuildConfig.VERSION_CODE)
+        // Stagger non-critical startup services past the first frame and update splash
+        // so cold-start & post-update launches stay smooth at locked frame rate.
         CoroutineScope(Dispatchers.IO).launch {
+            kotlinx.coroutines.delay(1_500L)
+            runCatching { com.music.bitchord.playback.karaoke.KaraokeDevice.install(this@BitChordApplication) }
             runCatching { com.music.bitchord.playback.smart.AutomixModels.install(this@BitChordApplication) }
+            kotlinx.coroutines.delay(1_500L)
             runCatching { PlaylistSync.init(this@BitChordApplication) }
             runCatching { com.music.bitchord.data.backup.DriveBackup.init(this@BitChordApplication) }
             runCatching { ArtistFacts.init(this@BitChordApplication) }

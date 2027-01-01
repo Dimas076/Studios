@@ -542,6 +542,7 @@ internal fun GlassSelectionPill(
     val customDepth by SpotifyModState.liquidGlassDepthEffect.collectAsStateWithLifecycle()
     val customPillRefract by SpotifyModState.liquidGlassPillRefraction.collectAsStateWithLifecycle()
     val customRim by SpotifyModState.liquidGlassRimHighlight.collectAsStateWithLifecycle()
+    val glassIntensity = com.music.bitchord.ui.components.LocalLiquidGlassIntensity.current
     val backdrop = remember(page, barGlass, tabRow, fillColor, glassPerformance) {
         SelectionPillBackdrop(page, barGlass, tabRow) {
             if (glassPerformance) fillColor
@@ -553,23 +554,27 @@ internal fun GlassSelectionPill(
             backdrop = backdrop,
             shape = { shape },
             effects = {
-                if (!glassPerformance && customPillRefract > 0.05f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val f = glassIntensity().coerceIn(0f, 1f)
+                if (f > 0.04f && !glassPerformance && customPillRefract > 0.05f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     lens(
-                        refractionHeight = LENS_HEIGHT.toPx() * customPillRefract * motion.glassPresence,
-                        refractionAmount = LENS_AMOUNT.toPx() * customPillRefract * motion.material,
+                        refractionHeight = LENS_HEIGHT.toPx() * customPillRefract * motion.glassPresence * f,
+                        refractionAmount = LENS_AMOUNT.toPx() * customPillRefract * motion.material * f,
                         depthEffect = customDepth,
                         chromaticAberration = customChromatic,
                     )
                 }
             },
             highlight = {
-                val alpha = (motion.material * rimOf(motion.glassPresence) * customRim).coerceIn(0f, 1f)
-                if (alpha > 0f) Highlight.Default.copy(alpha = alpha) else null
+                val f = glassIntensity().coerceIn(0f, 1f)
+                val alpha = (motion.material * rimOf(motion.glassPresence) * customRim * f).coerceIn(0f, 1f)
+                if (alpha > 0.01f) Highlight.Default.copy(alpha = alpha) else null
             },
             shadow = {
-                val alpha = motion.material * rimOf(motion.glassPresence)
-                if (alpha > 0f) PILL_SHADOW.copy(alpha = alpha) else null
+                val f = glassIntensity().coerceIn(0f, 1f)
+                val alpha = motion.material * rimOf(motion.glassPresence) * f
+                if (alpha > 0.01f) PILL_SHADOW.copy(alpha = alpha) else null
             },
+            activeBackdrop = { glassIntensity() > 0.005f },
         ),
     )
 }

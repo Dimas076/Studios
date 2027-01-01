@@ -30,6 +30,7 @@ import androidx.compose.animation.SharedTransitionLayout
 import com.music.bitchord.ui.components.LocalAnimatedVisibilityScope
 import com.music.bitchord.ui.components.LocalSharedTransitionScope
 import com.music.bitchord.ui.components.materialSharedBounds
+import com.music.bitchord.ui.screens.settings.mochyCardTransformTarget
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.painterResource
@@ -52,6 +53,7 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
@@ -848,6 +850,23 @@ private fun BitChordApp(
             if (reducePlayerMotion) showNowPlaying = true else playerSheetMotion.open()
         }
     }
+    val openPlaybackSettingsTrigger by com.music.bitchord.ui.SpotifyModState.openPlaybackSettingsTrigger.collectAsStateWithLifecycle()
+    LaunchedEffect(openPlaybackSettingsTrigger) {
+        if (openPlaybackSettingsTrigger > 0L) {
+            com.music.bitchord.ui.SpotifyModState.openPlaybackSettingsTrigger.value = 0L
+            showNowPlaying = false
+            viewModel.navigator.push(AppRoute.SettingsSection(com.music.bitchord.ui.screens.SettingsCategory.PLAYBACK))
+        }
+    }
+    val openListenTogetherHubTrigger by com.music.bitchord.ui.SpotifyModState.openListenTogetherHubTrigger.collectAsStateWithLifecycle()
+    LaunchedEffect(openListenTogetherHubTrigger) {
+        if (openListenTogetherHubTrigger > 0L) {
+            com.music.bitchord.ui.SpotifyModState.openListenTogetherHubTrigger.value = 0L
+            com.music.bitchord.ui.screens.settings.MochySettingsTransition.clear()
+            showNowPlaying = false
+            viewModel.navigator.push(AppRoute.ListenTogether)
+        }
+    }
     /**
      * What the in-app browser is open for, or null while it is closed —
      * signing in, or picking a channel in YouTube Music's own Accounts list.
@@ -1031,9 +1050,11 @@ private fun BitChordApp(
     // Every other surface follows the theme; Replay's page and stories remain
     // dark artwork either way. So is the welcome, drawn over all of it.
     val onboardingComplete by AppSettings.onboardingComplete.collectAsStateWithLifecycle()
+    val showUpdateWelcome by AppSettings.showUpdateWelcome.collectAsStateWithLifecycle()
     val testVideoOnboarding by com.music.bitchord.ui.SpotifyModState.testVideoOnboardingTrigger.collectAsStateWithLifecycle()
-    val shouldShowOnboarding = !onboardingComplete || testVideoOnboarding
-    // First frame of a fresh install starts directly on Video Onboarding (no splash logo).
+    val isUpdateWelcomeMode = onboardingComplete && showUpdateWelcome && !testVideoOnboarding
+    val shouldShowOnboarding = !onboardingComplete || showUpdateWelcome || testVideoOnboarding
+    // First frame of a fresh install or newly updated version starts directly on Welcome dot-grid screen.
     val onboardingShown = remember { MutableTransitionState(shouldShowOnboarding) }
     onboardingShown.targetState = shouldShowOnboarding
     val onboardingVisible = onboardingShown.currentState || onboardingShown.targetState
@@ -1312,9 +1333,9 @@ private fun BitChordApp(
         }
     }
     LaunchedEffect(localMusicFolderUri, filterNonMusicAudio) {
-        val open = topDetail?.browseId
+        val open = topDetail?.browseId ?: return@LaunchedEffect
         if (open == "local:all" || LocalGroups.folderOf(open) == "local:all") {
-            viewModel.reloadLocalDetail(open!!)
+            viewModel.reloadLocalDetail(open)
         }
     }
     LaunchedEffect(webdavUrl) {
@@ -2851,16 +2872,10 @@ private fun BitChordApp(
             }
         val activePlayerStyle by com.music.bitchord.ui.SpotifyModState.mediaPlayerStyle.collectAsStateWithLifecycle()
         val styleSelectorOpen by com.music.bitchord.ui.SpotifyModState.playerStyleSelectorOpen.collectAsStateWithLifecycle()
-        val defaultPlayerZoomState = animateFloatAsState(
-            targetValue = if (styleSelectorOpen) 0.66f else 1f,
-            animationSpec = spring(dampingRatio = 0.82f, stiffness = 280f),
-            label = "defaultPlayerStyleZoom",
-        )
-        val styleRounded32 = remember { RoundedCornerShape(32.dp) }
         val styleHaptics = androidx.compose.ui.platform.LocalHapticFeedback.current
         Box(modifier = Modifier.fillMaxSize()) {
-        // STRICT CULLING: Do NOT compose NowPlayingScreen at all when an alternate style is active!
-        if (activePlayerStyle == com.music.bitchord.ui.PlayerStyle.ORIGINAL) {
+        // STRICT CULLING: Unmount NowPlayingScreen completely when an alternate style OR Style Selector is active!
+        if (activePlayerStyle == com.music.bitchord.ui.PlayerStyle.ORIGINAL && !styleSelectorOpen) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -2888,21 +2903,12 @@ private fun BitChordApp(
                                     break
                                 }
                                 val ch = nextEv.changes.firstOrNull { it.id == downId }
-                                if (ch == null || !ch.pressed || ch.isConsumed || (ch.position - downPos).getDistance() > 22f) {
+                                if (ch == null || !ch.pressed || ch.isConsumed || (ch.position - downPos).getDistance() > viewConfiguration.touchSlop) {
                                     cancelled = true
                                     break
                                 }
                             }
                         }
-                    }
-                }
-                .graphicsLayer {
-                    val z = defaultPlayerZoomState.value
-                    scaleX = z
-                    scaleY = z
-                    if (z < 0.995f) {
-                        clip = true
-                        shape = styleRounded32
                     }
                 },
         ) {
@@ -3193,6 +3199,7 @@ private fun BitChordApp(
             onListenTogether = {
                 // The player is a sheet over the page, so it has to come down
                 // for the page to be read at all.
+                com.music.bitchord.ui.screens.settings.MochySettingsTransition.clear()
                 dismissPlayer()
                 navigator.pushAll(AppRoute.Settings, AppRoute.ListenTogether)
             },
@@ -3203,13 +3210,16 @@ private fun BitChordApp(
                 }
             },
         )
+        if (!styleSelectorOpen) {
+            com.music.bitchord.ui.player.PlayerStyleHoldTutorialOverlay()
+        }
         }
         }
         if (activePlayerStyle != com.music.bitchord.ui.PlayerStyle.ORIGINAL || styleSelectorOpen) {
         com.music.bitchord.ui.player.StudiosPlayerStylesOverlay(
             song = displayedSong,
             isPlaying = player.isPlaying,
-            likeStatus = likeStatusOf(song),
+            likeStatus = likeStatusOf(displayedSong),
             shuffleEnabled = shuffleEnabled,
             repeatMode = player.repeatMode,
             durationMs = player.durationMs,
@@ -3220,6 +3230,7 @@ private fun BitChordApp(
             autoplayEnabled = autoplayEnabled,
             lyrics = lyrics,
             lyricsUnavailable = lyricsChecked && lyrics.isNullOrEmpty(),
+            sheetMotion = if (reducePlayerMotion) null else playerSheetMotion,
             onPlayPause = { togglePlayPause() },
             onNext = { controller?.seekToNextMediaItem() },
             onPrevious = { controller?.seekToPrevious() },
@@ -3232,7 +3243,13 @@ private fun BitChordApp(
                     )
                 }
             },
-            onToggleLike = { toggleLikeOf(song) },
+            onToggleLike = {
+                if (displayedSong.localUri == null && !signedIn) {
+                    Toast.makeText(context, "Sign in to YouTube Music to like songs", Toast.LENGTH_SHORT).show()
+                } else {
+                    toggleLikeOf(displayedSong)
+                }
+            },
             onToggleShuffle = { controller?.toggleShuffle() },
             onCycleRepeat = {
                 controller?.let {
@@ -3430,7 +3447,18 @@ private fun BitChordApp(
                 }
                 .snapshotBackdropSource(pageBackdrop, floor = MaterialTheme.colorScheme.background),
         ) {
-            Box(Modifier.weight(1f).fillMaxHeight()) {
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .onGloballyPositioned { coords ->
+                        if (coords.isAttached) {
+                            com.music.bitchord.ui.screens.settings.MochySettingsTransition.recordHostBounds(
+                                coords.boundsInRoot(),
+                            )
+                        }
+                    },
+            ) {
                 SharedTransitionLayout {
                     CompositionLocalProvider(LocalSharedTransitionScope provides this@SharedTransitionLayout) {
                 AnimatedContent(
@@ -3476,8 +3504,18 @@ private fun BitChordApp(
                             is AppDestination.Release -> 1
                             is AppDestination.Route -> when (entry.route) {
                                 AppRoute.Settings -> 1
-                                is AppRoute.SettingsSection -> 2
-                                is AppRoute.SettingsChoice -> 3
+                                is AppRoute.SettingsSection,
+                                AppRoute.AccountScrobbling,
+                                AppRoute.ListenTogether,
+                                AppRoute.Sources,
+                                AppRoute.WearOs,
+                                AppRoute.Downloads,
+                                AppRoute.DriveBackup,
+                                AppRoute.Discord,
+                                AppRoute.Spotify,
+                                AppRoute.EqualizerPresets -> 2
+                                is AppRoute.SettingsChoice,
+                                AppRoute.DriveDevices -> 3
                                 else -> 1
                             }
                         }
@@ -3491,22 +3529,35 @@ private fun BitChordApp(
                             d is AppDestination.Route && (
                                 d.entry.route == AppRoute.Settings ||
                                     d.entry.route is AppRoute.SettingsSection ||
-                                    d.entry.route is AppRoute.SettingsChoice
+                                    d.entry.route is AppRoute.SettingsChoice ||
+                                    d.entry.route == AppRoute.AccountScrobbling ||
+                                    d.entry.route == AppRoute.ListenTogether ||
+                                    d.entry.route == AppRoute.Sources ||
+                                    d.entry.route == AppRoute.WearOs ||
+                                    d.entry.route == AppRoute.Downloads ||
+                                    d.entry.route == AppRoute.DriveBackup ||
+                                    d.entry.route == AppRoute.DriveDevices ||
+                                    d.entry.route == AppRoute.Discord ||
+                                    d.entry.route == AppRoute.Spotify ||
+                                    d.entry.route == AppRoute.EqualizerPresets
                                 )
                         }
                         if (tabSwap || libraryShowAllSwap) {
-                            // Smooth slightly-slower Zoom-Out -> Normal transition (zero black flash, silky settle)
+                            val fromIdx = (initial as? AppDestination.Tab)?.index ?: 0
+                            val toIdx = (target as? AppDestination.Tab)?.index ?: 0
+                            val slideDir = if (toIdx >= fromIdx) 1 else -1
+                            val tabEase = androidx.compose.animation.core.CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
                             androidx.compose.animation.ContentTransform(
-                                targetContentEnter = androidx.compose.animation.fadeIn(tween(340, easing = smoothEase)) +
-                                    androidx.compose.animation.scaleIn(
-                                        initialScale = 0.925f,
-                                        animationSpec = tween(420, easing = smoothEase),
-                                    ),
+                                targetContentEnter = androidx.compose.animation.slideInHorizontally(
+                                    animationSpec = tween(180, easing = tabEase),
+                                    initialOffsetX = { slideDir * (it * 0.03f).toInt() },
+                                ) + androidx.compose.animation.fadeIn(
+                                    tween(120, easing = tabEase),
+                                    initialAlpha = 0.78f,
+                                ),
                                 initialContentExit = androidx.compose.animation.fadeOut(
-                                    tween(220, delayMillis = 80, easing = smoothEase),
-                                ) + androidx.compose.animation.scaleOut(
-                                    targetScale = 0.95f,
-                                    animationSpec = tween(320, easing = smoothEase),
+                                    tween(80, easing = tabEase),
+                                    targetAlpha = 0.0f,
                                 ),
                                 targetContentZIndex = 1f,
                             )
@@ -3562,7 +3613,7 @@ private fun BitChordApp(
                                     // whole page into one for no reader is the
                                     // cost that setting exists to remove.
                                     .then(
-                                        if (glassSamplesBackdrop) {
+                                        if (glassSamplesBackdrop && !onboardingVisible && route != AppRoute.Replay) {
                                             Modifier.layerBackdrop(appBackdrop)
                                         } else {
                                             Modifier
@@ -3751,13 +3802,20 @@ private fun BitChordApp(
                                 onDone = { navigator.pop() },
                             )
                         } else if (pageRoute == AppRoute.ListenTogether) {
-                            com.auvalys.music.feature.live.AuvalysListenTogetherScreen(
-                                contentPadding = listPadding,
+                            com.music.bitchord.ui.screens.ListenTogetherHubScreen(
+                                signedIn = signedIn,
                                 inviteCode = activeJamInviteCode,
+                                inviteServer = activeJamInviteServer,
                                 onInviteHandled = {
                                     activeJamInviteCode = null
                                     activeJamInviteServer = null
                                 },
+                                onSignIn = {
+                                    navigator.clear()
+                                    webSession = WebSessionMode.SIGN_IN
+                                },
+                                onEditServer = { editingPartyServer = true },
+                                contentPadding = listPadding,
                                 onBack = { navigator.pop() },
                             )
                         } else if (pageRoute == AppRoute.Equalizer) {
@@ -4461,12 +4519,56 @@ private fun BitChordApp(
                     // the background, or this page on its way out: each frame of
                     // them redraws the page under the glass, for nobody.
                     val barsMotion = artworkMotion && transition.targetState == EnterExitState.Visible
+                    val isSettingsMainPage = pageRoute == AppRoute.Settings
+                    val settingsTransformKey = when (pageRoute) {
+                        is AppRoute.SettingsSection -> when (pageRoute.category) {
+                            com.music.bitchord.ui.screens.SettingsCategory.PLAYBACK -> "settings-card-playback"
+                            com.music.bitchord.ui.screens.SettingsCategory.DOWNLOADS -> "settings-card-downloads"
+                            com.music.bitchord.ui.screens.SettingsCategory.APPEARANCE -> "settings-card-appearance"
+                            com.music.bitchord.ui.screens.SettingsCategory.PERFORMANCE -> "settings-card-performance"
+                            com.music.bitchord.ui.screens.SettingsCategory.MISCELLANEOUS -> "settings-card-misc"
+                            com.music.bitchord.ui.screens.SettingsCategory.LOCK_SCREEN -> "settings-card-lockscreen"
+                            com.music.bitchord.ui.screens.SettingsCategory.LANGUAGE -> "settings-card-language"
+                            com.music.bitchord.ui.screens.SettingsCategory.LOCAL_MUSIC -> "settings-card-local"
+                            com.music.bitchord.ui.screens.SettingsCategory.YOUR_DATA -> "settings-card-data"
+                            com.music.bitchord.ui.screens.SettingsCategory.STORAGE -> "settings-card-storage"
+                            else -> null
+                        }
+                        AppRoute.AccountScrobbling -> "settings-card-integrations"
+                        AppRoute.ListenTogether -> "settings-card-live"
+                        else -> null
+                    }
+                    val morphActive = settingsTransformKey != null &&
+                        com.music.bitchord.ui.screens.settings.MochySettingsTransition.isFromGridCard
+                    val morphAnimsOn by com.music.bitchord.ui.SpotifyModState.animationsEnabled.collectAsStateWithLifecycle()
+                    LaunchedEffect(pageRoute, transition.isRunning, transition.currentState, transition.targetState) {
+                        if (isSettingsMainPage &&
+                            !transition.isRunning &&
+                            transition.currentState == EnterExitState.Visible &&
+                            transition.targetState == EnterExitState.Visible &&
+                            com.music.bitchord.ui.screens.settings.MochySettingsTransition.isFromGridCard
+                        ) {
+                            com.music.bitchord.ui.screens.settings.MochySettingsTransition.clear()
+                        }
+                    }
+                    val morphLayerModifier = if (morphActive && morphAnimsOn) {
+                        Modifier
+                            .mochyCardTransformTarget(
+                                key = settingsTransformKey,
+                                sourceCornerRadius = com.music.bitchord.ui.screens.settings.MochySettingsCardCornerRadius,
+                            )
+                            .background(MaterialTheme.colorScheme.background)
+                    } else {
+                        Modifier
+                    }
                     CompositionLocalProvider(LocalPlayingBarsMotion provides barsMotion) {
                         if (destination is AppDestination.Tab) {
-                            pageContent()
+                            pageStates.SaveableStateProvider("tab_${destination.index}", pageContent)
                         } else {
                             pageKeysSeen += key
-                            pageStates.SaveableStateProvider(key, pageContent)
+                            Box(modifier = Modifier.fillMaxSize().then(morphLayerModifier)) {
+                                pageStates.SaveableStateProvider(key, pageContent)
+                            }
                         }
                     }
                     }
@@ -4518,6 +4620,7 @@ private fun BitChordApp(
                         val header = list.layoutInfo.visibleItemsInfo
                             .firstOrNull { it.index == 0 }?.size?.toFloat()
                             ?: return@derivedStateOf 0f
+                        if (header <= 0f || fadeRamp <= 0f) return@derivedStateOf 0f
                         ((list.firstVisibleItemScrollOffset - header * fadeStart) /
                             (header * fadeRamp)).coerceIn(0f, 1f)
                     }
@@ -4601,43 +4704,6 @@ private fun BitChordApp(
                     // Search bar moved to bottom Liquid Glass AurisSearchBar!
                     accessory = null,
                     actions = {
-                        // This is intentionally scoped to Listen together: the
-                        // round-trip time is meaningful while coordinating a
-                        // party, but would be noise in the rest of the app.
-                        if (route == AppRoute.ListenTogether) {
-                            val auvalysConn by com.auvalys.music.feature.live.AuvalysLiveClient.connectionState.collectAsStateWithLifecycle()
-                            val auvalysOnline by com.auvalys.music.feature.live.AuvalysLiveClient.onlineCount.collectAsStateWithLifecycle()
-                            val statusText = when (auvalysConn) {
-                                "ONLINE" -> if (auvalysOnline > 0) "$auvalysOnline online" else "Online"
-                                "CONNECTING" -> "Connecting…"
-                                "ERROR" -> "Offline"
-                                else -> "Beryl"
-                            }
-                            val statusColor = when (auvalysConn) {
-                                "ONLINE" -> Color(0xFF4ADE80)
-                                "CONNECTING" -> Color(0xFFFACC15)
-                                "ERROR" -> MaterialTheme.colorScheme.error
-                                else -> MaterialTheme.colorScheme.onSurfaceVariant
-                            }
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                modifier = Modifier.padding(horizontal = 8.dp),
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(statusColor),
-                                )
-                                Text(
-                                    text = statusText,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = if (auvalysConn == "ERROR") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                )
-                            }
-                        }
                         // Only worth surfacing where there's room for it and it won't
                         // be mistaken for a per-page action — Home, at rest.
                         if (route == null && detail == null && selectedTab == TAB_HOME) {
@@ -4841,6 +4907,19 @@ private fun BitChordApp(
                 if (!(showNowPlaying && player.song != null)) {
                     com.music.bitchord.ui.components.MacOsVolumeHudOverlay(Modifier.fillMaxSize().zIndex(999f))
                 }
+                com.music.bitchord.ui.components.FloatingLyricsPillOverlay(
+                    songId = player.song?.videoId,
+                    lyrics = lyrics,
+                    isPlaying = player.isPlaying,
+                    inPlayer = showNowPlaying && player.song != null,
+                    positionProvider = {
+                        com.music.bitchord.ui.SpotifyModState.livePositionReader?.invoke()
+                            ?: controller?.currentPosition
+                            ?: 0L
+                    },
+                    onExpandPlayer = if (reducePlayerMotion) { { showNowPlaying = true } } else playerSheetMotion::open,
+                    modifier = Modifier.fillMaxSize().zIndex(998f),
+                )
 
 
                 MainBottomChromeHost(
@@ -4987,8 +5066,9 @@ private fun BitChordApp(
                 AppSettings.smartVersionAlignment.value &&
                     VersionAudioAligner.getCachedOffsetMs(song.videoId, targetId) == null &&
                     YtMusicRepository.versionTimeMap(song.videoId, targetId) == null
-            val menuIsAudioVersion = if (optimisticVersionSong != null) {
-                !optimisticVersionSong!!.isVideo
+            val optimisticVersion = optimisticVersionSong
+            val menuIsAudioVersion = if (optimisticVersion != null) {
+                !optimisticVersion.isVideo
             } else {
                 !song.isVideo && convertedVideoId != song.videoId
             }
@@ -5454,7 +5534,11 @@ private fun BitChordApp(
                             playerDock.sheetTravel = it.height.toFloat()
                             playerSheetMotion.laidOut = true
                         }
-                        .zenithPlayerMorph(activeDock),
+                        .zenithPlayerMorph(
+                            dock = activeDock,
+                            fadeTail = com.music.bitchord.ui.SpotifyModState.mediaPlayerStyle.collectAsStateWithLifecycle().value !=
+                                com.music.bitchord.ui.PlayerStyle.ORIGINAL,
+                        ),
                 ) {
                     // The still the ⋯ menu below blurs under its panel — taken
                     // by the tap that opens it (see onOpenMenu), not the player
@@ -6103,6 +6187,7 @@ private fun BitChordApp(
                 onNameChosen = ListenTogether::setNickname,
                 onSignIn = { webSession = WebSessionMode.SIGN_IN },
                 isTestMode = testVideoOnboarding,
+                updateVersionText = if (isUpdateWelcomeMode) com.music.bitchord.BuildConfig.VERSION_NAME else null,
                 onImportPlaylist = { title, privacy, songs ->
                     viewModel.createPlaylistWithVideoIds(
                         title,
@@ -6122,6 +6207,8 @@ private fun BitChordApp(
                 onFinish = {
                     if (testVideoOnboarding) {
                         com.music.bitchord.ui.SpotifyModState.testVideoOnboardingTrigger.value = false
+                    } else if (isUpdateWelcomeMode) {
+                        AppSettings.dismissUpdateWelcome()
                     } else {
                         AppSettings.setOnboardingComplete()
                     }

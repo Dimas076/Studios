@@ -160,6 +160,19 @@ enum class PlayerStyle(
 
 typealias MediaPlayerStyle = PlayerStyle
 
+/** Server backend selected in the unified Listen Together hub. */
+enum class ListenTogetherServerMode(val key: String) {
+    UNSET("unset"),
+    AUVALYS("auvalys"),
+    BITCHORD("bitchord"),
+    CUSTOM("custom");
+
+    companion object {
+        fun fromKey(k: String?): ListenTogetherServerMode =
+            entries.firstOrNull { it.key.equals(k, ignoreCase = true) || it.name.equals(k, ignoreCase = true) } ?: UNSET
+    }
+}
+
 object SpotifyModState {
     // Global & Per-Element UI Scale
     val globalUiScale = MutableStateFlow(1.05f)
@@ -288,6 +301,9 @@ object SpotifyModState {
     val showAudioLabModal = MutableStateFlow(false)
     val audioLabStartPage = MutableStateFlow(0) // 0 = Audio Lab Hub, 1 = Audio FX
     val openNowPlayingTrigger = MutableStateFlow(0L)
+    val openPlaybackSettingsTrigger = MutableStateFlow(0L)
+    val openListenTogetherHubTrigger = MutableStateFlow(0L)
+    val listenTogetherServerMode = MutableStateFlow(ListenTogetherServerMode.UNSET)
     val sharedImageTransition = MutableStateFlow<SharedImageTransitionRequest?>(null)
 
     fun launchSharedImageTransition(
@@ -348,8 +364,11 @@ object SpotifyModState {
     val mochyIpodTheme = MutableStateFlow("SILVER") // SILVER, BLACK, U2, TRUE_DARK
     val mochyBedsideClockFace = MutableStateFlow("BIG") // BIG, STACKED, ANALOG, COVER
     val mochyBedsideNightTint = MutableStateFlow("OFF") // OFF, ORANGE, COVER
-    val mochyBedsideScreenSaver = MutableStateFlow(true)
+    val mochyBedsideScreenSaver = MutableStateFlow(false)
     val mochyStyleLandscape = MutableStateFlow(false)
+
+    // Shortcut to open the Style Selector directly on the BitChord v1.12 Lock Screen controls
+    val openSelectorLockMode = MutableStateFlow(false)
 
     // Lyrics Customization
     val lyricsActiveLinePosition = MutableStateFlow(2)

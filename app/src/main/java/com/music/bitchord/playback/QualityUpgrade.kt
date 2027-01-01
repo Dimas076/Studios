@@ -437,7 +437,10 @@ object QualityUpgrade {
     }
 
     suspend fun lookAgain(mediaId: String, playingDurationSec: Int?): SourceStream? {
-        val waiting = pending[mediaId] ?: return null
+        val waiting = pending[mediaId] ?: run {
+            NerdStats.onLosslessRaceEnd(mediaId)
+            return null
+        }
         var found: SourceStream? = null
         /**
          * Whether the search got as far as an answer, as opposed to being

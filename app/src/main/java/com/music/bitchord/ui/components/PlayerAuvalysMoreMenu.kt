@@ -129,7 +129,10 @@ fun PlayerAuvalysMoreMenu(
     val floatingLyricsOn by SpotifyModState.floatingLyricsEnabled.collectAsStateWithLifecycle()
     val liked = likeStatus == LikeStatus.LIKE
 
-    val tabs = remember { listOf("Track", "Audio", "Studio") }
+    val isId = com.music.bitchord.ui.AppLocale.isIndonesian()
+    val tabs = remember(isId) {
+        if (isId) listOf("Lagu", "Audio", "Studio") else listOf("Track", "Audio", "Studio")
+    }
 
     Column(
         modifier = Modifier
@@ -279,20 +282,20 @@ fun PlayerAuvalysMoreMenu(
                         horizontalArrangement = Arrangement.SpaceEvenly,
                     ) {
                         IosQuickPillAction(Icons.AutoMirrored.Rounded.PlaylistAdd, "Playlist", onAddToPlaylist)
-                        IosQuickPillAction(Icons.Rounded.Download, "Save", onDownload)
+                        IosQuickPillAction(Icons.Rounded.Download, if (isId) "Simpan" else "Save", onDownload)
                         IosQuickPillAction(Icons.Rounded.Sensors, "Radio", onStartRadio)
-                        IosQuickPillAction(Icons.Rounded.Share, "Share") { onShare?.invoke() ?: onDismiss() }
+                        IosQuickPillAction(Icons.Rounded.Share, if (isId) "Bagikan" else "Share") { onShare?.invoke() ?: onDismiss() }
                     }
                     HorizontalDivider(color = IosDivider, thickness = 0.6.dp)
-                    IosCompactRow(Icons.AutoMirrored.Rounded.PlaylistPlay, "Play Next", onClick = onPlayNext)
-                    IosCompactRow(Icons.AutoMirrored.Rounded.QueueMusic, "Add to Queue", onClick = onAddToQueue)
+                    IosCompactRow(Icons.AutoMirrored.Rounded.PlaylistPlay, if (isId) "Putar Berikutnya" else "Play Next", onClick = onPlayNext)
+                    IosCompactRow(Icons.AutoMirrored.Rounded.QueueMusic, if (isId) "Tambah ke Antrean" else "Add to Queue", onClick = onAddToQueue)
                     val artistId = song.artistId
                     if (!artistId.isNullOrBlank()) {
-                        IosCompactRow(Icons.Rounded.Person, "Go to Artist") { onOpenArtist(artistId) }
+                        IosCompactRow(Icons.Rounded.Person, if (isId) "Lihat Artis" else "Go to Artist") { onOpenArtist(artistId) }
                     }
                     val albumId = song.albumId
                     if (!albumId.isNullOrBlank()) {
-                        IosCompactRow(Icons.Rounded.Album, "Go to Album") { onOpenAlbum(albumId) }
+                        IosCompactRow(Icons.Rounded.Album, if (isId) "Lihat Album" else "Go to Album") { onOpenAlbum(albumId) }
                     }
                 }
 
@@ -301,17 +304,13 @@ fun PlayerAuvalysMoreMenu(
                     IosCompactRow(
                         icon = Icons.Rounded.Equalizer,
                         label = "Audio Lab & EQ",
-                        trailing = "Rust DSP",
+                        trailing = if (isId) "Pemutaran" else "Playback",
                         onClick = {
-                            if (onOpenEqualizer != null) onOpenEqualizer()
-                            else {
-                                onDismiss()
-                                SpotifyModState.showAudioLabModal.value = true
-                            }
+                            onDismiss()
+                            SpotifyModState.openPlaybackSettingsTrigger.value = System.currentTimeMillis()
                         },
                     )
                     HorizontalDivider(color = IosDivider, thickness = 0.6.dp)
-                    // Compact Speed selector row
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -319,7 +318,7 @@ fun PlayerAuvalysMoreMenu(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Text(
-                            text = "Playback Speed",
+                            text = if (isId) "Kecepatan Putar" else "Playback Speed",
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = IosMuted,
@@ -353,7 +352,6 @@ fun PlayerAuvalysMoreMenu(
                         }
                     }
                     HorizontalDivider(color = IosDivider, thickness = 0.6.dp)
-                    // Compact Sleep Timer row
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -367,11 +365,11 @@ fun PlayerAuvalysMoreMenu(
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Icon(Icons.Rounded.Bedtime, null, tint = IosMuted, modifier = Modifier.size(13.dp))
-                                Text("Sleep Timer", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = IosMuted)
+                                Text(if (isId) "Pengatur Waktu Tidur" else "Sleep Timer", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = IosMuted)
                             }
                             if (sleepTimerDeadline != null) {
                                 Text(
-                                    text = "Off",
+                                    text = if (isId) "Mati" else "Off",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color(0xFFFF8A80),
@@ -392,27 +390,31 @@ fun PlayerAuvalysMoreMenu(
                                         .clickable {
                                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             SleepTimer.start(mins)
-                                            Toast.makeText(context, "Sleep timer set for ${mins}m", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(
+                                                context,
+                                                if (isId) "Timer tidur disetel ${mins} mnt" else "Sleep timer set for ${mins}m",
+                                                Toast.LENGTH_SHORT,
+                                            ).show()
                                             onDismiss()
                                         }
                                         .padding(vertical = 5.dp),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Text("${mins}m", fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Color.White)
+                                    Text(if (isId) "${mins}mnt" else "${mins}m", fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Color.White)
                                 }
                             }
                         }
                     }
                     HorizontalDivider(color = IosDivider, thickness = 0.6.dp)
-                    IosCompactRow(Icons.Rounded.Info, "Song Info", onClick = onShowDetails)
+                    IosCompactRow(Icons.Rounded.Info, if (isId) "Info Lagu" else "Song Info", onClick = onShowDetails)
                 }
 
                 // PAGE 3: Studio & Extras
                 else -> Column(modifier = Modifier.fillMaxWidth()) {
                     IosCompactRow(
                         icon = Icons.Rounded.MusicNote,
-                        label = "Live Chords",
-                        trailing = if (chordsOn) "On" else "Off",
+                        label = if (isId) "Akord Langsung" else "Live Chords",
+                        trailing = if (chordsOn) (if (isId) "Nyala" else "On") else (if (isId) "Mati" else "Off"),
                         highlightTrailing = chordsOn,
                         onClick = {
                             SpotifyModState.chordsEnabled.value = !chordsOn
@@ -422,7 +424,7 @@ fun PlayerAuvalysMoreMenu(
                     val activeStyle by SpotifyModState.mediaPlayerStyle.collectAsStateWithLifecycle()
                     IosCompactRow(
                         icon = Icons.Rounded.AutoAwesome,
-                        label = "Player Style",
+                        label = if (isId) "Gaya Pemutar" else "Player Style",
                         trailing = activeStyle.label,
                         highlightTrailing = activeStyle != com.music.bitchord.ui.PlayerStyle.ORIGINAL,
                         onClick = {
@@ -432,8 +434,8 @@ fun PlayerAuvalysMoreMenu(
                     )
                     IosCompactRow(
                         icon = Icons.Rounded.Subtitles,
-                        label = "Floating Lyrics",
-                        trailing = if (floatingLyricsOn) "On" else "Off",
+                        label = if (isId) "Lirik Mengambang" else "Floating Lyrics",
+                        trailing = if (floatingLyricsOn) (if (isId) "Nyala" else "On") else (if (isId) "Mati" else "Off"),
                         highlightTrailing = floatingLyricsOn,
                         onClick = {
                             val next = !floatingLyricsOn
@@ -447,21 +449,143 @@ fun PlayerAuvalysMoreMenu(
                             onDismiss()
                         },
                     )
-                    if (onOpenPoster != null) {
-                        IosCompactRow(Icons.Rounded.Image, "Song Poster", onClick = onOpenPoster)
+                    run {
+                        val karaokeOn by com.music.bitchord.data.settings.AppSettings.karaokeEnabled.collectAsStateWithLifecycle()
+                        val karaokeStatus by com.music.bitchord.data.settings.AppSettings.karaokeStatus.collectAsStateWithLifecycle()
+                        val karaokeMix by com.music.bitchord.data.settings.AppSettings.karaokeMix.collectAsStateWithLifecycle()
+                        val karaokeUnsupported by com.music.bitchord.playback.karaoke.KaraokeDevice.unsupported.collectAsStateWithLifecycle()
+                        val karaokeVocalsOnly by com.music.bitchord.playback.karaoke.KaraokeDevice.vocalsOnly.collectAsStateWithLifecycle()
+                        val karaokeModelState by com.music.bitchord.playback.smart.AutomixModels.state.collectAsStateWithLifecycle()
+                        val trailingText = when {
+                            karaokeUnsupported -> if (isId) "Tdk dukung" else "N/A"
+                            karaokeModelState is com.music.bitchord.playback.smart.AutomixModels.State.Downloading && karaokeOn ->
+                                "${((karaokeModelState as com.music.bitchord.playback.smart.AutomixModels.State.Downloading).fraction * 100).toInt()}%"
+                            karaokeOn && karaokeStatus == com.music.bitchord.ui.player.KaraokeStatus.Singing ->
+                                if (isId) "Nyala" else "On"
+                            karaokeOn && karaokeStatus == com.music.bitchord.ui.player.KaraokeStatus.Failed ->
+                                if (isId) "Gagal" else "Failed"
+                            karaokeOn && karaokeStatus == com.music.bitchord.ui.player.KaraokeStatus.NotOnThisOutput ->
+                                if (isId) "Output" else "Output"
+                            karaokeOn -> if (isId) "Siap.." else "Prep.."
+                            else -> if (isId) "Mati" else "Off"
+                        }
+                        IosCompactRow(
+                            icon = Icons.Rounded.GraphicEq,
+                            label = "Karaoke",
+                            trailing = trailingText,
+                            highlightTrailing = karaokeOn && !karaokeUnsupported,
+                            onClick = {
+                                if (karaokeUnsupported) {
+                                    Toast.makeText(
+                                        context,
+                                        if (isId) "Perangkat ini tidak mendukung Karaoke" else "This device doesn't support Karaoke",
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                } else {
+                                    val next = !karaokeOn
+                                    if (next && !com.music.bitchord.data.settings.AppSettings.karaokeFeature.value) {
+                                        com.music.bitchord.data.settings.AppSettings.setKaraokeFeature(true)
+                                    }
+                                    com.music.bitchord.data.settings.AppSettings.karaokeEnabled.value = next
+                                    if (next) {
+                                        com.music.bitchord.playback.karaoke.KaraokeDevice.install(context)
+                                        com.music.bitchord.playback.smart.AutomixModels.install(context)
+                                        com.music.bitchord.playback.smart.AutomixModels.downloadKaraoke()
+                                    }
+                                }
+                            },
+                        )
+                        if (karaokeOn && !karaokeUnsupported) {
+                            val stems = if (karaokeVocalsOnly) {
+                                listOf(com.music.bitchord.ui.player.KaraokeStem.Vocals)
+                            } else {
+                                com.music.bitchord.ui.player.KaraokeStem.entries
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                stems.forEach { stem ->
+                                    val stemLabel = when (stem) {
+                                        com.music.bitchord.ui.player.KaraokeStem.Vocals -> if (isId) "Vokal" else "Vocals"
+                                        com.music.bitchord.ui.player.KaraokeStem.Drums -> "Drum"
+                                        com.music.bitchord.ui.player.KaraokeStem.Bass -> if (isId) "Bas" else "Bass"
+                                        com.music.bitchord.ui.player.KaraokeStem.Other -> if (isId) "Instrumen" else "Instr."
+                                    }
+                                    val level = karaokeMix[stem]
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = stemLabel,
+                                            color = Color.White.copy(alpha = 0.86f),
+                                            fontSize = 11.5.sp,
+                                            modifier = Modifier.width(64.dp),
+                                        )
+                                        androidx.compose.material3.Slider(
+                                            value = level,
+                                            onValueChange = { com.music.bitchord.data.settings.AppSettings.setKaraokeLevel(stem, it) },
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        Text(
+                                            text = "${(level * 100).toInt()}%",
+                                            color = Color.White.copy(alpha = 0.68f),
+                                            fontSize = 10.5.sp,
+                                            modifier = Modifier.width(32.dp),
+                                        )
+                                    }
+                                }
+                                val canTryStems by com.music.bitchord.playback.karaoke.KaraokeDevice.canTryStems.collectAsStateWithLifecycle()
+                                val preferFast by com.music.bitchord.playback.karaoke.KaraokeDevice.preferFastVocals.collectAsStateWithLifecycle()
+                                if (canTryStems) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable {
+                                                com.music.bitchord.playback.karaoke.KaraokeDevice.setPreferFastVocals(!preferFast)
+                                            }
+                                            .padding(vertical = 3.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Text(
+                                            text = if (isId) "Mode Cepat" else "Fast Mode",
+                                            color = Color.White.copy(alpha = 0.78f),
+                                            fontSize = 11.sp,
+                                        )
+                                        Text(
+                                            text = if (preferFast) {
+                                                if (isId) "Vokal (~0.3d)" else "Vocals (~0.3s)"
+                                            } else {
+                                                "4-Stem"
+                                            },
+                                            color = if (preferFast) Color(0xFF8BE07A) else Color.White.copy(alpha = 0.68f),
+                                            fontSize = 10.5.sp,
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
-                    IosCompactRow(Icons.Rounded.Groups, "Live Room") {
+                    if (onOpenPoster != null) {
+                        IosCompactRow(Icons.Rounded.Image, if (isId) "Poster Lagu" else "Song Poster", onClick = onOpenPoster)
+                    }
+                    IosCompactRow(Icons.Rounded.Groups, if (isId) "Ruang Live" else "Live Room") {
                         onDismiss()
-                        AuvalysLiveClient.showSheet.value = true
+                        SpotifyModState.openListenTogetherHubTrigger.value = System.nanoTime()
                     }
                     if (onLyricsOffset != null) {
-                        IosCompactRow(Icons.Rounded.Timer, "Lyrics Timing", onClick = onLyricsOffset)
+                        IosCompactRow(Icons.Rounded.Timer, if (isId) "Waktu Lirik" else "Lyrics Timing", onClick = onLyricsOffset)
                     }
-                    IosCompactRow(Icons.Rounded.Link, "Copy Link") {
+                    IosCompactRow(Icons.Rounded.Link, if (isId) "Salin Tautan" else "Copy Link") {
                         val url = "https://music.youtube.com/watch?v=${song.videoId}"
                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                         cm?.setPrimaryClip(ClipData.newPlainText("Track Link", url))
-                        Toast.makeText(context, "Link copied", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, if (isId) "Tautan disalin" else "Link copied", Toast.LENGTH_SHORT).show()
                         onDismiss()
                     }
                 }

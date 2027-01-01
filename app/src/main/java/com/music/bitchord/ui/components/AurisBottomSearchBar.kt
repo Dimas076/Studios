@@ -465,7 +465,10 @@ fun AurisBottomSearchBar(
 }
 
 @Composable
-fun Modifier.zenithPlayerMorph(dock: com.music.bitchord.ui.player.PlayerDock?): Modifier {
+fun Modifier.zenithPlayerMorph(
+    dock: com.music.bitchord.ui.player.PlayerDock?,
+    fadeTail: Boolean = false,
+): Modifier {
     if (dock == null) return this
     val morphPath = remember { androidx.compose.ui.graphics.Path() }
     val morphRectRef = remember { arrayOfNulls<com.music.bitchord.ui.player.PlayerMorph>(1) }
@@ -496,10 +499,12 @@ fun Modifier.zenithPlayerMorph(dock: com.music.bitchord.ui.player.PlayerDock?): 
             if (m != null) {
                 morphRectRef[0] = m
                 translationY = m.translationY
+                alpha = if (fadeTail) ((m.progress - 0.04f) / 0.24f).coerceIn(0f, 1f) else 1f
                 clip = true
                 shape = morphShape
             } else {
                 translationY = 0f
+                alpha = 1f
                 clip = false
             }
         },

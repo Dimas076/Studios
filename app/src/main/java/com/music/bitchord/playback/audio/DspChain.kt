@@ -3,6 +3,7 @@ package com.music.bitchord.playback.audio
 import android.util.Log
 import com.music.bitchord.BuildConfig
 import com.music.bitchord.playback.EqualizerProcessor
+import com.music.bitchord.playback.KaraokeProcessor
 import com.music.bitchord.playback.LoudnessProcessor
 import com.music.bitchord.playback.SpatialAudioProcessor
 import com.music.bitchord.playback.TransitionFilterProcessor
@@ -21,6 +22,7 @@ class DspChain(
     val equalizer: EqualizerProcessor = EqualizerProcessor(),
     val transition: TransitionFilterProcessor = TransitionFilterProcessor(),
     val loudness: LoudnessProcessor = LoudnessProcessor(),
+    val karaoke: KaraokeProcessor = KaraokeProcessor(),
 ) : FloatAudioProcessor {
 
     private val colourStage: ColourStage = ColourStage()
@@ -29,6 +31,7 @@ class DspChain(
 
     override fun configure(sampleRate: Int, channelCount: Int) {
         this.currentSampleRate = sampleRate
+        karaoke.configure(sampleRate, channelCount)
         spatial.configure(sampleRate, channelCount)
         equalizer.configure(sampleRate, channelCount)
         transition.configure(sampleRate, channelCount)
@@ -38,6 +41,7 @@ class DspChain(
 
     /** A new track has begun gaplessly on this sink; see [LoudnessProcessor.onStreamBoundary]. */
     fun onStreamBoundary() {
+        karaoke.onStreamBoundary()
         loudness.onStreamBoundary()
     }
 
@@ -64,6 +68,7 @@ class DspChain(
             }
         }
 
+        karaoke.process(block)
         spatial.process(block)
         equalizer.process(block)
         val st = AuvalysSoundStyleStore.style.value
@@ -76,6 +81,7 @@ class DspChain(
 
     @Suppress("DEPRECATION")
     override fun flush() {
+        karaoke.flush()
         spatial.flush()
         equalizer.flush()
         transition.flush()
@@ -85,6 +91,7 @@ class DspChain(
 
     override fun reset() {
         processCounter = 0L
+        karaoke.reset()
         spatial.reset()
         equalizer.reset()
         transition.reset()

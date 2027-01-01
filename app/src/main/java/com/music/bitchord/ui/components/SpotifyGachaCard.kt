@@ -466,7 +466,7 @@ fun SpotifyHomeMochyHero(
                     pageOffset = pageOffset,
                     wipeCurve = { wipeCurve },
                     edgeBlur = edgeBlur,
-                    onOpen = { com.auvalys.music.feature.live.AuvalysLiveClient.showSheet.value = true },
+                    onOpen = { SpotifyModState.openListenTogetherHubTrigger.value = System.nanoTime() },
                 )
                 MochyHeroPage.Recap -> MochyRecapHeroPage(
                     artworkUrl = pool.firstOrNull()?.artworkUrl,

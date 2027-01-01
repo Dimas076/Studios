@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
@@ -68,30 +69,22 @@ fun IosSwitch(
     @Suppress("UNUSED_PARAMETER") colors: SwitchColors? = null,
 ) {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val position by animateFloatAsState(
+    val alpha = if (enabled) 1f else 0.38f
+    val grey = if (dark) Color(0xFF8E8E93) else Color(0xFFAEAEB2)
+    val progress = animateFloatAsState(
         targetValue = if (checked) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.78f, stiffness = 700f),
-        label = "iosSwitchThumb",
+        animationSpec = androidx.compose.animation.core.tween(150),
+        label = "mochySwitch",
     )
-    val stretch by animateFloatAsState(
-        targetValue = if (pressed) 1.18f else 1f,
-        animationSpec = spring(dampingRatio = 0.7f, stiffness = 900f),
-        label = "iosSwitchStretch",
-    )
-    val track by animateColorAsState(
-        targetValue = when {
-            checked && dark -> Color(0xFF30D158)
-            checked -> Color(0xFF34C759)
-            else -> Color(0xFF8E8E93).copy(alpha = if (dark) 0.36f else 0.22f)
-        },
-        label = "iosSwitchTrack",
-    )
-    val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
+
+    val trackOff = grey.copy(alpha = if (dark) 0f else 0.18f)
+    val trackOn = if (dark) grey.copy(alpha = alpha) else Color(0xFF1C1C1E).copy(alpha = alpha)
+    val borderOff = grey.copy(alpha = 0.45f * alpha)
+    val borderOn = if (!enabled) grey.copy(alpha = 0f) else if (dark) grey.copy(alpha = 0.45f * alpha) else Color(0xFF1C1C1E).copy(alpha = 0.45f * alpha)
+    val thumbOff = if (dark) grey.copy(alpha = alpha) else Color.White.copy(alpha = alpha)
+    val thumbOn = Color.White.copy(alpha = alpha)
 
     val haptics = rememberHaptics()
-    // Skips the first run, so a switch scrolling into view stays quiet.
     var settled by remember { mutableStateOf(false) }
     LaunchedEffect(checked) {
         if (settled) haptics.play(if (checked) Haptic.ToggleOn else Haptic.ToggleOff)
@@ -100,13 +93,12 @@ fun IosSwitch(
 
     Box(
         modifier = modifier
-            .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
             .then(
                 if (onCheckedChange != null) {
                     Modifier.minimumInteractiveComponentSize().toggleable(
                         value = checked,
                         enabled = enabled,
-                        interactionSource = interaction,
+                        interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         role = Role.Switch,
                         onValueChange = onCheckedChange,
@@ -116,30 +108,38 @@ fun IosSwitch(
                 },
             )
             .size(TrackWidth, TrackHeight)
-            .clip(CircleShape)
-            .background(track),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Box(
-            Modifier
-                .graphicsLayer {
-                    val travel = (TrackWidth - ThumbWidth - ThumbPadding * 2).toPx()
-                    val x = ThumbPadding.toPx() + travel * position
-                    translationX = if (ltr) x else -x
-                    // Grows from the edge it is leaving, so the stretch reads
-                    // as reaching toward the other side.
-                    transformOrigin = TransformOrigin(if (checked == ltr) 1f else 0f, 0.5f)
-                    scaleX = stretch
+            .drawBehind {
+                val t = progress.value.coerceIn(0f, 1f)
+                val trackRadius = size.height / 2f
+                val corner = androidx.compose.ui.geometry.CornerRadius(trackRadius, trackRadius)
+                val trackColor = androidx.compose.ui.graphics.lerp(trackOff, trackOn, t)
+                if (trackColor.alpha > 0.002f) {
+                    drawRoundRect(color = trackColor, cornerRadius = corner)
                 }
-                .size(ThumbWidth, ThumbHeight)
-                .shadow(2.dp, CircleShape)
-                .background(Color.White, CircleShape),
-        )
-    }
+                val borderColor = androidx.compose.ui.graphics.lerp(borderOff, borderOn, t)
+                if (borderColor.alpha > 0.002f) {
+                    val strokePx = 1.dp.toPx()
+                    val half = strokePx / 2f
+                    drawRoundRect(
+                        color = borderColor,
+                        topLeft = androidx.compose.ui.geometry.Offset(half, half),
+                        size = androidx.compose.ui.geometry.Size(size.width - strokePx, size.height - strokePx),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius((trackRadius - half).coerceAtLeast(0f)),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(strokePx),
+                    )
+                }
+                val thumbPx = ThumbSize.toPx()
+                val insetPx = (size.height - thumbPx) / 2f
+                val thumbLeft = androidx.compose.ui.util.lerp(insetPx, size.width - thumbPx - insetPx, t)
+                drawCircle(
+                    color = androidx.compose.ui.graphics.lerp(thumbOff, thumbOn, t),
+                    radius = thumbPx / 2f,
+                    center = androidx.compose.ui.geometry.Offset(thumbLeft + thumbPx / 2f, size.height / 2f),
+                )
+            },
+    )
 }
 
-private val TrackWidth = 64.dp
-private val TrackHeight = 28.dp
-private val ThumbWidth = 40.dp
-private val ThumbHeight = 24.dp
-private val ThumbPadding = 2.dp
+private val TrackWidth = 52.dp
+private val TrackHeight = 32.dp
+private val ThumbSize = 24.dp

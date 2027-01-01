@@ -1,56 +1,53 @@
 package com.music.bitchord.data.discord
 
+import android.content.Context
 import android.os.Build
 import android.util.Base64
+import android.webkit.WebSettings
+import com.music.bitchord.auth.browserUserAgent
 import org.json.JSONObject
 import java.util.Locale
-import java.util.UUID
 
 /**
- * The `X-Super-Properties` header Discord's own Android client sends on every
- * request, reproduced field for field.
- *
- * The gateway will accept a presence without it, but the REST endpoint that
- * proxies external artwork (see
- * [fetchExternalAsset][com.my.kizzy.rpc.fetchExternalAsset]) treats a request
- * with no client fingerprint as suspicious and starts returning 401s — so the
- * cover art silently stops appearing while the rest of the presence keeps
- * working. Sending this makes the call look like what it is impersonating.
- *
- * The UUIDs are generated once per process and cached: rotating them per
- * request is exactly what a real client never does.
+ * Who this app says it is to Discord: its web client, running in Chrome on
+ * Android, matching the session DiscordLoginScreen signed in on (BitChord v1.12).
  */
 object SuperProperties {
-    // Constants from research for Discord Android 314.13
-    private const val CLIENT_VERSION = "314.13 - Stable"
-    private const val CLIENT_BUILD_NUMBER = 314013
-    private const val RELEASE_CHANNEL = "googleRelease"
+    private const val CLIENT_BUILD_NUMBER = 352675
 
-    // Lazy loaded properties to avoid re-generating UUIDs
+    const val OS = "Android"
+    const val BROWSER = "Android Chrome"
+
+    private var appContext: Context? = null
+
+    fun init(context: Context) {
+        appContext = context.applicationContext
+    }
+
+    val userAgent: String by lazy {
+        val ctx = appContext
+        val raw = if (ctx != null) runCatching { WebSettings.getDefaultUserAgent(ctx) }.getOrNull() else null
+        browserUserAgent(raw)
+    }
+
     val superProperties: JSONObject by lazy {
         JSONObject().apply {
-            put("os", "Android")
-            put("browser", "Discord Android")
-            put("device", Build.DEVICE)
-            put("system_locale", Locale.getDefault().toString())
-            put("client_version", CLIENT_VERSION)
-            put("release_channel", RELEASE_CHANNEL)
-            put("device_vendor_id", UUID.randomUUID().toString())
-            put("client_uuid", UUID.randomUUID().toString())
-            put("client_launch_id", UUID.randomUUID().toString())
+            put("os", OS)
+            put("browser", BROWSER)
+            put("device", "")
+            put("system_locale", Locale.getDefault().toLanguageTag())
+            put("browser_user_agent", userAgent)
+            put("browser_version", Regex("""Chrome/([\d.]+)""").find(userAgent)?.groupValues?.get(1).orEmpty())
             put("os_version", Build.VERSION.RELEASE)
-            put("os_sdk_version", Build.VERSION.SDK_INT.toString())
+            put("referrer", "")
+            put("referring_domain", "")
+            put("release_channel", "stable")
             put("client_build_number", CLIENT_BUILD_NUMBER)
             put("client_event_source", JSONObject.NULL)
-            put("design_id", 0)
         }
     }
 
     val superPropertiesBase64: String by lazy {
         Base64.encodeToString(superProperties.toString().toByteArray(), Base64.NO_WRAP)
-    }
-
-    val userAgent: String by lazy {
-        "Discord-Android/$CLIENT_BUILD_NUMBER;RNA"
     }
 }

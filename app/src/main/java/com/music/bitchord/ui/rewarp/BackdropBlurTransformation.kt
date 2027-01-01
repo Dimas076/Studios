@@ -25,13 +25,20 @@ class BackdropBlurTransformation(private val radiusPx: Int) : Transformation() {
         if (radiusPx <= 0) return input
         val width = input.width
         val height = input.height
-        if (width <= 1 || height <= 1) return input
+        if (width <= 1 || height <= 1 || input.isRecycled) return input
+        val readable = if (input.config == Bitmap.Config.HARDWARE) {
+            input.copy(Bitmap.Config.ARGB_8888, false) ?: return input
+        } else {
+            input
+        }
 
         val pixels = IntArray(width * height)
-        input.getPixels(pixels, 0, width, 0, 0, width, height)
+        readable.getPixels(pixels, 0, width, 0, 0, width, height)
+        if (readable !== input) readable.recycle()
         boxBlurPixels(pixels, width, height, radiusPx)
 
-        val output = createBitmap(width, height, input.config ?: Bitmap.Config.ARGB_8888)
+        val outConfig = input.config?.takeIf { it != Bitmap.Config.HARDWARE } ?: Bitmap.Config.ARGB_8888
+        val output = createBitmap(width, height, outConfig)
         output.setPixels(pixels, 0, width, 0, 0, width, height)
         return output
     }
