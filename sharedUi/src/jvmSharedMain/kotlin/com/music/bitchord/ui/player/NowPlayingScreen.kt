@@ -882,6 +882,10 @@ fun NowPlayingScreen(
     accountName: String?,
     likeStatus: LikeStatus,
     onToggleLike: () -> Unit,
+    /** Looks up and plays this song's video. Null hides the Video button on an audio track. */
+    onSwitchToVideo: (() -> Unit)? = null,
+    /** Goes back to the audio cut a video was switched from. Null only hides the picture. */
+    onSwitchToAudio: (() -> Unit)? = null,
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
@@ -2546,7 +2550,6 @@ fun NowPlayingScreen(
                                     // Faded with the player rather than flown with
                                     // the sleeve: the cover in the bar has none.
                                     .graphicsLayer { alpha = if (panelOpen) 0f else dockFade() },
-                                bestPart = { BestPartPill(song, position, playerHaze, onSeek, overlayOpen = { overlayOpen.value }) },
                             )
                         }
                     },
@@ -4067,8 +4070,6 @@ fun NowPlayingScreen(
                                                 bannerShown()
                                             }
                                         },
-                                    // Under the stats, or in their place with them off.
-                                    bestPart = { BestPartPill(song, position, playerHaze, onSeek, overlayOpen = { overlayOpen.value }) },
                                 )
                             }
                         }
@@ -4114,20 +4115,32 @@ fun NowPlayingScreen(
                                 ) {
                                     // Black with a spinner under the picture until
                                     // its first frame lands.
+                                    val videoEdges = if (squareVideo) {
+                                        Modifier.clip(RoundedCornerShape(10.dp))
+                                    } else {
+                                        Modifier
+                                            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                                            .drawWithContent {
+                                                drawContent()
+                                                drawRect(
+                                                    brush = Brush.verticalGradient(
+                                                        0f to Color.Transparent,
+                                                        0.14f to Color.Black,
+                                                        0.86f to Color.Black,
+                                                        1f to Color.Transparent,
+                                                    ),
+                                                    blendMode = BlendMode.DstIn,
+                                                )
+                                            }
+                                    }
                                     if (!videoRendered) {
-                                        VideoLoadingBackdrop(
-                                            Modifier
-                                                .fillMaxSize()
-                                                .clip(RoundedCornerShape(10.dp)),
-                                        )
+                                        VideoLoadingBackdrop(Modifier.fillMaxSize().then(videoEdges))
                                     }
                                     MusicVideoSurface(
                                         videoId = song.videoId,
                                         fit = !squareVideo,
                                         onRenderedChanged = { videoRendered = it },
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .clip(RoundedCornerShape(10.dp)),
+                                        modifier = Modifier.fillMaxSize().then(videoEdges),
                                     )
                                     VideoCornerControls(
                                         fullscreen = false,
@@ -4580,7 +4593,8 @@ fun NowPlayingScreen(
                     // left to their own height — the sung line a 20sp box, the
                     // loading, "not available", status and blank lines titleMedium's
                     // 24sp, taller again in Devanagari or Thai — so every track change
-                    if (isVideoTrack && !lyricsOpen && !queueOpen) {
+                    if ((isVideoTrack || onSwitchToVideo != null) && !lyricsOpen && !queueOpen) {
+                        val audioSelected = !isVideoTrack || forceAudioOnly
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -4597,29 +4611,33 @@ fun NowPlayingScreen(
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(18.dp))
-                                        .background(if (forceAudioOnly) Color.White.copy(alpha = 0.28f) else Color.Transparent)
-                                        .clickable { forceAudioOnly = true }
+                                        .background(if (audioSelected) Color.White.copy(alpha = 0.28f) else Color.Transparent)
+                                        .clickable {
+                                            if (onSwitchToAudio != null) onSwitchToAudio() else if (isVideoTrack) forceAudioOnly = true
+                                        }
                                         .padding(horizontal = 18.dp, vertical = 6.dp),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
                                         text = "Audio",
                                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.W700),
-                                        color = if (forceAudioOnly) Color.White else Color.White.copy(alpha = 0.72f),
+                                        color = if (audioSelected) Color.White else Color.White.copy(alpha = 0.72f),
                                     )
                                 }
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(18.dp))
-                                        .background(if (!forceAudioOnly) Color.White.copy(alpha = 0.28f) else Color.Transparent)
-                                        .clickable { forceAudioOnly = false }
+                                        .background(if (!audioSelected) Color.White.copy(alpha = 0.28f) else Color.Transparent)
+                                        .clickable {
+                                            if (isVideoTrack) forceAudioOnly = false else onSwitchToVideo?.invoke()
+                                        }
                                         .padding(horizontal = 18.dp, vertical = 6.dp),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
                                         text = "Video",
                                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.W700),
-                                        color = if (!forceAudioOnly) Color.White else Color.White.copy(alpha = 0.72f),
+                                        color = if (!audioSelected) Color.White else Color.White.copy(alpha = 0.72f),
                                     )
                                 }
                             }

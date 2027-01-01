@@ -638,10 +638,20 @@ fun SettingsScreen(
         }
         if (section == null) {
             var audioQualityExpanded by rememberSaveable { mutableStateOf(false) }
-            val setupCardName = remember(account?.name, auvalysAccount?.name) {
+            val profileContext = LocalContext.current
+            LaunchedEffect(Unit) { BerylProfile.load(profileContext) }
+            var editingProfile by remember { mutableStateOf(false) }
+            // The name picked here wins over any account's.
+            val setupCardName = BerylProfile.name.ifBlank {
                 auvalysAccount?.name?.takeIf { it.isNotBlank() }
-                    ?: com.music.bitchord.data.listentogether.ListenTogether.nickname()
-                        .ifBlank { account?.name.orEmpty().ifBlank { tr("Listener", "Pendengar") } }
+                    ?: account?.name.orEmpty().ifBlank { tr("Listener", "Pendengar") }
+            }
+            if (editingProfile) {
+                BerylProfileDialog(
+                    shownName = setupCardName,
+                    onAccount = onAccountScrobbling,
+                    onDismiss = { editingProfile = false },
+                )
             }
             // Judul sejajar dengan tombol kembali yang melayang.
             Box(
@@ -661,8 +671,8 @@ fun SettingsScreen(
                     name = setupCardName,
                     subtitle = account?.email?.takeIf { it.isNotBlank() }
                         ?: tr("Account and integrations", "Akun dan integrasi"),
-                    imageUrl = account?.thumbnailUrl?.takeIf { signedIn },
-                    onClick = onAccountScrobbling,
+                    imageUrl = BerylProfile.photo ?: account?.thumbnailUrl?.takeIf { signedIn },
+                    onClick = { editingProfile = true },
                 )
                 Spacer(Modifier.height(14.dp))
             }
@@ -4282,7 +4292,7 @@ private fun BerylSettingsRow(icon: ImageVector, title: String, onClick: () -> Un
 }
 
 @Composable
-private fun BerylProfileRow(name: String, subtitle: String, imageUrl: String?, onClick: () -> Unit) {
+private fun BerylProfileRow(name: String, subtitle: String, imageUrl: Any?, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()

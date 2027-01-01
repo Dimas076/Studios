@@ -78,12 +78,12 @@ object MusicVideoEngine {
     private const val TAG = "MusicVideo"
 
     /** Past this the picture jumps to the audio; under it, its rate is nudged. */
-    private const val SEEK_DRIFT_MS = 450L
+    private const val SEEK_DRIFT_MS = 900L
     private const val IGNORE_DRIFT_MS = 25L
     private const val SYNC_EVERY_MS = 250L
 
     /** No second seek inside this, while the first is still landing. */
-    private const val SEEK_COOLDOWN_MS = 1_500L
+    private const val SEEK_COOLDOWN_MS = 3_000L
 
     /** How long the picture outlives its last surface: a rotation, a sheet reopened. */
     private const val RELEASE_GRACE_MS = 4_000L
@@ -216,6 +216,7 @@ object MusicVideoEngine {
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_BUFFERING) onStall()
             if (playbackState == Player.STATE_READY && seekStartedAt > 0L) {
                 val took = System.currentTimeMillis() - seekStartedAt
                 seekLeadMs = ((seekLeadMs + took) / 2).coerceIn(0L, 1_500L)
@@ -241,7 +242,7 @@ object MusicVideoEngine {
             }
             // Above 1080p YouTube serves VP9 and AV1, which not every phone
             // decodes: one more try on the H.264 ladder before giving up.
-            if (loadedCap > AUTO_HEIGHT && stepDown.add(id)) {
+            if (loadedCap > H264_MAX_HEIGHT && stepDown.add(id)) {
                 load(id)
                 return
             }
@@ -364,8 +365,30 @@ object MusicVideoEngine {
     private fun capFor(videoId: String): Int {
         val metered = AppSettings.meteredConnection.value == true
         val auto = if (metered) METERED_HEIGHT else AUTO_HEIGHT
-        val held = _quality.value.held ?: return auto
-        return if (videoId in stepDown) minOf(held, AUTO_HEIGHT) else held
+        val held = _quality.value.held ?: return minOf(auto, autoCeiling)
+        return if (videoId in stepDown) minOf(held, H264_MAX_HEIGHT) else held
+    }
+
+    /** The highest Auto still asks for, lowered while the network keeps stalling. */
+    private var autoCeiling = Int.MAX_VALUE
+    private val stalls = ArrayList<Long>()
+
+    /** Auto only: a height the listener picked is theirs and stays. */
+    private fun onStall() {
+        if (_quality.value.held != null) return
+        val id = loadedId ?: return
+        val now = System.currentTimeMillis()
+        if (_shownVideoId.value != id || now - lastSeekAt < STALL_GRACE_MS) return
+        stalls.removeAll { now - it > STALL_WINDOW_MS }
+        stalls += now
+        if (stalls.size < STALLS_TO_STEP) return
+        stalls.clear()
+        val current = _quality.value.activeHeight ?: loadedCap
+        val lower = _quality.value.heights.filter { it < current && it >= LOWEST_AUTO_HEIGHT }.maxOrNull() ?: return
+        autoCeiling = lower
+        TrackLog.w(TAG, "video: stalling; Auto steps down to ${lower}p", about = id)
+        streams.remove(id)
+        load(id)
     }
 
     /** A refusal from googlevideo itself, as opposed to a decoder or network failure. */
@@ -527,9 +550,17 @@ object MusicVideoEngine {
     /** Narrower than this is a cover held still, not a picture worth showing. */
     private const val MIN_VIDEO_ASPECT = 1.2f
 
-    /** Where Auto opens, as on the web player: the top of YouTube's H.264 ladder. */
-    private const val AUTO_HEIGHT = 1080
+    /** Where Auto opens: light enough for an ordinary connection. */
+    private const val AUTO_HEIGHT = 720
     private const val METERED_HEIGHT = 480
+    /** The top of YouTube's H.264 ladder. */
+    private const val H264_MAX_HEIGHT = 1080
+    private const val LOWEST_AUTO_HEIGHT = 360
+    /** This many stalls inside [STALL_WINDOW_MS] and Auto opens one step lower. */
+    private const val STALLS_TO_STEP = 3
+    private const val STALL_WINDOW_MS = 30_000L
+    /** Buffering this soon after a load or a seek is expected, not a stall. */
+    private const val STALL_GRACE_MS = 3_000L
     private const val KEY_QUALITY = "quality"
 
     /** The same as the audio's: googlevideo's ways of refusing a URL. */

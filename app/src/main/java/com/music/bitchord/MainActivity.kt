@@ -2912,8 +2912,38 @@ private fun BitChordApp(
                     }
                 },
         ) {
+        val musicOnly by AppSettings.preferMusicOnly.collectAsStateWithLifecycle()
+        val canSwitchVideo = !musicOnly && !displayedSong.isVideo && displayedSong.localUri == null &&
+            controller?.currentMediaItem?.mediaId == song.videoId && song.videoId !in missingVersions
+        val audioOrigin = convertedFromAudio?.takeIf { convertedVideoId == song.videoId }
         NowPlayingScreen(
             song = displayedSong,
+            onSwitchToVideo = if (canSwitchVideo) {
+                {
+                    // A party plays one cut for everyone in it.
+                    if (partyState.inParty) {
+                        showQueueNotice(versionContext.getString(R.string.version_switch_in_party))
+                    } else if (!switchingAudioVersion) {
+                        scope.launch { switchToVideo(song, pauseWhileResolving = false) }
+                    }
+                }
+            } else {
+                null
+            },
+            onSwitchToAudio = if (audioOrigin != null) {
+                {
+                    if (partyState.inParty) {
+                        showQueueNotice(versionContext.getString(R.string.version_switch_in_party))
+                    } else if (!switchingAudioVersion) {
+                        convertedFromAudio = null
+                        convertedVideoId = null
+                        optimisticVersionSong = null
+                        controller?.swapToVersion(audioOrigin)
+                    }
+                }
+            } else {
+                null
+            },
             playedBy = playedBy,
             accountName = account?.name,
             windowWidth = windowWidth,
@@ -5174,6 +5204,20 @@ private fun BitChordApp(
             }
             SongActionsMenu(
                 song = song,
+                onSeekTo = controller
+                    ?.takeIf { !controlsLocked && it.currentMediaItem?.mediaId == song.videoId }
+                    ?.let { player ->
+                        { target: Long ->
+                            val duration = player.duration
+                            player.seekTo(
+                                if (duration > 0) {
+                                    target.coerceIn(0L, (duration - SEEK_END_GUARD_MS).coerceAtLeast(0L))
+                                } else {
+                                    target
+                                },
+                            )
+                        }
+                    },
                 onOpenPoster = {
                     songActions = null
                     com.music.bitchord.ui.screens.SpotifyModOverlays.openPoster(

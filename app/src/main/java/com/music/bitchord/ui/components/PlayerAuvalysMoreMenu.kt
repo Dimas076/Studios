@@ -1,5 +1,12 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.heightIn
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -96,8 +103,8 @@ private val IosPillBg = Color.White.copy(alpha = 0.08f)
 private val IosEase = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
 /**
- * Compact iOS 26 Liquid Glass 3-Page Context Pop-up for the Media Player three-dots (...) button.
- * Organized into 3 swipeable / tappable pages (Track · Audio · Studio) so actions never stack or clutter.
+ * Compact Liquid Glass pop-up for the Media Player three-dots (...) button.
+ * One scrolling card: queue actions in a row, then everything else as a list.
  */
 @Composable
 fun PlayerAuvalysMoreMenu(
@@ -117,12 +124,15 @@ fun PlayerAuvalysMoreMenu(
     onLyricsOffset: (() -> Unit)?,
     onShowDetails: () -> Unit,
     onDismiss: () -> Unit,
+    /** Switches between the audio and video cut. Null hides the row. */
+    onToggleAudioVersion: (() -> Unit)? = null,
+    isAudioVersion: Boolean = false,
+    audioVersionMissing: Boolean = false,
+    /** Seeks the playing track, for Best Part. Null hides the row. */
+    onSeekTo: ((Long) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
-    var pageIndex by remember(song.videoId) { mutableIntStateOf(0) }
-    var dragAccum by remember { mutableFloatStateOf(0f) }
-
     val speed by AppSettings.playbackSpeed.collectAsStateWithLifecycle()
     val sleepTimerDeadline by SleepTimer.deadline.collectAsStateWithLifecycle()
     val chordsOn by SpotifyModState.chordsEnabled.collectAsStateWithLifecycle()
@@ -130,29 +140,22 @@ fun PlayerAuvalysMoreMenu(
     val liked = likeStatus == LikeStatus.LIKE
 
     val isId = com.music.bitchord.ui.AppLocale.isIndonesian()
-    val tabs = remember(isId) {
-        if (isId) listOf("Lagu", "Audio", "Studio") else listOf("Track", "Audio", "Studio")
+    val showBestPart by AppSettings.showBestPart.collectAsStateWithLifecycle()
+    val bestPart by produceState<Long?>(null, song.videoId) {
+        value = runCatching {
+            com.music.bitchord.ui.replay.year.BestParts.startFor(context.applicationContext, song)
+                .takeIf { it.source != com.music.bitchord.ui.replay.year.BestPartStart.Source.FALLBACK }
+                ?.startMs
+        }.getOrNull()
     }
+    // One card, scrolled when it is taller than the screen allows.
+    val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.64f).dp
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .pointerInput(Unit) {
-                detectHorizontalDragGestures(
-                    onDragStart = { dragAccum = 0f },
-                    onDragEnd = {
-                        if (abs(dragAccum) > 48f) {
-                            val next = if (dragAccum < 0f) (pageIndex + 1).coerceAtMost(2) else (pageIndex - 1).coerceAtLeast(0)
-                            if (next != pageIndex) {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                pageIndex = next
-                            }
-                        }
-                        dragAccum = 0f
-                    },
-                    onHorizontalDrag = { _, delta -> dragAccum += delta },
-                )
-            },
+            .heightIn(max = maxHeight)
+            .verticalScroll(rememberScrollState()),
     ) {
         // Compact iOS Track Header
         Row(
@@ -204,91 +207,44 @@ fun PlayerAuvalysMoreMenu(
             }
         }
 
-        // iOS 3-Page Segmented Pill Switcher
+        HorizontalDivider(color = IosDivider, thickness = 0.6.dp)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 4.dp)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.08f))
-                .border(0.5.dp, Color.White.copy(alpha = 0.10f), CircleShape)
-                .padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                .padding(horizontal = 8.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
-            tabs.forEachIndexed { idx, label ->
-                val active = pageIndex == idx
-                val bg by animateColorAsState(
-                    targetValue = if (active) Color.White else Color.Transparent,
-                    animationSpec = tween(220, easing = IosEase),
-                    label = "iosMenuTabBg",
-                )
-                val fg by animateColorAsState(
-                    targetValue = if (active) Color(0xFF101012) else Color.White.copy(alpha = 0.76f),
-                    animationSpec = tween(220, easing = IosEase),
-                    label = "iosMenuTabFg",
-                )
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(CircleShape)
-                        .background(bg)
-                        .clickable {
-                            if (pageIndex != idx) {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                pageIndex = idx
-                            }
-                        }
-                        .padding(vertical = 5.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = label,
-                        fontSize = 11.5.sp,
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                        color = fg,
-                        maxLines = 1,
-                    )
-                }
-            }
+            IosQuickPillAction(Icons.AutoMirrored.Rounded.PlaylistPlay, if (isId) "Berikutnya" else "Play next", onPlayNext)
+            IosQuickPillAction(Icons.AutoMirrored.Rounded.QueueMusic, if (isId) "Antrean" else "Queue", onAddToQueue)
+            IosQuickPillAction(Icons.AutoMirrored.Rounded.PlaylistAdd, "Playlist", onAddToPlaylist)
         }
-
-        Spacer(Modifier.height(4.dp))
         HorizontalDivider(color = IosDivider, thickness = 0.6.dp)
 
-        // Smooth iOS horizontal slide between the 3 compact pages
-        AnimatedContent(
-            targetState = pageIndex,
-            transitionSpec = {
-                val forward = targetState > initialState
-                val transform = (slideInHorizontally(tween(240, easing = IosEase)) { if (forward) it / 3 else -it / 3 } +
-                    fadeIn(tween(200, easing = IosEase))) togetherWith
-                    (slideOutHorizontally(tween(190, easing = IosEase)) { if (forward) -it / 4 else it / 4 } +
-                        fadeOut(tween(140)))
-                transform using androidx.compose.animation.SizeTransform(
-                    clip = true,
-                    sizeAnimationSpec = { _, _ -> tween(220, easing = IosEase) },
-                )
-            },
-            modifier = Modifier.fillMaxWidth(),
-            label = "iosMoreMenu3Pages",
-        ) { activePage ->
-            when (activePage) {
-                // PAGE 1: Track & Queue
-                0 -> Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                    ) {
-                        IosQuickPillAction(Icons.AutoMirrored.Rounded.PlaylistAdd, "Playlist", onAddToPlaylist)
-                        IosQuickPillAction(Icons.Rounded.Download, if (isId) "Simpan" else "Save", onDownload)
-                        IosQuickPillAction(Icons.Rounded.Sensors, "Radio", onStartRadio)
-                        IosQuickPillAction(Icons.Rounded.Share, if (isId) "Bagikan" else "Share") { onShare?.invoke() ?: onDismiss() }
+                    IosCompactRow(Icons.Rounded.Sensors, "Radio", onClick = onStartRadio)
+                    IosCompactRow(Icons.Rounded.Download, if (isId) "Unduh" else "Download", onClick = onDownload)
+                    IosCompactRow(Icons.Rounded.Share, if (isId) "Bagikan" else "Share") { onShare?.invoke() ?: onDismiss() }
+                    if (onToggleAudioVersion != null) {
+                        IosCompactRow(
+                            icon = Icons.Rounded.Videocam,
+                            label = when {
+                                audioVersionMissing -> if (isId) "Versi lain tidak ditemukan" else "No other version"
+                                isAudioVersion -> if (isId) "Putar versi video" else "Play video version"
+                                else -> if (isId) "Putar versi audio" else "Play audio version"
+                            },
+                            onClick = { if (!audioVersionMissing) onToggleAudioVersion() },
+                        )
                     }
-                    HorizontalDivider(color = IosDivider, thickness = 0.6.dp)
-                    IosCompactRow(Icons.AutoMirrored.Rounded.PlaylistPlay, if (isId) "Putar Berikutnya" else "Play Next", onClick = onPlayNext)
-                    IosCompactRow(Icons.AutoMirrored.Rounded.QueueMusic, if (isId) "Tambah ke Antrean" else "Add to Queue", onClick = onAddToQueue)
+                    val bestStart = bestPart
+                    if (showBestPart && onSeekTo != null && bestStart != null) {
+                        IosCompactRow(
+                            icon = Icons.Rounded.Star,
+                            label = "Best Part",
+                            trailing = "%d:%02d".format(bestStart / 60000, bestStart / 1000 % 60),
+                        ) {
+                            onSeekTo(bestStart)
+                            onDismiss()
+                        }
+                    }
                     val artistId = song.artistId
                     if (!artistId.isNullOrBlank()) {
                         IosCompactRow(Icons.Rounded.Person, if (isId) "Lihat Artis" else "Go to Artist") { onOpenArtist(artistId) }
@@ -297,10 +253,6 @@ fun PlayerAuvalysMoreMenu(
                     if (!albumId.isNullOrBlank()) {
                         IosCompactRow(Icons.Rounded.Album, if (isId) "Lihat Album" else "Go to Album") { onOpenAlbum(albumId) }
                     }
-                }
-
-                // PAGE 2: Audio & Timer
-                1 -> Column(modifier = Modifier.fillMaxWidth()) {
                     IosCompactRow(
                         icon = Icons.Rounded.Equalizer,
                         label = "Audio Lab & EQ",
@@ -310,7 +262,6 @@ fun PlayerAuvalysMoreMenu(
                             SpotifyModState.openPlaybackSettingsTrigger.value = System.currentTimeMillis()
                         },
                     )
-                    HorizontalDivider(color = IosDivider, thickness = 0.6.dp)
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -405,12 +356,6 @@ fun PlayerAuvalysMoreMenu(
                             }
                         }
                     }
-                    HorizontalDivider(color = IosDivider, thickness = 0.6.dp)
-                    IosCompactRow(Icons.Rounded.Info, if (isId) "Info Lagu" else "Song Info", onClick = onShowDetails)
-                }
-
-                // PAGE 3: Studio & Extras
-                else -> Column(modifier = Modifier.fillMaxWidth()) {
                     IosCompactRow(
                         icon = Icons.Rounded.MusicNote,
                         label = if (isId) "Akord Langsung" else "Live Chords",
@@ -581,6 +526,7 @@ fun PlayerAuvalysMoreMenu(
                     if (onLyricsOffset != null) {
                         IosCompactRow(Icons.Rounded.Timer, if (isId) "Waktu Lirik" else "Lyrics Timing", onClick = onLyricsOffset)
                     }
+                    IosCompactRow(Icons.Rounded.Info, if (isId) "Info Lagu" else "Song Info", onClick = onShowDetails)
                     IosCompactRow(Icons.Rounded.Link, if (isId) "Salin Tautan" else "Copy Link") {
                         val url = "https://music.youtube.com/watch?v=${song.videoId}"
                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
@@ -588,29 +534,6 @@ fun PlayerAuvalysMoreMenu(
                         Toast.makeText(context, if (isId) "Tautan disalin" else "Link copied", Toast.LENGTH_SHORT).show()
                         onDismiss()
                     }
-                }
-            }
-        }
-
-        // Subtle iOS page dots indicator at bottom
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 4.dp, bottom = 8.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            repeat(3) { idx ->
-                val active = idx == pageIndex
-                Box(
-                    modifier = Modifier
-                        .padding(horizontal = 3.dp)
-                        .size(width = if (active) 14.dp else 5.dp, height = 5.dp)
-                        .clip(CircleShape)
-                        .background(if (active) Color.White else Color.White.copy(alpha = 0.28f)),
-                )
-            }
-        }
     }
 }
 
@@ -656,6 +579,7 @@ private fun IosCompactRow(
     highlightTrailing: Boolean = false,
     onClick: () -> Unit,
 ) {
+    Column {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -687,5 +611,7 @@ private fun IosCompactRow(
             tint = Color.White.copy(alpha = 0.82f),
             modifier = Modifier.size(17.dp),
         )
+    }
+    HorizontalDivider(color = IosDivider, thickness = 0.6.dp, modifier = Modifier.padding(horizontal = 14.dp))
     }
 }

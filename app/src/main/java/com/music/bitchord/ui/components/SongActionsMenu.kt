@@ -194,6 +194,8 @@ fun SongActionsMenu(
     fromQueue: Boolean = false,
     onOpenEqualizer: (() -> Unit)? = null,
     onDismissMenu: (() -> Unit)? = null,
+    /** Seeks the playing track; the player's menu uses it for Best Part. */
+    onSeekTo: ((Long) -> Unit)? = null,
 ) {
     var showingSongInfo by remember(song.videoId) { mutableStateOf(false) }
     var pickingSleepTimer by remember { mutableStateOf(false) }
@@ -217,6 +219,10 @@ fun SongActionsMenu(
             onLyricsOffset = onLyricsOffset,
             onShowDetails = { showingSongInfo = true },
             onDismiss = { onDismissMenu?.invoke() },
+            onToggleAudioVersion = onToggleAudioVersion,
+            isAudioVersion = isAudioVersion,
+            audioVersionMissing = audioVersionMissing,
+            onSeekTo = onSeekTo,
         )
         return
     }
