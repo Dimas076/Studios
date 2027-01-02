@@ -227,8 +227,8 @@ internal fun VideoCornerControls(
         VideoQualityBox(onClick = onOpenQuality)
         Box(
             modifier = Modifier
-                .size(30.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .size(24.dp)
+                .clip(RoundedCornerShape(7.dp))
                 .background(Color.Black.copy(alpha = 0.38f))
                 .clickable(onClick = onToggleFullscreen),
             contentAlignment = Alignment.Center,
@@ -237,7 +237,7 @@ internal fun VideoCornerControls(
                 imageVector = if (fullscreen) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
                 contentDescription = null,
                 tint = Color.White,
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(16.dp),
             )
         }
     }
@@ -259,12 +259,12 @@ private fun VideoQualityBox(onClick: () -> Unit) {
     val label = quality.selected()?.let(::videoQualityLabel) ?: "Auto"
     Box(
         modifier = Modifier
-            .height(30.dp)
-            .widthIn(min = 44.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .height(24.dp)
+            .widthIn(min = 32.dp)
+            .clip(RoundedCornerShape(7.dp))
             .background(Color.Black.copy(alpha = 0.38f))
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp),
+            .padding(horizontal = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
         AnimatedContent(
@@ -275,9 +275,9 @@ private fun VideoQualityBox(onClick: () -> Unit) {
             Text(
                 text = text,
                 color = Color.White.copy(alpha = 0.85f),
-                fontSize = 11.sp,
+                fontSize = 9.5.sp,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = 0.4.sp,
+                letterSpacing = 0.3.sp,
                 maxLines = 1,
             )
         }

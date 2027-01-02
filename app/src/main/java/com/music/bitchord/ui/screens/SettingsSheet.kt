@@ -649,6 +649,7 @@ fun SettingsScreen(
             if (editingProfile) {
                 BerylProfileDialog(
                     shownName = setupCardName,
+                    accountPhoto = account?.thumbnailUrl?.takeIf { signedIn },
                     onAccount = onAccountScrobbling,
                     onDismiss = { editingProfile = false },
                 )

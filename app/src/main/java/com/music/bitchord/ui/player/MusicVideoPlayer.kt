@@ -1,5 +1,11 @@
 package com.music.bitchord.ui.player
 
+import kotlinx.coroutines.withTimeoutOrNull
+import com.music.bitchord.playback.smart.VersionAudioAligner
+import com.music.bitchord.playback.smart.AutomixAnalysisSource
+import com.music.bitchord.playback.AudioCache
+import com.music.bitchord.data.YtMusicRepository
+import android.net.Uri
 import android.content.Context
 import android.view.TextureView
 import android.view.ViewGroup
@@ -167,6 +173,83 @@ object MusicVideoEngine {
 
     private var prefs: android.content.SharedPreferences? = null
 
+    /** A video's picture lent to an audio track: the sound is never touched. */
+    private class Borrowed(val audioId: String, val videoId: String, val toVideo: (Long) -> Long)
+
+    private var borrowed: Borrowed? = null
+
+    private val _pictureFor = MutableStateFlow<String?>(null)
+
+    /** The audio track currently wearing a borrowed picture. */
+    val pictureFor: StateFlow<String?> = _pictureFor.asStateFlow()
+
+    private val _preparing = MutableStateFlow<String?>(null)
+
+    /** The audio track whose video is being looked up. */
+    val preparing: StateFlow<String?> = _preparing.asStateFlow()
+
+    /** The listener moved the audio themselves, so the picture may jump either way. */
+    private var followSeek = false
+
+    /**
+     * Finds [song]'s video and shows its picture over the playing audio, lined up
+     * by YouTube's own time map or a measured offset. False when there is none.
+     */
+    suspend fun borrow(context: Context, song: Song): Boolean {
+        if (_preparing.value == song.videoId) return true
+        _preparing.value = song.videoId
+        try {
+            val video = runCatching { YtMusicRepository.resolveVideo(song) }.getOrNull()
+            if (video == null || video.videoId == song.videoId) return false
+            val official = YtMusicRepository.versionTimeMap(song.videoId, video.videoId)
+            val toVideo: (Long) -> Long = if (official != null) {
+                { pos -> official.map(pos).coerceAtLeast(0L) }
+            } else {
+                // Named first: a bare lambda on the next line would be read as
+                // the last argument of the call above it.
+                val offset = measureOffset(context.applicationContext, song, video)
+                val shifted: (Long) -> Long = { pos -> (pos + offset).coerceAtLeast(0L) }
+                shifted
+            }
+            // The listener moved on while this was being looked up.
+            if (controller?.currentMediaItem?.mediaId != song.videoId) return true
+            streams.remove(song.videoId)
+            noPicture -= song.videoId
+            borrowed = Borrowed(song.videoId, video.videoId, toVideo)
+            _pictureFor.value = song.videoId
+            refresh()
+            return true
+        } finally {
+            if (_preparing.value == song.videoId) _preparing.value = null
+        }
+    }
+
+    /** Zero when it can't be measured: the picture may then be off, the sound never is. */
+    private suspend fun measureOffset(context: Context, audio: Song, video: Song): Long =
+        VersionAudioAligner.getCachedOffsetMs(audio.videoId, video.videoId) ?: runCatching {
+            withTimeoutOrNull(MEASURE_TIMEOUT_MS) {
+                listOf(audio, video).forEach {
+                    AudioCache.awaitAnalysisHead(Uri.parse(AutomixAnalysisSource.opusUri(it.videoId)), HEAD_TIMEOUT_MS)
+                }
+                VersionAudioAligner.findOffsetMs(context, audio, video)
+            }
+        }.getOrNull() ?: 0L
+
+    /** Takes the borrowed picture down; the audio carries on as it was. */
+    fun giveBack() {
+        val lent = borrowed ?: return
+        borrowed = null
+        _pictureFor.value = null
+        streams.remove(lent.audioId)
+        if (loadedId == lent.audioId) unload()
+    }
+
+    private fun pictureOf(key: String): String = borrowed?.takeIf { it.audioId == key }?.videoId ?: key
+
+    /** Where in the picture the audio's [positionMs] falls. */
+    private fun toPicture(positionMs: Long): Long =
+        borrowed?.takeIf { it.audioId == loadedId }?.toVideo?.invoke(positionMs) ?: positionMs
+
     /** What the loaded stream was asked for, so a failed high one can step down once. */
     private var loadedCap = 0
 
@@ -184,7 +267,10 @@ object MusicVideoEngine {
     val aspect: StateFlow<Float> = _aspect.asStateFlow()
 
     private val controllerListener = object : Player.Listener {
-        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = refresh()
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            if (borrowed != null && borrowed?.audioId != mediaItem?.mediaId) giveBack()
+            refresh()
+        }
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             _playing.value = isPlaying
             sync()
@@ -197,6 +283,7 @@ object MusicVideoEngine {
         ) {
             // A seek on the audio: follow it at once rather than on the next tick.
             lastSeekAt = 0L
+            followSeek = true
             sync()
         }
     }
@@ -232,7 +319,7 @@ object MusicVideoEngine {
             // InnerTubeX's catalog gets a turn, as the audio's probe does.
             val profile = loadedProfile
             if (profile != null && isRefusal(error)) {
-                val skip = refused.getOrPut(id) { HashSet() }
+                val skip = refused.getOrPut(pictureOf(id)) { HashSet() }
                 if (skip.add(profile) && skip.size <= MAX_REFUSED_CLIENTS) {
                     TrackLog.w(TAG, "video: $profile refused; asking the next client", about = id)
                     InnerTubeXResolver.onVideoRefused()
@@ -247,7 +334,7 @@ object MusicVideoEngine {
                 return
             }
             noPicture += id
-            unload()
+            if (borrowed?.audioId == id) giveBack() else unload()
         }
     }
 
@@ -326,7 +413,8 @@ object MusicVideoEngine {
     private fun wanted(): Song? {
         val song = controller?.currentMediaItem?.toSong() ?: return null
         return song.takeIf {
-            it.isVideo && it.videoId !in noPicture && MusicOnlyPlayback.showsPicture(it.videoId)
+            it.videoId !in noPicture &&
+                (borrowed?.audioId == it.videoId || (it.isVideo && MusicOnlyPlayback.showsPicture(it.videoId)))
         }
     }
 
@@ -428,7 +516,7 @@ object MusicVideoEngine {
         loadJob = scope.launch {
             val stream = try {
                 cachedStream(videoId, cap)
-                    ?: resolve(videoId, cap)?.also { streams[videoId] = Triple(it, cap, System.currentTimeMillis()) }
+                    ?: resolve(pictureOf(videoId), cap)?.also { streams[videoId] = Triple(it, cap, System.currentTimeMillis()) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: StreamResolveException) {
@@ -439,6 +527,7 @@ object MusicVideoEngine {
                 // (which clears [noPicture]), the rest not at all. A network
                 // failure is asked again on the next surface or track change.
                 if (e.reason != StreamResolveException.Reason.NETWORK) noPicture += videoId
+                if (borrowed?.audioId == videoId) giveBack()
                 return@launch
             } catch (e: Exception) {
                 // Not remembered as pictureless: the next surface or track
@@ -452,6 +541,7 @@ object MusicVideoEngine {
             if (stream == null || stream.aspect < MIN_VIDEO_ASPECT) {
                 noPicture += videoId
                 loadedId = null
+                if (borrowed?.audioId == videoId) giveBack()
                 return@launch
             }
             val exo = player ?: return@launch
@@ -463,7 +553,7 @@ object MusicVideoEngine {
             _quality.value = _quality.value.copy(heights = stream.heights, activeHeight = stream.height)
             loadedProfile = stream.profileId
             val start = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
-            exo.setMediaSource(source, start + seekLeadMs)
+            exo.setMediaSource(source, toPicture(start) + seekLeadMs)
             exo.playWhenReady = controller?.isPlaying == true
             exo.prepare()
             lastSeekAt = System.currentTimeMillis()
@@ -514,18 +604,36 @@ object MusicVideoEngine {
         val exo = player ?: return
         if (loadedId == null || exo.playbackState == Player.STATE_IDLE || exo.playbackState == Player.STATE_ENDED) return
         val speed = audio.playbackParameters.speed
-        val audioPos = audio.currentPosition
+        val audioPos = toPicture(audio.currentPosition)
         val now = System.currentTimeMillis()
         if (!audio.isPlaying) {
             exo.playWhenReady = false
             setSpeed(exo, speed)
-            // Paused: the exact frame, so a scrub shows where it lands.
-            if (abs(exo.currentPosition - audioPos) > 40L && now - lastSeekAt > 120L) seek(exo, audioPos)
+            // Paused: follow a scrub, but leave a nearly-right frame where it is.
+            val off = abs(exo.currentPosition - audioPos)
+            if (off > (if (followSeek) 40L else PAUSED_SLACK_MS) && now - lastSeekAt > 120L) {
+                followSeek = false
+                seek(exo, audioPos)
+            }
+            return
+        }
+        if (exo.playbackState == Player.STATE_BUFFERING) {
+            exo.playWhenReady = true
+            return
+        }
+        val drift = exo.currentPosition - audioPos
+        if (followSeek) {
+            followSeek = false
+            exo.playWhenReady = true
+            if (abs(drift) > SEEK_DRIFT_MS) seek(exo, audioPos + seekLeadMs)
+            return
+        }
+        // Ahead of the sound: wait for it rather than showing the same moment twice.
+        if (drift > SEEK_DRIFT_MS && drift < MAX_HOLD_MS) {
+            exo.playWhenReady = false
             return
         }
         exo.playWhenReady = true
-        if (exo.playbackState == Player.STATE_BUFFERING) return
-        val drift = exo.currentPosition - audioPos
         if (abs(drift) > SEEK_DRIFT_MS) {
             if (now - lastSeekAt > SEEK_COOLDOWN_MS) seek(exo, audioPos + seekLeadMs)
             return
@@ -557,8 +665,13 @@ object MusicVideoEngine {
     private const val H264_MAX_HEIGHT = 1080
     private const val LOWEST_AUTO_HEIGHT = 360
     /** This many stalls inside [STALL_WINDOW_MS] and Auto opens one step lower. */
-    private const val STALLS_TO_STEP = 3
-    private const val STALL_WINDOW_MS = 30_000L
+    private const val STALLS_TO_STEP = 4
+    private const val STALL_WINDOW_MS = 40_000L
+    private const val PAUSED_SLACK_MS = 600L
+    /** A picture further ahead than this is somewhere else entirely, and is sought. */
+    private const val MAX_HOLD_MS = 6_000L
+    private const val HEAD_TIMEOUT_MS = 6_000L
+    private const val MEASURE_TIMEOUT_MS = 15_000L
     /** Buffering this soon after a load or a seek is expected, not a stall. */
     private const val STALL_GRACE_MS = 3_000L
     private const val KEY_QUALITY = "quality"

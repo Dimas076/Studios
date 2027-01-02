@@ -32,6 +32,12 @@ object SparkStreakStore {
     private val _streakDays = MutableStateFlow(1)
     val streakDays: StateFlow<Int> = _streakDays.asStateFlow()
 
+    private val _longestStreak = MutableStateFlow(1)
+    val longestStreak: StateFlow<Int> = _longestStreak.asStateFlow()
+
+    private val _totalDays = MutableStateFlow(1)
+    val totalDays: StateFlow<Int> = _totalDays.asStateFlow()
+
     private val _showStreakOnHome = MutableStateFlow(true)
     val showStreakOnHome: StateFlow<Boolean> = _showStreakOnHome.asStateFlow()
 
@@ -70,6 +76,8 @@ object SparkStreakStore {
         }
 
         _streakDays.value = streak
+        _longestStreak.value = maxOf(longest, streak)
+        _totalDays.value = maxOf(total, streak)
         _showStreakOnHome.value = prefs.getBoolean(KEY_SHOW_ON_HOME, true)
         _iosAnimations.value = prefs.getBoolean(KEY_IOS_ANIMATIONS, true)
         _uiScalePercent.value = prefs.getInt(KEY_UI_SCALE, 100).coerceIn(75, 125)

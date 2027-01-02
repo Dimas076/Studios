@@ -128,6 +128,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
+import coil3.compose.AsyncImage
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
@@ -884,8 +886,12 @@ fun NowPlayingScreen(
     onToggleLike: () -> Unit,
     /** Looks up and plays this song's video. Null hides the Video button on an audio track. */
     onSwitchToVideo: (() -> Unit)? = null,
-    /** Goes back to the audio cut a video was switched from. Null only hides the picture. */
+    /** Takes a borrowed picture down. Null only hides the picture. */
     onSwitchToAudio: (() -> Unit)? = null,
+    /** A video's picture is being shown over this audio track. */
+    pictureBorrowed: Boolean = false,
+    /** This track's video is being looked up. */
+    videoPreparing: Boolean = false,
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
@@ -1054,7 +1060,7 @@ fun NowPlayingScreen(
     val mixing by PlayerSettings.smartMixInProgress.collectAsStateWithLifecycle()
     // A music video plays its own picture where the sleeve is — see
     // [MusicVideoSurface] — and takes the place of any animated cover.
-    val isVideoTrack = showsMusicVideo(song)
+    val isVideoTrack = showsMusicVideo(song) || pictureBorrowed
     var forceAudioOnly by remember(song.videoId) { mutableStateOf(false) }
     val videoMode = isVideoTrack && !forceAudioOnly
     // Square video thumbnails: the picture takes the sleeve's own slot, cropped
@@ -3584,10 +3590,11 @@ fun NowPlayingScreen(
                             // on the square's slot — the frame the sleeve flies
                             // to and from the mini player, and morphs from into
                             // the 16:9 header thumbnail as the player collapses.
-                            val height = boxWidthPx / videoAspectState.value.coerceIn(1f, 2.4f)
+                            val full = playerBounds.width.toFloat()
+                            val height = full / videoAspectState.value.coerceIn(1f, 2.4f)
                             val video = Rect(
-                                offset = Offset(0f, square.center.y - height / 2f),
-                                size = Size(boxWidthPx.toFloat(), height),
+                                offset = Offset((boxWidthPx - full) / 2f, square.center.y - height / 2f),
+                                size = Size(full, height),
                             )
                             val thumbW = thumbWidth.roundToPx().toFloat()
                             val thumbH = THUMB_SIZE.roundToPx().toFloat()
@@ -4098,15 +4105,18 @@ fun NowPlayingScreen(
                                                     artTop().roundToPx(),
                                                 )
                                             }
-                                            val height = (boxWidthPx / aspect).roundToInt()
+                                            val height = (playerBounds.width / aspect).roundToInt()
                                             val centre = (artTop() + artSize() / 2).roundToPx()
                                             IntOffset(0, centre - height / 2)
                                         }
                                         .layout { measurable, _ ->
-                                            val width = if (squareVideo) artSize().roundToPx() else boxWidthPx
-                                            val height = if (squareVideo) width else (boxWidthPx / aspect).roundToInt()
+                                            val width = if (squareVideo) artSize().roundToPx() else playerBounds.width
+                                            val height = if (squareVideo) width else (width / aspect).roundToInt()
                                             val placeable = measurable.measure(Constraints.fixed(width, height))
-                                            layout(width, height) { placeable.placeRelative(0, 0) }
+                                            // Reports the gutter width and hangs the
+                                            // picture out over both sides of it.
+                                            val slot = if (squareVideo) width else boxWidthPx
+                                            layout(slot, height) { placeable.placeRelative((slot - width) / 2, 0) }
                                         }
                                         .graphicsLayer {
                                             alpha = (1f - p() * 2f).coerceIn(0f, 1f)
@@ -4134,7 +4144,12 @@ fun NowPlayingScreen(
                                             }
                                     }
                                     if (!videoRendered) {
-                                        VideoLoadingBackdrop(Modifier.fillMaxSize().then(videoEdges))
+                                        AsyncImage(
+                                            model = art.request,
+                                            contentDescription = null,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize().then(videoEdges),
+                                        )
                                     }
                                     MusicVideoSurface(
                                         videoId = song.videoId,
@@ -4147,8 +4162,8 @@ fun NowPlayingScreen(
                                         onToggleFullscreen = enterFullscreen,
                                         onOpenQuality = { showVideoQuality = true },
                                         modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .padding(8.dp),
+                                            .align(Alignment.BottomEnd)
+                                            .padding(end = 10.dp, bottom = 26.dp),
                                     )
                                 }
                             }
@@ -4634,6 +4649,17 @@ fun NowPlayingScreen(
                                         .padding(horizontal = 18.dp, vertical = 6.dp),
                                     contentAlignment = Alignment.Center,
                                 ) {
+                                    // Loading is shown here, on the button, and nowhere else.
+                                    if (videoPreparing || (videoMode && !videoRendered)) {
+                                        CircularProgressIndicator(
+                                            color = Color.White,
+                                            strokeWidth = 1.5.dp,
+                                            modifier = Modifier
+                                                .align(Alignment.CenterStart)
+                                                .offset(x = (-14).dp)
+                                                .size(11.dp),
+                                        )
+                                    }
                                     Text(
                                         text = "Video",
                                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.W700),

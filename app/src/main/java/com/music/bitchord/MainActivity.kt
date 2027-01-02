@@ -2913,34 +2913,29 @@ private fun BitChordApp(
                 },
         ) {
         val musicOnly by AppSettings.preferMusicOnly.collectAsStateWithLifecycle()
+        val borrowedFor by MusicVideoEngine.pictureFor.collectAsStateWithLifecycle()
+        val preparingFor by MusicVideoEngine.preparing.collectAsStateWithLifecycle()
         val canSwitchVideo = !musicOnly && !displayedSong.isVideo && displayedSong.localUri == null &&
             controller?.currentMediaItem?.mediaId == song.videoId && song.videoId !in missingVersions
-        val audioOrigin = convertedFromAudio?.takeIf { convertedVideoId == song.videoId }
         NowPlayingScreen(
             song = displayedSong,
+            // Only the picture changes: the audio playing is left alone.
+            pictureBorrowed = borrowedFor == song.videoId,
+            videoPreparing = preparingFor == song.videoId,
             onSwitchToVideo = if (canSwitchVideo) {
                 {
-                    // A party plays one cut for everyone in it.
-                    if (partyState.inParty) {
-                        showQueueNotice(versionContext.getString(R.string.version_switch_in_party))
-                    } else if (!switchingAudioVersion) {
-                        scope.launch { switchToVideo(song, pauseWhileResolving = false) }
+                    scope.launch {
+                        if (!MusicVideoEngine.borrow(versionContext, song)) {
+                            if (song.videoId !in missingVersions) missingVersions += song.videoId
+                            showQueueNotice(versionContext.getString(R.string.no_video_version))
+                        }
                     }
                 }
             } else {
                 null
             },
-            onSwitchToAudio = if (audioOrigin != null) {
-                {
-                    if (partyState.inParty) {
-                        showQueueNotice(versionContext.getString(R.string.version_switch_in_party))
-                    } else if (!switchingAudioVersion) {
-                        convertedFromAudio = null
-                        convertedVideoId = null
-                        optimisticVersionSong = null
-                        controller?.swapToVersion(audioOrigin)
-                    }
-                }
+            onSwitchToAudio = if (borrowedFor == song.videoId) {
+                { MusicVideoEngine.giveBack() }
             } else {
                 null
             },
